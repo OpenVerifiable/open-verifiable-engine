@@ -1,0 +1,39 @@
+{
+  "@context": [
+    "https://www.w3.org/2018/credentials/v1",
+    "https://schema.org"
+  ],
+  "type": ["VerifiableCredential", "WebPage"],
+  "issuer": "did:cheqd:testnet:put-web",
+  "credentialSubject": {
+    "id": "did:cheqd:testnet:put-web#verify-page",
+    "@type": "WebPage",
+    "name": "Verify Content",
+    "description": "Verify C2PA and CAWG credentials",
+    "author": {
+      "@type": "Organization",
+      "name": "Open Verifiable"
+    },
+    "content": {
+      "sections": [
+        {
+          "kind": "hero",
+          "data": {
+            "title": "Verify Content",
+            "subtitle": "Check the authenticity of your digital assets"
+          }
+        },
+        {
+          "kind": "widget",
+          "data": {
+            "pluginRef": "openv:widget:c2pa-verifier",
+            "props": {
+              "accept": "image/*,video/*,audio/*,application/pdf"
+            }
+          }
+        }
+      ]
+    }
+  }
+}
+

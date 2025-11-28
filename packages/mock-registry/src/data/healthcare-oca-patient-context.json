@@ -1,0 +1,128 @@
+{
+  "capture_base": {
+    "@context": "https://w3id.org/oca/ob/v1",
+    "type": "CaptureBase",
+    "classification": "GICS:35",
+    "attributes": {
+      "patientId": "Text",
+      "patientName": "Text",
+      "dateOfBirth": "Date",
+      "diagnosis": "Object",
+      "treatment": "Object",
+      "attendingPhysician": "Object",
+      "dateOfService": "DateTime",
+      "visitType": "Text",
+      "vitalSigns": "Object",
+      "confidentialityLevel": "Text",
+      "insuranceInformation": "Object"
+    },
+    "flagged_attributes": [
+      "patientId",
+      "dateOfBirth",
+      "insuranceInformation"
+    ]
+  },
+  "overlays": [
+    {
+      "@context": "https://w3id.org/oca/ob/v1",
+      "type": "spec/overlays/label/1.0",
+      "capture_base": "E001",
+      "language": "en",
+      "attribute_labels": {
+        "patientId": "Patient ID",
+        "patientName": "Patient Name",
+        "dateOfBirth": "Date of Birth",
+        "diagnosis": "Diagnosis",
+        "treatment": "Treatment Plan",
+        "attendingPhysician": "Your Doctor",
+        "dateOfService": "Visit Date",
+        "visitType": "Type of Visit",
+        "vitalSigns": "Vital Signs",
+        "confidentialityLevel": "Privacy Level",
+        "insuranceInformation": "Insurance Details"
+      }
+    },
+    {
+      "@context": "https://w3id.org/oca/ob/v1",
+      "type": "spec/overlays/information/1.0",
+      "capture_base": "E001",
+      "language": "en",
+      "attribute_information": {
+        "diagnosis": "Your medical diagnosis as determined by your healthcare provider",
+        "treatment": "The recommended treatment plan for your condition including medications and procedures",
+        "attendingPhysician": "The licensed physician responsible for your care during this visit",
+        "vitalSigns": "Your vital signs recorded during the visit including blood pressure, heart rate, and weight",
+        "confidentialityLevel": "This medical information is protected under HIPAA privacy regulations"
+      }
+    },
+    {
+      "@context": "https://w3id.org/oca/ob/v1",
+      "type": "spec/overlays/conditional/1.0",
+      "capture_base": "E001",
+      "conditions": {
+        "patient_view": {
+          "hidden_attributes": ["patientId", "confidentialityLevel"],
+          "attribute_conditions": {
+            "attendingPhysician": "show_as_name_only",
+            "diagnosis": "show_friendly_terms",
+            "treatment": "show_simplified"
+          },
+          "emphasis": ["diagnosis", "treatment", "dateOfService"]
+        },
+        "doctor_view": {
+          "visible_attributes": ["*"],
+          "emphasized_attributes": ["diagnosis", "treatment", "vitalSigns"],
+          "technical_view": true,
+          "full_access": true
+        },
+        "insurance_view": {
+          "visible_attributes": ["patientId", "diagnosis", "dateOfService", "attendingPhysician", "insuranceInformation"],
+          "hidden_attributes": ["treatment", "vitalSigns"],
+          "billing_focus": true
+        },
+        "emergency_view": {
+          "visible_attributes": ["*"],
+          "emphasized_attributes": ["diagnosis", "treatment", "vitalSigns", "attendingPhysician"],
+          "critical_alerts": true,
+          "rapid_access": true
+        }
+      }
+    },
+    {
+      "@context": "https://w3id.org/oca/ob/v1",
+      "type": "spec/overlays/format/1.0",
+      "capture_base": "E001",
+      "attribute_formats": {
+        "dateOfBirth": "YYYY-MM-DD",
+        "dateOfService": "YYYY-MM-DD HH:mm",
+        "patientId": "P#####"
+      }
+    },
+    {
+      "@context": "https://w3id.org/oca/ob/v1",
+      "type": "spec/overlays/character_encoding/1.0",
+      "capture_base": "E001",
+      "default_character_encoding": "utf-8"
+    },
+    {
+      "@context": "https://w3id.org/oca/ob/v1",
+      "type": "spec/overlays/entry_code/1.0",
+      "capture_base": "E001",
+      "attribute_entry_codes": {
+        "visitType": [
+          "routine-checkup",
+          "follow-up",
+          "emergency",
+          "consultation",
+          "procedure"
+        ],
+        "confidentialityLevel": [
+          "public",
+          "restricted",
+          "confidential",
+          "highly-confidential"
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,82 @@
+{
+  "@context": [
+    "https://www.w3.org/2018/credentials/v1",
+    "https://schema.org"
+  ],
+  "type": ["VerifiableCredential", "ThemeCredential"],
+  "issuer": {
+    "id": "did:cheqd:testnet:creative-collective",
+    "name": "Creative Collective Design Studio"
+  },
+  "issuanceDate": "2024-01-15T10:00:00Z",
+  "credentialSubject": {
+    "id": "did:cheqd:testnet:creative-themes#artist-portfolio",
+    "type": "Theme",
+    "theme": {
+      "id": "artist-portfolio",
+      "name": "Artist Portfolio Theme",
+      "description": "Bold, expressive theme showcasing creative works with vibrant colors, artistic layouts, and gallery-style presentation",
+      "version": "1.0.0",
+      "author": "Creative Collective",
+      "tags": ["creative", "artistic", "portfolio", "vibrant", "expressive", "gallery"],
+      "preview": {
+        "primaryColor": "#e91e63",
+        "secondaryColor": "#ff9800",
+        "backgroundImage": "gradient(45deg, #e91e63, #ff9800)"
+      },
+      "targetAudience": [
+        "digital-artists",
+        "art-collectors",
+        "gallery-owners",
+        "creative-professionals"
+      ],
+      "useCases": [
+        "digital-art-galleries",
+        "nft-marketplaces",
+        "artist-portfolios",
+        "creative-showcases"
+      ],
+      "configurations": {
+        "colorPalette": {
+          "type": "ColorPaletteConfigCredential",
+          "uri": "did:cheqd:testnet:creative-config#artistic-colors",
+          "required": true
+        },
+        "typography": {
+          "type": "TypographyConfigCredential",
+          "uri": "did:cheqd:testnet:creative-config#creative-typography",
+          "required": true
+        },
+        "navigation": {
+          "type": "NavigationConfigCredential",
+          "uri": "did:cheqd:testnet:creative-config#gallery-navigation",
+          "required": true
+        },
+        "layout": {
+          "type": "LayoutConfigCredential",
+          "uri": "did:cheqd:testnet:creative-config#gallery-layout",
+          "required": false
+        }
+      },
+      "visualFeatures": {
+        "imageOptimized": true,
+        "galleryViews": ["grid", "masonry", "carousel"],
+        "zoomCapability": true,
+        "fullscreenMode": true
+      },
+      "interactivity": {
+        "hoverEffects": "enhanced",
+        "transitionStyle": "smooth",
+        "animationLevel": "high"
+      }
+    }
+  },
+  "proof": {
+    "type": "Ed25519Signature2020",
+    "created": "2024-01-15T10:00:00Z",
+    "verificationMethod": "did:cheqd:testnet:creative-collective#key-1",
+    "proofPurpose": "assertionMethod",
+    "proofValue": "zMockProofValueForCreativeThemeDemo"
+  }
+}
+

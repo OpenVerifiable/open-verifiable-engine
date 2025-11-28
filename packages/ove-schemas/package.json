@@ -1,0 +1,31 @@
+{
+  "name": "@ove/schemas",
+  "version": "0.0.1",
+  "type": "module",
+  "main": "src/index.ts",
+  "scripts": {
+    "build": "pnpm generate-types && tsc",
+    "generate-types": "tsx scripts/generate-types.ts",
+    "test": "vitest run",
+    "test:watch": "vitest watch",
+    "test:coverage": "vitest run --coverage",
+    "typecheck": "tsc --noEmit",
+    "lint": "cross-env ESLINT_USE_FLAT_CONFIG=true eslint --config ../../eslint.config.js \"src/**/*.{ts,tsx}\""
+  },
+  "dependencies": {
+    "@veramo/core": "^5.6.0",
+    "ajv": "^8.17.1",
+    "zod": "^3.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.25",
+    "@vitest/coverage-v8": "^4.0.14",
+    "ajv-formats": "^3.0.1",
+    "json-schema-to-typescript": "^15.0.4",
+    "msw": "^2.12.3",
+    "quicktype-core": "^23.2.6",
+    "tsx": "^4.20.6",
+    "typescript": "^5.0.0",
+    "vitest": "^4.0.0"
+  }
+}

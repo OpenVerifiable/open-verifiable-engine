@@ -1,0 +1,126 @@
+{
+  "@context": [
+    "https://www.w3.org/2018/credentials/v1",
+    "https://schema.org"
+  ],
+  "type": ["VerifiableCredential", "CreativeWork"],
+  "issuer": "did:example:root",
+  "credentialSubject": {
+    "id": "did:example:page:home",
+    "@type": "WebPage",
+    "name": "OpenVerifiable - Public Trust Infrastructure",
+    "description": "Open standards, tools, and platforms for verifiable digital content, identity, and data exchange that prioritize user sovereignty and creator empowerment.",
+    "author": {
+      "@type": "Organization",
+      "name": "OpenVerifiable Project"
+    },
+    "content": {
+      "seo": {
+        "title": "OpenVerifiable - Public Trust Infrastructure",
+        "description": "Open standards, tools, and platforms for verifiable digital content, identity, and data exchange that prioritize user sovereignty and creator empowerment."
+      },
+      "sections": [
+        {
+          "kind": "hero",
+          "data": {
+            "title": "Public Trust Infrastructure",
+            "subtitle": "Open standards, tools, and platforms for verifiable digital content, identity, and data exchange that prioritize user sovereignty and creator empowerment.",
+            "bg": { "gradientFrom": "primary.main", "gradientTo": "secondary.main" },
+            "buttons": [
+              { "label": "Learn More", "href": "/about", "variant": "contained" },
+              { "label": "View on GitHub", "href": "https://github.com/openverifiable", "variant": "outlined", "external": true }
+            ]
+          }
+        },
+        {
+          "kind": "stats",
+          "data": {
+            "items": [
+              { "label": "Schemas", "value": "50+", "subtext": "Production ready" },
+              { "label": "Standards", "value": "W3C", "subtext": "Fully compliant" },
+              { "label": "Networks", "value": "Cheqd", "subtext": "DID anchoring" },
+              { "label": "License", "value": "MIT", "subtext": "Open source" }
+            ]
+          }
+        },
+        {
+          "kind": "showcase",
+          "layout": {
+            "variant": "wide",
+            "columns": 3,
+            "spacing": "spacious",
+            "alignment": "center",
+            "background": {
+              "type": "gradient",
+              "gradientFrom": "var(--section-bg-soft-from)",
+              "gradientTo": "var(--section-bg-soft-to)"
+            },
+            "padding": "large",
+            "margin": "large"
+          },
+          "style": {
+            "className": "core-pillars-showcase",
+            "customCSS": "border-radius: 24px; overflow: hidden; position: relative;"
+          },
+          "data": {
+            "title": "Three Core Pillars",
+            "subtitle": "The foundational components that make OpenVerifiable the connective tissue for verifiable credentials at scale",
+            "items": [
+              {
+                "title": "Schema Registry",
+                "subtitle": "Universal Standards",
+                "description": "Universal, vendor-neutral schemas for verifiable credentials that enable cross-platform interoperability and user sovereignty.",
+                "features": ["DID-Linked Resources", "W3C VC 2.0 Compliant", "Multi-language Types", "Community Governed"],
+                "action": { "label": "Explore Schemas", "href": "/schema-registry", "variant": "contained" }
+              },
+              {
+                "title": "Content Registry", 
+                "subtitle": "Provenance Tracking",
+                "description": "Ledger of signed credentials about digital assets - hashes, provenance, lifecycle events anchored on-chain.",
+                "features": ["Provenance Tracking", "First Publication", "Tamper-Evident", "AI Attribution"],
+                "action": { "label": "View Registry", "href": "/content-registry", "variant": "contained" }
+              },
+              {
+                "title": "Developer Frameworks",
+                "subtitle": "Quick Integration",
+                "description": "Tooling to build verifiable web apps quickly with TypeScript types, RJSF integration, and trust APIs.",
+                "features": ["TypeScript SDK", "React Components", "Trust APIs", "Quick Integration"],
+                "action": { "label": "Get Started", "href": "/developer-frameworks", "variant": "contained" }
+              }
+            ]
+          }
+        },
+        {
+          "kind": "mission",
+          "data": {
+            "title": "Why OpenVerifiable Matters",
+            "items": [
+              {
+                "icon": "👨‍💻",
+                "title": "For Developers",
+                "description": "No more guessing if a schema is canonical — it's anchored on-chain, with overlays for UI, ready to import into apps."
+              },
+              {
+                "icon": "🛡️",
+                "title": "For Creators & Users",
+                "description": "Content provenance and lifecycle proofs are independently verifiable, not platform-locked."
+              },
+              {
+                "icon": "📈",
+                "title": "For the Ecosystem",
+                "description": "Acts as the public utility for trust — ensuring open, interoperable, and tamper-evident schemas and records."
+              }
+            ],
+            "cta": {
+              "label": "Learn About Our Mission",
+              "href": "/about",
+              "variant": "contained"
+            }
+          }
+        }
+      ]
+    }
+  }
+}
+
+

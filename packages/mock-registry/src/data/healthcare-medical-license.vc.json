@@ -1,0 +1,46 @@
+{
+  "@context": [
+    "https://www.w3.org/2018/credentials/v1",
+    "https://healthcare-credentials.org/v1"
+  ],
+  "type": ["VerifiableCredential", "MedicalLicenseCredential"],
+  "issuer": {
+    "id": "did:cheqd:testnet:state-medical-board",
+    "name": "California State Medical Board"
+  },
+  "issuanceDate": "2024-01-15T00:00:00Z",
+  "expirationDate": "2026-01-15T00:00:00Z",
+  "credentialSubject": {
+    "id": "did:key:z6MkhaXgBZDvotDkL5257faiztiGiC2QtKLGpbnnEGta2doK",
+    "type": "MedicalProfessional",
+    "name": "Dr. Sarah Chen",
+    "specialty": "Cardiology",
+    "licenseNumber": "A12345",
+    "boardCertifications": ["American Board of Cardiology"],
+    "hospital": "Stanford Medical Center",
+    "validJurisdictions": ["California", "Nevada"],
+    "medicalSchool": "Stanford School of Medicine",
+    "residencyProgram": "UCSF Cardiology Residency",
+    "fellowshipProgram": "Mayo Clinic Interventional Cardiology Fellowship",
+    "yearsOfPractice": 8,
+    "continuingEducationHours": {
+      "required": 50,
+      "completed": 65,
+      "lastUpdate": "2024-08-30"
+    },
+    "malpracticeInsurance": {
+      "provider": "Medical Protective Company",
+      "policyNumber": "MP-2024-001234",
+      "coverage": "$1,000,000/$3,000,000",
+      "expirationDate": "2025-01-15"
+    }
+  },
+  "proof": {
+    "type": "Ed25519Signature2020",
+    "created": "2024-01-15T00:00:00Z",
+    "verificationMethod": "did:cheqd:testnet:state-medical-board#key-1",
+    "proofPurpose": "assertionMethod",
+    "proofValue": "zMockProofValueForDemonstrationPurposes123456789"
+  }
+}
+

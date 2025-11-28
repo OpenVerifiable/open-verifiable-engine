@@ -1,0 +1,99 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Action",
+  "description": "Defines a single action taken on an asset, mirroring c2pa-rs Action struct.",
+  "type": "object",
+  "properties": {
+    "action": {
+      "type": "string",
+      "description": "The label associated with this action (e.g. 'c2pa.created', 'c2pa.edited')."
+    },
+    "when": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Timestamp of when the action occurred (ISO-8601)."
+    },
+    "softwareAgent": {
+      "description": "The software agent that performed the action.",
+      "oneOf": [
+        {
+          "type": "string",
+          "description": "Name of the software agent."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "name": { "type": "string" },
+            "version": { "type": "string" },
+            "icon": { "type": "string", "format": "uri" },
+            "operatingSystem": { "type": "string" }
+          },
+          "required": ["name"]
+        }
+      ]
+    },
+    "digitalSourceType": {
+      "type": "string",
+      "description": "URI defined at https://cv.iptc.org/newscodes/digitalsourcetype/"
+    },
+    "description": {
+      "type": "string",
+      "description": "Additional description of the action (v2)."
+    },
+    "reason": {
+      "type": "string",
+      "description": "The reason why this action was performed (required for c2pa.redacted)."
+    },
+    "parameters": {
+      "type": "object",
+      "description": "Additional parameters of the action.",
+      "properties": {
+        "ingredient": {
+          "type": "object",
+          "properties": {
+            "url": { "type": "string" },
+            "alg": { "type": "string" },
+            "hash": { "type": "string" }
+          }
+        },
+        "description": { "type": "string" },
+        "redacted": { "type": "string" },
+        "ingredients": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "url": { "type": "string" },
+              "alg": { "type": "string" },
+              "hash": { "type": "string" }
+            }
+          }
+        }
+      },
+      "additionalProperties": true
+    },
+    "changes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "Region of interest that changed",
+        "properties": {
+          "region": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "type": { "type": "string", "enum": ["temporal", "spatial", "coordinate"] },
+                "name": { "type": "string" }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "required": [
+    "action"
+  ]
+}
+

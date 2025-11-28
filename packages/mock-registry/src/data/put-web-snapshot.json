@@ -1,0 +1,50 @@
+{
+  "snapshotId": "put-web-snapshot-001",
+  "snapshotNumber": 1,
+  "issued": "2025-01-20T12:00:00Z",
+  "siteDid": "did:cheqd:testnet:put-web",
+  "resources": [
+    {
+      "id": "home-page",
+      "ref": "did:cheqd:testnet:put-web#home-page",
+      "hash": "sha256:home-page-hash",
+      "mediaType": "application/json"
+    },
+    {
+      "id": "verify-page",
+      "ref": "did:cheqd:testnet:put-web#verify-page",
+      "hash": "sha256:verify-page-hash",
+      "mediaType": "application/json"
+    }
+  ],
+  "schemas": {
+    "WebPage": {
+      "ref": "https://schema.org/WebPage",
+      "version": "1.0",
+      "hash": "sha256:web-page-schema-hash"
+    }
+  },
+  "routes": [
+    {
+      "path": "/",
+      "type": "WebPage",
+      "contentRef": "home-page"
+    },
+    {
+      "path": "/verify/:hash",
+      "type": "WebPage",
+      "contentRef": "verify-page"
+    }
+  ],
+  "plugins": {
+    "allowed": false
+  },
+  "proof": {
+    "type": "Ed25519Signature2020",
+    "verificationMethod": "did:cheqd:testnet:put-web#key-1",
+    "created": "2025-01-20T12:00:00Z",
+    "proofPurpose": "assertionMethod",
+    "proofValue": "mock-proof-value"
+  }
+}
+

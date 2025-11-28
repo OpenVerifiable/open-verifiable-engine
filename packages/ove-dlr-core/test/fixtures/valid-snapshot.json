@@ -1,0 +1,59 @@
+{
+  "snapshotId": "snapshot-001",
+  "snapshotNumber": 1,
+  "issued": "2024-01-01T00:00:00Z",
+  "expires": "2024-12-31T23:59:59Z",
+  "siteDid": "did:cheqd:test:site-001",
+  "statusListRef": "did:cheqd:test:site-001;resource=StatusList@v1",
+  "resources": [
+    {
+      "id": "home-page",
+      "ref": "did:cheqd:test:site-001;resource=page-home",
+      "hash": "a1b2c3d4e5f6789012345678901234567890abcdef1234567890abcdef123456",
+      "mediaType": "application/json",
+      "bytes": 1024
+    },
+    {
+      "id": "about-page",
+      "ref": "did:cheqd:test:site-001;resource=page-about",
+      "hash": "b2c3d4e5f6789012345678901234567890abcdef1234567890abcdef1234567",
+      "sri": "sha256-c2RhaXVSaW5nZQ==",
+      "mediaType": "application/json",
+      "bytes": 2048
+    }
+  ],
+  "schemas": {
+    "PageContent": {
+      "ref": "did:cheqd:test:site-001;resource=PageContent@1.0",
+      "version": "1.0",
+      "hash": "c3d4e5f6789012345678901234567890abcdef1234567890abcdef12345678"
+    }
+  },
+  "routes": [
+    {
+      "path": "/",
+      "type": "PageContent",
+      "contentRef": "home-page"
+    },
+    {
+      "path": "/about",
+      "type": "PageContent",
+      "contentRef": "about-page",
+      "vcRef": "did:cheqd:test:site-001;resource=page-about-vc"
+    }
+  ],
+  "plugins": {
+    "allowed": false
+  },
+  "meta": {
+    "version": "1.0.0",
+    "description": "Test snapshot for development"
+  },
+  "proof": {
+    "type": "MockProof2024",
+    "verificationMethod": "did:cheqd:test:site-001#key-1",
+    "created": "2024-01-01T00:00:00Z",
+    "proofPurpose": "assertionMethod",
+    "proofValue": "mock-proof-value"
+  }
+}

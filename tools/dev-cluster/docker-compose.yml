@@ -1,0 +1,240 @@
+services:
+  # Reverse Proxy / API Gateway
+  caddy:
+    image: caddy:2-alpine
+    ports:
+      - "80:80"       # Public HTTP
+      - "443:443"     # Public HTTPS (future)
+      - "8081:8080"   # Internal cluster services (changed to 8081 to avoid conflict)
+      - "2019:2019"   # Caddy admin API
+    volumes:
+      - ./caddy/caddy.json:/etc/caddy/caddy.json
+      - caddy_data:/data
+      - caddy_config:/config
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      - postgres
+      - redis
+      - s3
+      - logto
+
+  # Shared Database
+  postgres:
+    image: postgres:15
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: originvault
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # Redis Cache
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    command: redis-server --appendonly yes
+
+  # Object Storage (SeaweedFS)
+  master:
+    image: chrislusf/seaweedfs
+    ports:
+      - "9333:9333"
+      - "19333:19333"
+    command: "master"
+  
+  volume:
+    image: chrislusf/seaweedfs
+    ports:
+      - "8080:8080"
+      - "18080:18080"
+    command: "volume -mserver=master:9333 -port=8080"
+    depends_on:
+      - master
+
+  filer:
+    image: chrislusf/seaweedfs
+    ports:
+      - "8888:8888"
+      - "18888:18888"
+    command: "filer -master=master:9333"
+    depends_on:
+      - master
+      - volume
+
+  # s3:
+  #   image: chrislusf/seaweedfs
+  #   ports:
+  #     - "8333:8333"
+  #   command: "s3 -filer=filer:8888"
+  #   depends_on:
+  #     - filer
+
+  # MinIO (more stable S3 compatibility than SeaweedFS)
+  s3:
+    image: minio/minio:latest
+    ports:
+      - "8333:9000"
+      - "9001:9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    command: server /data --console-address ":9001"
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # Logto Configuration Init
+  logto-init:
+    image: postgres:15-alpine
+    volumes:
+      - ./scripts/init-logto.sh:/init-logto.sh:ro
+      - logto_config:/shared
+    environment:
+      LOGTO_ADMIN_USERNAME: ${LOGTO_ADMIN_USERNAME:-admin}
+      LOGTO_ADMIN_PASSWORD: ${LOGTO_ADMIN_PASSWORD:-admin123}
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      STRIPE_ENABLED: ${STRIPE_ENABLED:-false}
+      SENDGRID_API_KEY: ${SENDGRID_API_KEY:-}
+      OVE_ENGINE_NAME: ${OVE_ENGINE_NAME:-Open Verifiable Engine}
+    depends_on:
+      logto:
+        condition: service_started
+      postgres:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "/init-logto.sh"]
+    networks:
+      - default
+
+  # Identity Provider (Logto)
+  logto:
+    image: svhd/logto:latest
+    ports:
+      - "3001:3001"
+      - "3002:3002"
+    environment:
+      TRUST_PROXY_HEADER: 1
+      DB_URL: postgres://postgres:password@postgres:5432/logto
+      ENDPOINT: http://localhost:3001
+      ADMIN_ENDPOINT: http://localhost:3002
+      # Development credentials (change for production)
+      LOGTO_ADMIN_USERNAME: admin
+      LOGTO_ADMIN_PASSWORD: admin123
+    volumes:
+      - logto_config:/shared
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        echo "Starting Logto initialization..."
+        npm run cli db seed || echo "Seed completed or skipped"
+        npm run cli db alteration deploy latest || echo "Alterations completed or skipped"
+        echo "Starting Logto server..."
+        npm start
+
+  # Cheqd Studio (VC Issuer)
+  studio:
+    image: originvault/cheqd-studio:latest
+    ports:
+      - "3003:3000"
+    environment:
+      PORT: 3000
+      LOG_LEVEL: debug
+      ENABLE_EXTERNAL_DB: "true"
+      EXTERNAL_DB_CONNECTION_URL: "postgres://postgres:password@postgres:5432/originvault"
+      EXTERNAL_DB_ENCRYPTION_KEY: "29739248823898239729729379238792"
+      COOKIE_SECRET: "super-secret-cookie-key-for-development-only"
+      ENABLE_AUTHENTICATION: "false"  # Disabled for dev to avoid complex Logto/DB setup issues
+      # Logto Config
+      LOGTO_ENDPOINT: "http://logto:3001"
+      LOGTO_MANAGEMENT_API: "https://default.logto.app/api"
+      LOGTO_DEFAULT_RESOURCE_URL: "http://localhost:3000"
+      # Other keys...
+      TESTNET_RPC_URL: "https://rpc.cheqd.network:443"
+      MAINNET_RPC_URL: "https://rpc.cheqd.net:443"
+      RESOLVER_URL: "https://resolver.cheqd.net/1.0/identifiers/"
+      DEFAULT_FEE_PAYER_MNEMONIC: ${DEFAULT_FEE_PAYER_MNEMONIC:-}
+      ISSUER_DID: ${TEST_ISSUER_DID:-}
+      ISSUER_PUBLIC_KEY_HEX: ${ISSUER_PUBLIC_KEY_HEX:-}
+      ISSUER_PRIVATE_KEY_HEX: ${ISSUER_PRIVATE_KEY_HEX:-}
+    volumes:
+      - logto_config:/shared
+    depends_on:
+      postgres:
+        condition: service_healthy
+      logto:
+        condition: service_started
+    # Override command to load dynamic secrets from init-logto.sh
+    command: >
+      /bin/sh -c "
+        echo 'Waiting for Logto config...'
+        while [ ! -f /shared/.env.logto ]; do sleep 2; done
+        echo 'Loading Logto config...'
+        export \$(grep -v '^#' /shared/.env.logto | xargs)
+        npm start
+      "
+    restart: unless-stopped
+
+  # HashiCorp Vault (Key Management)
+  vault:
+    image: hashicorp/vault:latest
+    ports:
+      - "8200:8200"
+    environment:
+      VAULT_DEV_ROOT_TOKEN_ID: "dev-root-token"
+      VAULT_DEV_LISTEN_ADDRESS: "0.0.0.0:8200"
+      VAULT_ADDR: "http://0.0.0.0:8200"
+    cap_add:
+      - IPC_LOCK
+    command: ["vault", "server", "-dev", "-dev-root-token-id=dev-root-token", "-dev-listen-address=0.0.0.0:8200"]
+    healthcheck:
+      test: ["CMD", "vault", "status"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  # Vault Initialization (runs after Vault is ready)
+  vault-init:
+    image: hashicorp/vault:latest
+    volumes:
+      - ./scripts/init-vault.sh:/init-vault.sh:ro
+    environment:
+      VAULT_ADDR: "http://vault:8200"
+      VAULT_TOKEN: "dev-root-token"
+    depends_on:
+      vault:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "/init-vault.sh"]
+    restart: "no"  # One-time initialization, don't restart
+
+volumes:
+  postgres_data:
+  redis_data:
+  caddy_data:
+  caddy_config:
+  logto_config:
+  minio_data:
+  vault_data:

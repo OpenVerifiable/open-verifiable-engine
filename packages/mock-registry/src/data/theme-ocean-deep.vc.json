@@ -1,0 +1,298 @@
+{
+  "@context": [
+    "https://www.w3.org/2018/credentials/v1",
+    "https://schema.org"
+  ],
+  "type": ["VerifiableCredential", "ThemeCredential"],
+  "issuer": {
+    "id": "did:cheqd:testnet:theme-registry",
+    "name": "Theme Registry"
+  },
+  "issuanceDate": "2024-01-15T10:00:00Z",
+  "credentialSubject": {
+    "id": "did:cheqd:testnet:theme-registry#ocean-deep",
+    "type": "Theme",
+    "theme": {
+      "id": "ocean-deep",
+      "name": "Ocean Deep Theme",
+      "description": "A serene theme inspired by deep ocean waters with calming blues, teals, and aqua accents",
+      "version": "1.0.0",
+      "author": "Aquatic Design Lab",
+      "tags": ["ocean", "blue", "teal", "aqua", "calm", "serene", "deep"],
+      "preview": {
+        "primaryColor": "#0f4c75",
+        "secondaryColor": "#0891b2",
+        "backgroundImage": null
+      },
+      "navigation": {
+        "variant": "breadcrumb",
+        "position": "top",
+        "style": "minimal",
+        "behavior": "sticky",
+        "showIcons": false,
+        "showLabels": true,
+        "compact": true
+      },
+      "materialUI": {
+        "palette": {
+          "mode": "light",
+          "primary": {
+            "main": "#0f4c75",
+            "light": "#0ea5e9",
+            "dark": "#0c4a6e",
+            "contrastText": "#ffffff"
+          },
+          "secondary": {
+            "main": "#0891b2",
+            "light": "#22d3ee",
+            "dark": "#0e7490",
+            "contrastText": "#ffffff"
+          },
+          "error": {
+            "main": "#dc2626",
+            "light": "#ef4444",
+            "dark": "#b91c1c",
+            "contrastText": "#ffffff"
+          },
+          "warning": {
+            "main": "#f59e0b",
+            "light": "#fbbf24",
+            "dark": "#d97706",
+            "contrastText": "#ffffff"
+          },
+          "info": {
+            "main": "#06b6d4",
+            "light": "#67e8f9",
+            "dark": "#0891b2",
+            "contrastText": "#ffffff"
+          },
+          "success": {
+            "main": "#059669",
+            "light": "#10b981",
+            "dark": "#047857",
+            "contrastText": "#ffffff"
+          },
+          "background": {
+            "default": "#f0fdff",
+            "paper": "#ffffff"
+          },
+          "text": {
+            "primary": "#0c4a6e",
+            "secondary": "#0f4c75",
+            "disabled": "#6b7280"
+          }
+        },
+        "paletteLight": {
+          "primary": { "main": "#0f4c75", "light": "#0ea5e9", "dark": "#0c4a6e", "contrastText": "#ffffff" },
+          "secondary": { "main": "#0891b2", "light": "#22d3ee", "dark": "#0e7490", "contrastText": "#ffffff" },
+          "background": { "default": "#f0fdff", "paper": "#ffffff" },
+          "text": { "primary": "#0c4a6e", "secondary": "#0f4c75", "disabled": "#6b7280" }
+        },
+        "paletteDark": {
+          "primary": { "main": "#38bdf8", "light": "#7dd3fc", "dark": "#0ea5e9", "contrastText": "#0f172a" },
+          "secondary": { "main": "#22d3ee", "light": "#67e8f9", "dark": "#06b6d4", "contrastText": "#0f172a" },
+          "background": { "default": "#0a1419", "paper": "#1a2e35" },
+          "text": { "primary": "#cffafe", "secondary": "#a7f3d0", "disabled": "#94a3b8" }
+        },
+        "typography": {
+          "fontFamily": "\"Source Sans Pro\", \"Helvetica Neue\", \"Arial\", sans-serif",
+          "h1": {
+            "fontSize": "2.75rem",
+            "fontWeight": 700,
+            "letterSpacing": "-0.025em"
+          },
+          "h2": {
+            "fontSize": "2.25rem",
+            "fontWeight": 700,
+            "letterSpacing": "-0.025em"
+          },
+          "h3": {
+            "fontSize": "1.875rem",
+            "fontWeight": 600,
+            "letterSpacing": "-0.025em"
+          },
+          "h4": {
+            "fontSize": "1.5rem",
+            "fontWeight": 600
+          },
+          "h5": {
+            "fontSize": "1.25rem",
+            "fontWeight": 600
+          },
+          "h6": {
+            "fontSize": "1.125rem",
+            "fontWeight": 600
+          },
+          "body1": {
+            "fontSize": "1rem",
+            "fontWeight": 400,
+            "lineHeight": 1.75
+          },
+          "body2": {
+            "fontSize": "0.875rem",
+            "fontWeight": 400,
+            "lineHeight": 1.6
+          },
+          "button": {
+            "fontSize": "0.875rem",
+            "fontWeight": 600,
+            "textTransform": "none",
+            "letterSpacing": "0.025em"
+          },
+          "caption": {
+            "fontSize": "0.75rem",
+            "fontWeight": 500
+          }
+        },
+        "shape": {
+          "borderRadius": 14
+        },
+        "spacing": 8,
+        "components": {
+          "MuiButton": {
+            "styleOverrides": {
+              "root": {
+                "textTransform": "none",
+                "borderRadius": 14,
+                "fontWeight": 600,
+                "letterSpacing": "0.025em",
+                "boxShadow": "0 3px 10px rgba(15, 76, 117, 0.2)",
+                "padding": "10px 24px"
+              },
+              "contained": {
+                "boxShadow": "0 5px 15px rgba(15, 76, 117, 0.25)"
+              }
+            }
+          },
+          "MuiListItemButton": {
+            "styleOverrides": {
+              "root": {
+                "color": "#0c4a6e",
+                "borderRadius": 14,
+                "&:hover": { "backgroundColor": "rgba(15, 76, 117, 0.08)" }
+              }
+            }
+          },
+          "MuiListItemIcon": { "styleOverrides": { "root": { "color": "#0f4c75" } } },
+          "MuiLink": { "styleOverrides": { "root": { "color": "#0f4c75" } } },
+          "MuiFab": {
+            "defaultProps": { "color": "primary" },
+            "styleOverrides": {
+              "root": {
+                "backgroundColor": "#0f4c75",
+                "color": "#ffffff"
+              },
+              "primary": {
+                "backgroundColor": "#0f4c75",
+                "color": "#ffffff"
+              }
+            }
+          },
+          "MuiIconButton": {
+            "defaultProps": { "color": "primary" },
+            "styleOverrides": {
+              "root": {
+                "color": "#0f4c75",
+                "backgroundColor": "transparent"
+              }
+            }
+          },
+          "MuiBadge": {
+            "styleOverrides": {
+              "badge": {
+                "backgroundColor": "#0891b2",
+                "color": "#ffffff",
+                "fontWeight": 700
+              }
+            }
+          },
+          "MuiCard": {
+            "styleOverrides": {
+              "root": {
+                "borderRadius": 18,
+                "boxShadow": "0 3px 15px rgba(15, 76, 117, 0.08), 0 1px 6px rgba(8, 145, 178, 0.05)",
+                "border": "1px solid #cffafe",
+                "background": "linear-gradient(145deg, #ffffff 0%, #f0fdff 100%)"
+              }
+            }
+          },
+          "MuiPaper": {
+            "styleOverrides": {
+              "root": {
+                "borderRadius": 18,
+                "border": "1px solid #cffafe"
+              }
+            }
+          },
+          "MuiAppBar": {
+            "styleOverrides": {
+              "root": {
+                "background": "linear-gradient(135deg, #0f4c75 0%, #0891b2 100%)",
+                "boxShadow": "0 4px 15px rgba(15, 76, 117, 0.2)",
+                "color": "#ffffff"
+              }
+            }
+          }
+        }
+      },
+      "cssVariables": {
+        "--app-header-height": "70px",
+        "--app-sidebar-width": "270px",
+        "--app-border-radius": "14px",
+        "--app-shadow": "0 3px 15px rgba(15, 76, 117, 0.08), 0 1px 6px rgba(8, 145, 178, 0.05)",
+        "--app-content-max-width": "1250px",
+        "--app-content-padding-x": "28px",
+        "--app-section-spacing": "36px",
+        "--ocean-primary": "#0f4c75",
+        "--ocean-secondary": "#0891b2",
+        "--ocean-accent": "#22d3ee",
+        "--ocean-light": "#f0fdff",
+        "--ocean-wave": "linear-gradient(135deg, #0f4c75 0%, #0891b2 100%)",
+        "--hero-gradient-from": "#0f4c75",
+        "--hero-gradient-to": "#0891b2",
+        "--cta-gradient-from": "#0f4c75",
+        "--cta-gradient-to": "#22d3ee",
+        "--section-bg-soft-from": "#f0fdff",
+        "--section-bg-soft-to": "#cffafe",
+        "--text-gradient-from": "#ffffff",
+        "--text-gradient-to": "#a7f3d0",
+        "--accent-primary": "#0f4c75",
+        "--accent-secondary": "#0891b2",
+        "--accent-success": "#059669",
+        "--accent-warning": "#f59e0b",
+        "--accent-info": "#06b6d4",
+        "--accent-primary-muted": "rgba(15, 76, 117, 0.1)",
+        "--accent-secondary-muted": "rgba(8, 145, 178, 0.1)",
+        "--accent-success-muted": "rgba(5, 150, 105, 0.1)",
+        "--accent-warning-muted": "rgba(245, 158, 11, 0.1)",
+        "--accent-info-muted": "rgba(6, 182, 212, 0.1)",
+        "--surface-default": "#ffffff",
+        "--surface-muted": "#f0fdff",
+        "--surface-contrast": "#cffafe",
+        "--surface-border": "#a7f3d0",
+        "--text-primary": "#0c4a6e",
+        "--text-secondary": "#0f4c75",
+        "--text-muted": "#6b7280",
+        "--btn-outline-fg": "#ffffff",
+        "--btn-outline-border": "#ffffff",
+        "--btn-outline-hover-bg": "rgba(255, 255, 255, 0.12)",
+        "--chip-bg": "rgba(15, 76, 117, 0.12)",
+        "--chip-fg": "#0f4c75",
+        "--chip-border": "rgba(15, 76, 117, 0.2)",
+        "--shadow-sm": "0 3px 8px rgba(15, 76, 117, 0.12)",
+        "--shadow-md": "0 6px 16px rgba(15, 76, 117, 0.15)",
+        "--shadow-lg": "0 12px 28px rgba(15, 76, 117, 0.18)",
+        "--border-muted": "#cffafe",
+        "--border-strong": "#a7f3d0"
+      },
+      "css": "/* Ocean Deep Theme Styles */\n@import url('https://fonts.googleapis.com/css2?family=Source+Sans+Pro:wght@400;600;700&display=swap');\n\n.app-header {\n  background: linear-gradient(135deg, #0f4c75 0%, #0891b2 100%);\n  border-bottom: 1px solid #0c4a6e;\n  box-shadow: 0 4px 15px rgba(15, 76, 117, 0.2);\n  color: #ffffff;\n  position: relative;\n  overflow: hidden;\n}\n\n.app-header::before {\n  content: '';\n  position: absolute;\n  top: 0;\n  left: 0;\n  right: 0;\n  bottom: 0;\n  background: repeating-linear-gradient(\n    45deg,\n    transparent,\n    transparent 10px,\n    rgba(255, 255, 255, 0.03) 10px,\n    rgba(255, 255, 255, 0.03) 20px\n  );\n  pointer-events: none;\n}\n\n.app-header * {\n  color: inherit;\n}\n.app-header .MuiButton-root,\n.app-header .MuiIconButton-root,\n.app-header a,\n.app-header .MuiTypography-root {\n  color: #ffffff !important;\n  border-color: rgba(255,255,255,0.8) !important;\n}\n.app-header .MuiButton-outlined {\n  border-color: rgba(255,255,255,0.8) !important;\n  background: rgba(255,255,255,0.08);\n}\n.app-header .MuiButton-root:hover {\n  background-color: rgba(255,255,255,0.12);\n  transform: translateY(-1px);\n}\n\n.app-sidebar {\n  border-right: 1px solid #a7f3d0;\n}\n\n.ocean-button {\n  background: linear-gradient(135deg, #0f4c75 0%, #0891b2 100%);\n  border: 0;\n  border-radius: 14px;\n  color: white;\n  padding: 12px 28px;\n  font-weight: 600;\n  letter-spacing: 0.025em;\n  box-shadow: 0 5px 15px rgba(15, 76, 117, 0.25);\n  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);\n  position: relative;\n  overflow: hidden;\n}\n\n.ocean-button::before {\n  content: '';\n  position: absolute;\n  top: 0;\n  left: -100%;\n  width: 100%;\n  height: 100%;\n  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);\n  transition: left 0.7s;\n}\n\n.ocean-button:hover::before {\n  left: 100%;\n}\n\n.ocean-button:hover {\n  transform: translateY(-2px);\n  box-shadow: 0 8px 25px rgba(15, 76, 117, 0.3), 0 4px 12px rgba(8, 145, 178, 0.2);\n}\n\n.ocean-card {\n  background: linear-gradient(145deg, #ffffff 0%, #f0fdff 100%);\n  border: 1px solid #cffafe;\n  border-radius: 18px;\n  box-shadow: 0 3px 15px rgba(15, 76, 117, 0.08), 0 1px 6px rgba(8, 145, 178, 0.05);\n  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);\n  position: relative;\n  overflow: hidden;\n}\n\n.ocean-card::before {\n  content: '';\n  position: absolute;\n  top: 0;\n  left: 0;\n  right: 0;\n  height: 2px;\n  background: linear-gradient(90deg, #0f4c75, #0891b2, #22d3ee);\n  opacity: 0;\n  transition: opacity 0.3s ease;\n}\n\n.ocean-card::after {\n  content: '';\n  position: absolute;\n  top: -50%;\n  left: -50%;\n  width: 200%;\n  height: 200%;\n  background: radial-gradient(circle, rgba(34, 211, 238, 0.05) 0%, transparent 70%);\n  opacity: 0;\n  transition: opacity 0.3s ease;\n  transform: scale(0);\n}\n\n.ocean-card:hover::before {\n  opacity: 1;\n}\n\n.ocean-card:hover::after {\n  opacity: 1;\n  transform: scale(1);\n}\n\n.ocean-card:hover {\n  transform: translateY(-4px);\n  box-shadow: 0 8px 30px rgba(15, 76, 117, 0.12), 0 4px 15px rgba(8, 145, 178, 0.08);\n  border-color: #22d3ee;\n}\n\n.wave-accent {\n  background: linear-gradient(135deg, #0f4c75, #0891b2, #22d3ee);\n  -webkit-background-clip: text;\n  -webkit-text-fill-color: transparent;\n  background-clip: text;\n  font-weight: 700;\n}\n\n.ocean-ripple {\n  position: relative;\n  overflow: hidden;\n}\n\n.ocean-ripple::before {\n  content: '';\n  position: absolute;\n  top: 50%;\n  left: 50%;\n  width: 0;\n  height: 0;\n  border-radius: 50%;\n  background: radial-gradient(circle, rgba(34, 211, 238, 0.3) 0%, transparent 70%);\n  transform: translate(-50%, -50%);\n  transition: width 0.6s ease, height 0.6s ease;\n}\n\n.ocean-ripple:hover::before {\n  width: 300px;\n  height: 300px;\n}\n\n.tide-animation {\n  animation: tide 4s ease-in-out infinite;\n}\n\n@keyframes tide {\n  0%, 100% {\n    transform: translateX(0) scale(1);\n    opacity: 0.8;\n  }\n  50% {\n    transform: translateX(5px) scale(1.02);\n    opacity: 1;\n  }\n}\n\n.depth-shadow {\n  box-shadow: \n    0 1px 3px rgba(15, 76, 117, 0.12),\n    0 1px 2px rgba(15, 76, 117, 0.08),\n    inset 0 1px 0 rgba(255, 255, 255, 0.1);\n}\n\n.wave-border {\n  border-image: linear-gradient(90deg, #0f4c75, #0891b2, #22d3ee) 1;\n}"
+    }
+  },
+  "proof": {
+    "type": "JsonWebSignature2020",
+    "created": "2024-01-15T10:00:00Z",
+    "verificationMethod": "did:cheqd:testnet:theme-registry#key-1",
+    "proofPurpose": "assertionMethod",
+    "jws": "eyJhbGciOiJFUzI1NksiLCJ0eXAiOiJKV1QifQ.eyJpc3MiOiJkaWQ6Y2hlcWQ6dGVzdG5ldDp0aGVtZS1yZWdpc3RyeSIsInN1YiI6ImRpZDpjaGVxZDp0ZXN0bmV0OnRoZW1lLXJlZ2lzdHJ5I29jZWFuLWRlZXAiLCJhdWQiOiJkaWQ6Y2hlcWQ6dGVzdG5ldDp0aGVtZS1yZWdpc3RyeSIsIm5iZiI6MTcwNTMyNDAwMCwiZXhwIjoxNzM2ODgwMDAwLCJpYXQiOjE3MDUzMjQwMDB9.signature"
+  }
+}

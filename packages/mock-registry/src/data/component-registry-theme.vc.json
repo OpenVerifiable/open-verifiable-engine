@@ -1,0 +1,303 @@
+{
+  "@context": [
+    "https://www.w3.org/2018/credentials/v1",
+    "https://schema.org"
+  ],
+  "type": ["VerifiableCredential", "ComponentRegistryThemeCredential"],
+  "issuer": {
+    "id": "did:cheqd:testnet:component-registry",
+    "name": "Component Registry Theme"
+  },
+  "issuanceDate": "2024-01-15T10:00:00Z",
+  "credentialSubject": {
+    "id": "did:cheqd:testnet:component-registry#material-ui-enhanced",
+    "type": "ComponentRegistryTheme",
+    "componentRegistry": {
+      "id": "material-ui-enhanced",
+      "name": "Material-UI Enhanced Component Registry Theme",
+      "description": "Enhanced Material-UI styling for schema.org page components",
+      "version": "1.0.0",
+      "author": "Component Registry Team",
+      "tags": ["material-ui", "schema.org", "components", "responsive"],
+      "components": {
+        "webPage": {
+          "paper": {
+            "elevation": 1,
+            "sx": {
+              "p": 3,
+              "mb": 3
+            }
+          },
+          "header": {
+            "sx": {
+              "mb": 3
+            }
+          },
+          "title": {
+            "variant": "h3",
+            "component": "h1",
+            "sx": {
+              "fontWeight": "bold",
+              "color": "primary.main",
+              "borderBottom": 2,
+              "borderColor": "primary.main",
+              "pb": 1
+            }
+          },
+          "mainContent": {
+            "sx": {
+              "mb": 3,
+              "& p": { "mb": 2 },
+              "& h1, & h2, & h3, & h4, & h5, & h6": {
+                "color": "primary.main",
+                "mb": 1,
+                "mt": 2
+              }
+            }
+          },
+          "textSection": {
+            "sx": {
+              "mb": 3
+            }
+          },
+          "author": {
+            "container": {
+              "sx": {
+                "mt": 3,
+                "pt": 2
+              }
+            },
+            "card": {
+              "sx": {
+                "display": "flex",
+                "alignItems": "center",
+                "gap": 1,
+                "p": 2,
+                "bgcolor": "grey.50",
+                "borderRadius": 1
+              }
+            }
+          }
+        },
+        "aboutPage": {
+          "paper": {
+            "elevation": 2,
+            "sx": {
+              "p": 4,
+              "mb": 3
+            }
+          },
+          "header": {
+            "sx": {
+              "mb": 4,
+              "textAlign": "center"
+            }
+          },
+          "title": {
+            "variant": "h2",
+            "component": "h1",
+            "sx": {
+              "fontWeight": "bold",
+              "color": "primary.main",
+              "borderBottom": 3,
+              "borderColor": "primary.main",
+              "pb": 2,
+              "mb": 3
+            }
+          },
+          "aboutSection": {
+            "sx": {
+              "mb": 4
+            }
+          },
+          "aboutTitle": {
+            "variant": "h4",
+            "component": "h2",
+            "sx": {
+              "color": "primary.main",
+              "mb": 3,
+              "display": "flex",
+              "alignItems": "center",
+              "gap": 1
+            }
+          },
+          "aboutChip": {
+            "label": "About",
+            "color": "primary",
+            "variant": "outlined",
+            "size": "small",
+            "sx": {
+              "mr": 1
+            }
+          },
+          "contentCard": {
+            "variant": "outlined",
+            "sx": {
+              "p": 3
+            }
+          },
+          "author": {
+            "container": {
+              "sx": {
+                "mt": 4,
+                "pt": 3
+              }
+            },
+            "card": {
+              "variant": "outlined",
+              "sx": {
+                "p": 2,
+                "bgcolor": "grey.50",
+                "border": "1px solid",
+                "borderColor": "primary.light"
+              }
+            },
+            "chip": {
+              "label": "Author",
+              "color": "primary",
+              "variant": "filled",
+              "size": "small"
+            }
+          }
+        },
+        "collectionPage": {
+          "paper": {
+            "elevation": 1,
+            "sx": {
+              "p": 3,
+              "mb": 3
+            }
+          },
+          "header": {
+            "sx": {
+              "mb": 4,
+              "textAlign": "center"
+            }
+          },
+          "title": {
+            "variant": "h3",
+            "component": "h1",
+            "sx": {
+              "fontWeight": "bold",
+              "color": "primary.main",
+              "borderBottom": 2,
+              "borderColor": "primary.main",
+              "pb": 2,
+              "mb": 3
+            }
+          },
+          "grid": {
+            "container": {
+              "spacing": 3
+            },
+            "item": {
+              "xs": 12,
+              "sm": 6,
+              "md": 4
+            }
+          },
+          "itemCard": {
+            "elevation": 2,
+            "sx": {
+              "height": "100%",
+              "display": "flex",
+              "flexDirection": "column",
+              "transition": "transform 0.2s ease-in-out, box-shadow 0.2s ease-in-out",
+              "&:hover": {
+                "transform": "translateY(-4px)",
+                "boxShadow": 4
+              }
+            }
+          },
+          "itemContent": {
+            "sx": {
+              "flexGrow": 1,
+              "p": 3
+            }
+          },
+          "footer": {
+            "container": {
+              "sx": {
+                "mt": 4,
+                "pt": 3
+              }
+            },
+            "card": {
+              "variant": "outlined",
+              "sx": {
+                "p": 2,
+                "bgcolor": "grey.50",
+                "textAlign": "center"
+              }
+            },
+            "chip": {
+              "label": "Total Items",
+              "color": "primary",
+              "variant": "outlined",
+              "size": "small"
+            }
+          }
+        }
+      },
+      "globalStyles": {
+        "schemaOrg": {
+          "itemscope": {
+            "position": "relative"
+          },
+          "itemscopeBefore": {
+            "content": "''",
+            "position": "absolute",
+            "top": "-2px",
+            "left": "-2px",
+            "right": "-2px",
+            "bottom": "-2px",
+            "background": "linear-gradient(45deg, transparent 49%, rgba(25, 118, 210, 0.1) 50%, transparent 51%)",
+            "borderRadius": "inherit",
+            "pointerEvents": "none",
+            "zIndex": -1
+          },
+          "metaItemprop": {
+            "display": "none"
+          }
+        },
+        "materialUI": {
+          "paper": {
+            "transition": "box-shadow 0.3s ease-in-out"
+          },
+          "card": {
+            "transition": "all 0.3s cubic-bezier(0.4, 0, 0.2, 1)"
+          },
+          "cardHover": {
+            "transform": "translateY(-4px)",
+            "boxShadow": "0 8px 25px rgba(0, 0, 0, 0.15)"
+          },
+          "typography": {
+            "lineHeight": 1.6
+          },
+          "chip": {
+            "fontWeight": 500,
+            "letterSpacing": "0.5px"
+          }
+        },
+        "responsive": {
+          "mobile": {
+            "maxWidth": "600px",
+            "gridContainer": {
+              "margin": "0 !important"
+            },
+            "gridItem": {
+              "padding": "8px !important"
+            }
+          }
+        }
+      }
+    }
+  },
+  "proof": {
+    "type": "JsonWebSignature2020",
+    "created": "2024-01-15T10:00:00Z",
+    "verificationMethod": "did:cheqd:testnet:component-registry#key-1",
+    "proofPurpose": "assertionMethod",
+    "jws": "eyJhbGciOiJFUzI1NiIsImI2NCI6ZmFsc2UsImNyaXQiOlsiYjY0Il19..MEUCIQDxKXqE8Q2HDhcAtzhyjQlYyQzKCVxJ82sXaiP1Yy6RbwIgf2ZArKhu6KdZfF1oEzUyN0E1oKJcN1rZ6vJYqN0YjVQ"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "version": "1.0.0",
+  "entries": {
+    "PageContent@1.0": {
+      "id": "did:example:root;resource=PageContent@1.0",
+      "schema": "did:example:root;resource=PageContent@1.0",
+      "ui": "did:example:root;resource=PageContent.ui@1.0"
+    }
+  }
+}
+
+

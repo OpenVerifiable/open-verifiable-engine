@@ -1,0 +1,322 @@
+import { IStorageProvider, ITrustStore } from '@ove/storage';
+import { C2paReader } from '@ove/c2pa';
+import { RiskAnalyzer, TrustPolicyEngine } from '@ove/risk';
+import { VcBuilder, LocalSigner, StudioSigner, computeVcHash, ISigner, AnonCredsPoUIssuer } from '@ove/vc';
+import { CheqdStudioClient } from '@ove/studio-client';
+import { TrustRecord } from '@ove/schemas';
+import { Readable } from 'stream';
+import { createHash, randomUUID } from 'crypto';
+import { ImageProcessor } from './services/image-processor.js';
+import { EncryptionService } from './services/encryption.js';
+import { Agent } from '@credo-ts/core';
+
+// Export OCA functionality
+export * from './oca/overlay-engine.js';
+export * from './oca/types.js';
+
+export interface EngineConfig {
+  encryptionKey?: string;
+  cheqdStudioUrl?: string;
+  cheqdStudioApiKey?: string;
+  credoAgent?: Agent;
+  pouCredentialDefinitionId?: string;
+}
+
+export class Engine {
+  private c2paReader = new C2paReader();
+  private riskAnalyzer = new RiskAnalyzer();
+  private trustPolicy = new TrustPolicyEngine();
+  private vcBuilder = new VcBuilder();
+  private signer: ISigner;
+  private imageProcessor = new ImageProcessor();
+  private encryption: EncryptionService;
+  private anonCredsIssuer?: AnonCredsPoUIssuer;
+
+  constructor(
+    private storage: IStorageProvider,
+    private db: ITrustStore,
+    config?: EngineConfig
+  ) {
+    this.encryption = new EncryptionService({ keyHex: config?.encryptionKey });
+    
+    if (config?.cheqdStudioUrl) {
+      const studioClient = new CheqdStudioClient({
+        baseUrl: config.cheqdStudioUrl,
+        apiKey: config.cheqdStudioApiKey
+      });
+      this.signer = new StudioSigner(studioClient);
+    } else {
+      this.signer = new LocalSigner();
+    }
+
+    if (config?.credoAgent && config?.pouCredentialDefinitionId) {
+      this.anonCredsIssuer = new AnonCredsPoUIssuer(config.credoAgent, config.pouCredentialDefinitionId);
+    }
+  }
+
+  async ingest(
+    fileStream: Readable, 
+    entityId: string, 
+    mimeType: string, 
+    fileSize: number,
+    tenantId?: string,
+    controllerUserId?: string
+  ) {
+    // 1. Compute SHA-256 hash with streaming (hybrid approach)
+    const hashStream = createHash('sha256');
+    const chunks: Buffer[] = [];
+    const MAX_BUFFER_SIZE = 50 * 1024 * 1024; // 50MB cap for pHash/EXIF
+    let totalSize = 0;
+
+    for await (const chunk of fileStream) {
+      hashStream.update(chunk);
+      
+      // Buffer for analysis (capped at 50MB)
+      if (totalSize < MAX_BUFFER_SIZE) {
+        chunks.push(chunk);
+        totalSize += chunk.length;
+      }
+    }
+    
+    const hash = hashStream.digest('hex');
+    const buffer = chunks.length > 0 ? Buffer.concat(chunks) : null;
+
+    // 2. Image Processing (pHash, EXIF) - only if buffered and is image
+    const isImage = mimeType.startsWith('image/');
+    const imageAnalysis = (buffer && isImage)
+      ? await this.imageProcessor.analyze(buffer, mimeType)
+      : {};
+
+    // 3. C2PA Detection - only if buffered
+    const c2paInfo = buffer
+      ? await this.c2paReader.read(buffer, mimeType)
+      : { hasManifest: false };
+
+    // 4. Risk Analysis (include image analysis signals)
+    const metadata = { 
+      mimeType, 
+      size: fileSize,
+      exif: imageAnalysis.exif,
+      pHash: imageAnalysis.pHash  // Include pHash for duplicate detection
+    };
+    const riskAnalysis = await this.riskAnalyzer.analyze(metadata, c2paInfo, {
+      assetHash: hash,  // Pass hash for duplicate detection
+      trustStore: {
+        getRecord: (h: string) => this.db.getRecord(h),
+        findSimilarByPHash: (pHash: string, threshold: number) => this.db.findSimilarByPHash(pHash, threshold)
+      }
+    });
+    const flags = riskAnalysis.flags;
+
+    // 4d. Store public flags in metadata for verify endpoint
+    const publicFlags = flags.filter(f => f.scope === 'public');
+
+    // 5. Calculate Trust Points
+    const trustPoints = this.trustPolicy.calculateUploadTrustPoints({
+      hasC2PA: c2paInfo.hasManifest,
+      hasPerceptualHash: !!imageAnalysis.pHash
+    });
+
+    // 6. Issue PoU VC
+    const vc = this.vcBuilder.createPoU(hash, mimeType, fileSize, entityId);
+    
+    // Add trust points to VC
+    vc.credentialSubject.trustPoints = trustPoints;
+
+    const signedVc = await this.signer.sign(vc);
+    const vcHash = computeVcHash(signedVc);
+
+    // 6b. Issue AnonCreds Offer (if configured)
+    let anonCredsOffer;
+    if (this.anonCredsIssuer) {
+      try {
+        console.log('🔄 Creating AnonCreds offer for PoU credential...');
+        const rawOffer = await this.anonCredsIssuer.createOffer(vc);
+        if (rawOffer) {
+          // Convert to plain JSON object for proper serialization
+          try {
+            anonCredsOffer = JSON.parse(JSON.stringify(rawOffer));
+            console.log('✅ AnonCreds offer created and converted to JSON');
+          } catch (e) {
+            console.warn('⚠️ Failed to convert offer to JSON, using raw offer:', e);
+            anonCredsOffer = rawOffer;
+          }
+        } else {
+          console.warn('⚠️ AnonCreds offer creation returned undefined');
+        }
+      } catch (e) {
+        console.warn('❌ Failed to create AnonCreds offer:', e);
+      }
+    } else {
+      console.log('ℹ️ AnonCreds issuer not configured (POU_CRED_DEF_ID not set?)');
+    }
+
+    // 7. Encrypt Sensitive Data (EXIF, pHash)
+    const sensitiveData = JSON.stringify({
+      exif: imageAnalysis.exif,
+      pHash: imageAnalysis.pHash
+    });
+    const encrypted = await this.encryption.encrypt(sensitiveData);
+
+    // 8. Store Asset (use buffer if available)
+    if (buffer) {
+      await this.storage.put(`assets/${hash}`, buffer);
+    }
+    // Note: For files >50MB, we computed hash but didn't store asset
+    // This is acceptable for Epic 1; full PassThrough streaming in Epic 5
+
+    // 9. Save TrustRecord
+    const record: TrustRecord = {
+      id: randomUUID(),
+      assetHash: hash,
+      entityId,
+      metadata: { 
+        mimeType, 
+        size: fileSize, 
+        width: imageAnalysis.width,
+        height: imageAnalysis.height,
+        format: imageAnalysis.format,
+        pHash: imageAnalysis.pHash,
+        publicFlags
+      },
+      c2paSummary: c2paInfo,
+      pouVcId: vcHash,
+      encryptedData: JSON.stringify(encrypted)
+    };
+    
+    await this.db.saveRecord(record, tenantId, controllerUserId);
+
+    return { record, signedVc, flags, trustPoints, anonCredsOffer };
+  }
+
+  /**
+   * Analyze a file without storing it
+   * Returns risk flags, C2PA info, and metadata analysis
+   */
+  async analyze(
+    fileStream: Readable,
+    mimeType: string,
+    fileSize: number
+  ) {
+    // 1. Compute SHA-256 hash with streaming
+    const hashStream = createHash('sha256');
+    const chunks: Buffer[] = [];
+    const MAX_BUFFER_SIZE = 50 * 1024 * 1024; // 50MB cap for pHash/EXIF
+    let totalSize = 0;
+
+    for await (const chunk of fileStream) {
+      hashStream.update(chunk);
+      
+      // Buffer for analysis (capped at 50MB)
+      if (totalSize < MAX_BUFFER_SIZE) {
+        chunks.push(chunk);
+        totalSize += chunk.length;
+      }
+    }
+    
+    const hash = hashStream.digest('hex');
+    const buffer = chunks.length > 0 ? Buffer.concat(chunks) : null;
+
+    // 2. Image Processing (pHash, EXIF) - only if buffered and is image
+    const isImage = mimeType.startsWith('image/');
+    const imageAnalysis = (buffer && isImage)
+      ? await this.imageProcessor.analyze(buffer, mimeType)
+      : {};
+
+    // 3. C2PA Detection - only if buffered
+    const c2paInfo = buffer
+      ? await this.c2paReader.read(buffer, mimeType)
+      : { hasManifest: false };
+
+    // 4. Risk Analysis (include image analysis signals)
+    const metadata = { 
+      mimeType, 
+      size: fileSize,
+      exif: imageAnalysis.exif,
+      pHash: imageAnalysis.pHash
+    };
+    const riskAnalysis = await this.riskAnalyzer.analyze(metadata, c2paInfo, {
+      assetHash: hash,
+      trustStore: {
+        getRecord: (h: string) => this.db.getRecord(h),
+        findSimilarByPHash: (pHash: string, threshold: number) => this.db.findSimilarByPHash(pHash, threshold)
+      }
+    });
+    const flags = riskAnalysis.flags;
+
+    // 5. Calculate Trust Points
+    const trustPoints = this.trustPolicy.calculateUploadTrustPoints({
+      hasC2PA: c2paInfo.hasManifest,
+      hasPerceptualHash: !!imageAnalysis.pHash
+    });
+
+    return {
+      assetHash: hash,
+      c2paInfo,
+      imageAnalysis,
+      flags,
+      trustPoints,
+      metadata: {
+        mimeType,
+        size: fileSize,
+        width: imageAnalysis.width,
+        height: imageAnalysis.height,
+        format: imageAnalysis.format,
+        pHash: imageAnalysis.pHash
+      }
+    };
+  }
+
+  async verify(hash: string) {
+    const record = await this.db.getRecord(hash);
+    // In a real verify flow, we might decrypt if the caller has permission
+    // For now, just returning the public record
+    return record;
+  }
+
+  async getAsset(hash: string): Promise<Buffer | null> {
+    try {
+      const data = await this.storage.get(`assets/${hash}`);
+      
+      if (!data) {
+        return null;
+      }
+      
+      // Storage provider may return Buffer or Readable stream
+      if (Buffer.isBuffer(data)) {
+        return data;
+      }
+      
+      // Handle string data (shouldn't happen, but be defensive)
+      if (typeof data === 'string') {
+        // Check if it's base64 encoded
+        try {
+          return Buffer.from(data, 'base64');
+        } catch {
+          // If not base64, treat as raw string
+          return Buffer.from(data, 'utf8');
+        }
+      }
+      
+      // Convert stream to buffer
+      if (data && typeof (data as any).pipe === 'function') {
+        const chunks: Buffer[] = [];
+        for await (const chunk of data as Readable) {
+          chunks.push(chunk);
+        }
+        const buffer = Buffer.concat(chunks);
+        if (buffer.length === 0) {
+          console.warn(`⚠️ Asset ${hash} retrieved but buffer is empty`);
+          return null;
+        }
+        return buffer;
+      }
+      
+      console.warn(`⚠️ Asset ${hash} returned unexpected type: ${typeof data}`);
+      return null;
+    } catch (error) {
+      console.error(`❌ Error retrieving asset ${hash}:`, error);
+      return null;
+    }
+  }
+}

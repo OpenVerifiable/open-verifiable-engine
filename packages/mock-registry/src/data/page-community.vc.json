@@ -1,0 +1,120 @@
+{
+  "@context": [
+    "https://www.w3.org/2018/credentials/v1",
+    "https://schema.org"
+  ],
+  "type": ["VerifiableCredential", "CreativeWork"],
+  "issuer": "did:example:root",
+  "credentialSubject": {
+    "id": "did:example:page:community",
+    "@type": "WebPage",
+    "name": "Community",
+    "description": "Join the OpenVerifiable community and help shape the future of verifiable digital content.",
+    "author": {
+      "@type": "Organization",
+      "name": "Open Verifiable Project"
+    },
+    "content": {
+      "seo": {
+        "title": "Community - OpenVerifiable",
+        "description": "Join the OpenVerifiable community and help shape the future of verifiable digital content."
+      },
+      "sections": [
+        {
+          "kind": "hero",
+          "data": {
+            "title": "Join Our Community",
+            "subtitle": "Help shape the future of verifiable digital content, identity, and data exchange",
+            "bg": { "gradientFrom": "success.main", "gradientTo": "success.dark" },
+            "buttons": [
+              { "label": "Join Discord", "href": "https://discord.gg/openverifiable", "variant": "contained", "external": true },
+              { "label": "GitHub Discussions", "href": "https://github.com/openverifiable/open-verifiable-architecture-decision-records/discussions", "variant": "outlined", "external": true }
+            ]
+          }
+        },
+        {
+          "kind": "featuresGrid",
+          "layout": {
+            "variant": "wide",
+            "columns": 2,
+            "spacing": "spacious",
+            "alignment": "center",
+            "background": {
+              "type": "gradient",
+              "gradientFrom": "var(--section-bg-soft-from)",
+              "gradientTo": "var(--section-bg-soft-to)"
+            },
+            "padding": "large"
+          },
+          "style": {
+            "className": "community-features",
+            "customCSS": "border-radius: var(--app-border-radius); box-shadow: var(--shadow-lg);"
+          },
+          "data": {
+            "title": "Get Involved",
+            "subtitle": "Multiple ways to contribute to the OpenVerifiable ecosystem",
+            "items": [
+              { "title": "Discord Community", "description": "Join our active Discord server for real-time discussions and support", "icon": "Chat", "color": "primary", "benefits": ["Real-time Chat","Technical Support","Community Events","Networking"] },
+              { "title": "GitHub Discussions", "description": "Participate in technical discussions and architecture decisions", "icon": "Forum", "color": "secondary", "benefits": ["Technical Discussions","Architecture Decisions","Feature Requests","Documentation"] },
+              { "title": "Contributing", "description": "Contribute code, documentation, and schemas to our projects", "icon": "Code", "color": "success", "benefits": ["Code Contributions","Documentation","Schema Development","Testing"] },
+              { "title": "Governance", "description": "Participate in community governance and decision-making processes", "icon": "Gavel", "color": "warning", "benefits": ["Voting Rights","Proposal Submission","Community Leadership","Standards Development"] }
+            ]
+          }
+        },
+        {
+          "kind": "labeledChipsGroups",
+          "data": {
+            "groups": [
+              { "title": "Development", "description": "Technical contributions", "chips": ["TypeScript", "React", "Node.js", "DID/VC", "Blockchain", "Cryptography"] },
+              { "title": "Design", "description": "UI/UX and visual design", "chips": ["Figma", "Material-UI", "Design Systems", "Accessibility", "User Research"] },
+              { "title": "Content", "description": "Documentation and education", "chips": ["Technical Writing", "Tutorials", "API Documentation", "Community Management"] },
+              { "title": "Research", "description": "Standards and protocol research", "chips": ["W3C Standards", "DIF Specifications", "Blockchain Research", "Cryptography"] }
+            ]
+          }
+        },
+        {
+          "kind": "mission",
+          "data": {
+            "title": "Community Values",
+            "items": [
+              {
+                "icon": "🤝",
+                "title": "Collaboration",
+                "description": "We believe in open collaboration and collective intelligence to solve complex problems."
+              },
+              {
+                "icon": "🌍",
+                "title": "Inclusivity",
+                "description": "Everyone is welcome regardless of background, experience level, or location."
+              },
+              {
+                "icon": "🔬",
+                "title": "Innovation",
+                "description": "We encourage experimentation and innovative approaches to verifiable content."
+              },
+              {
+                "icon": "📚",
+                "title": "Education",
+                "description": "We prioritize learning and knowledge sharing within our community."
+              }
+            ],
+            "cta": {
+              "label": "Join Discord Now",
+              "href": "https://discord.gg/openverifiable",
+              "variant": "contained"
+            }
+          }
+        },
+        {
+          "kind": "cta",
+          "data": {
+            "title": "Ready to Contribute?",
+            "subtitle": "Start your journey with OpenVerifiable today",
+            "primary": { "label": "Join Discord", "href": "https://discord.gg/openverifiable", "variant": "contained", "external": true },
+            "secondary": { "label": "View on GitHub", "href": "https://github.com/openverifiable", "variant": "outlined", "external": true }
+          }
+        }
+      ]
+    }
+  }
+}

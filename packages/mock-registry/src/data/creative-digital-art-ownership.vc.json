@@ -1,0 +1,86 @@
+{
+  "@context": [
+    "https://www.w3.org/2018/credentials/v1",
+    "https://creative-credentials.org/v1"
+  ],
+  "type": ["VerifiableCredential", "DigitalArtOwnershipCredential"],
+  "issuer": {
+    "id": "did:cheqd:testnet:superrare-gallery",
+    "name": "SuperRare Gallery",
+    "image": "https://superrare.com/logo.png"
+  },
+  "issuanceDate": "2024-09-01T00:00:00Z",
+  "credentialSubject": {
+    "id": "did:key:z6MkpTHR8VNsBxYAAWHut2Geadd9jSwuBV8xRoAnwWsdvktH",
+    "type": "ArtOwner",
+    "name": "Maya Rodriguez",
+    "artwork": {
+      "title": "Digital Sunset Dreams",
+      "description": "A mesmerizing digital landscape capturing the essence of a perfect sunset over rolling hills, created with advanced AI-assisted techniques and traditional digital painting methods.",
+      "artist": {
+        "id": "did:key:z6MkhaXgBZDvotDkL5257faiztiGiC2QtKLGpbnnEGta2doK",
+        "name": "Elena Vasquez",
+        "artistStatement": "I explore the intersection of technology and nature in my digital artworks."
+      },
+      "medium": "Digital Art",
+      "technique": "AI-Assisted Digital Painting",
+      "dimensions": "4000x6000 pixels",
+      "resolution": "300 DPI",
+      "colorProfile": "sRGB",
+      "creationDate": "2024-08-15",
+      "edition": {
+        "number": 1,
+        "totalEditions": 1,
+        "type": "Unique"
+      },
+      "ipfsHash": "QmYwAPJzv5CZsnA625s3Xf2nemtYgPpHdWEz79ojWnPbdG",
+      "blockchain": {
+        "network": "Ethereum",
+        "tokenId": "1001",
+        "contractAddress": "0x41A322b28D0fF354040e2CbC676F0320d8c8850d",
+        "tokenStandard": "ERC-721"
+      }
+    },
+    "ownership": {
+      "purchasePrice": "2.5 ETH",
+      "purchaseDate": "2024-09-01T15:30:00Z",
+      "transactionHash": "0xabc123def456789...",
+      "previousOwner": "did:key:z6MkhaXgBZDvotDkL5257faiztiGiC2QtKLGpbnnEGta2doK"
+    },
+    "rights": {
+      "displayRights": true,
+      "reproductionRights": false,
+      "commercialRights": false,
+      "resaleRights": true,
+      "royaltyPercentage": 10
+    },
+    "provenance": [
+      {
+        "event": "Created",
+        "date": "2024-08-15",
+        "actor": "did:key:z6MkhaXgBZDvotDkL5257faiztiGiC2QtKLGpbnnEGta2doK",
+        "location": "Artist Studio"
+      },
+      {
+        "event": "Minted",
+        "date": "2024-08-20",
+        "actor": "did:cheqd:testnet:superrare-gallery",
+        "location": "SuperRare Platform"
+      },
+      {
+        "event": "First Sale",
+        "date": "2024-09-01",
+        "actor": "did:key:z6MkpTHR8VNsBxYAAWHut2Geadd9jSwuBV8xRoAnwWsdvktH",
+        "location": "SuperRare Marketplace"
+      }
+    ]
+  },
+  "proof": {
+    "type": "Ed25519Signature2020",
+    "created": "2024-09-01T00:00:00Z",
+    "verificationMethod": "did:cheqd:testnet:superrare-gallery#key-1",
+    "proofPurpose": "assertionMethod",
+    "proofValue": "zMockProofValueForCreativeOwnershipDemo"
+  }
+}
+

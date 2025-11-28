@@ -1,0 +1,67 @@
+{
+  "admin": {
+    "disabled": false,
+    "listen": ":2019"
+  },
+  "apps": {
+    "http": {
+      "servers": {
+        "public": {
+          "listen": [":80"],
+          "routes": [
+            {
+              "match": [{"host": ["put.localhost"]}],
+              "handle": [{
+                "handler": "reverse_proxy",
+                "upstreams": [{"dial": "host.docker.internal:5173"}]
+              }]
+            },
+            {
+              "match": [{"host": ["api.localhost"]}],
+              "handle": [{
+                "handler": "reverse_proxy",
+                "upstreams": [{"dial": "host.docker.internal:3000"}]
+              }]
+            },
+            {
+              "match": [{"host": ["admin.localhost"]}],
+              "handle": [{
+                "handler": "reverse_proxy",
+                "upstreams": [{"dial": "logto:3002"}]
+              }]
+            }
+          ]
+        },
+        "internal": {
+          "listen": [":8080"],
+          "routes": [
+            {
+              "match": [{"path": ["/studio/*"]}],
+              "handle": [{
+                "handler": "reverse_proxy",
+                "upstreams": [{"dial": "studio:3000"}]
+              }]
+            },
+            {
+              "match": [{"path": ["/s3/*"]}],
+              "handle": [{
+                "handler": "reverse_proxy",
+                "upstreams": [{"dial": "s3:8333"}]
+              }]
+            },
+            {
+              "match": [{"path": ["/postgres/*"]}],
+              "handle": [{
+                "handler": "reverse_proxy",
+                "upstreams": [{"dial": "postgres:5432"}]
+              }]
+            }
+          ]
+        }
+      }
+    }
+  }
+}
+
+
+

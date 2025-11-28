@@ -1,0 +1,136 @@
+{
+  "capture_base": {
+    "@context": "https://w3id.org/oca/ob/v1",
+    "type": "CaptureBase",
+    "classification": "GICS:25",
+    "attributes": {
+      "name": "Text",
+      "degree": "Object",
+      "academicRecord": "Object",
+      "honors": "Array",
+      "thesis": "Object",
+      "transcriptHash": "Text",
+      "studentId": "Text",
+      "enrollmentPeriod": "Object"
+    },
+    "flagged_attributes": [
+      "studentId",
+      "transcriptHash"
+    ]
+  },
+  "overlays": [
+    {
+      "@context": "https://w3id.org/oca/ob/v1",
+      "type": "spec/overlays/label/1.0",
+      "capture_base": "E001",
+      "language": "en",
+      "attribute_labels": {
+        "name": "Graduate Name",
+        "degree": "Degree Information",
+        "academicRecord": "Academic Performance",
+        "honors": "Honors & Awards",
+        "thesis": "Thesis Details",
+        "transcriptHash": "Transcript Verification",
+        "studentId": "Student ID",
+        "enrollmentPeriod": "Enrollment Period"
+      }
+    },
+    {
+      "@context": "https://w3id.org/oca/ob/v1",
+      "type": "spec/overlays/information/1.0",
+      "capture_base": "E001",
+      "language": "en",
+      "attribute_information": {
+        "degree": "Complete degree information including major, minor, and concentration",
+        "academicRecord": "Academic performance metrics including GPA, class rank, and graduation status",
+        "honors": "Academic honors, awards, and recognition received during studies",
+        "thesis": "Information about thesis or capstone project including title and advisor",
+        "transcriptHash": "Cryptographic hash of official transcript for verification purposes"
+      }
+    },
+    {
+      "@context": "https://w3id.org/oca/ob/v1",
+      "type": "spec/overlays/conditional/1.0",
+      "capture_base": "E001",
+      "conditions": {
+        "student_view": {
+          "emphasized_attributes": ["degree", "academicRecord", "honors"],
+          "attribute_conditions": {
+            "academicRecord": "show_achievements",
+            "honors": "show_all_awards",
+            "thesis": "show_personal_project"
+          },
+          "achievement_focus": true
+        },
+        "employer_view": {
+          "emphasized_attributes": ["degree", "academicRecord", "honors"],
+          "hidden_attributes": ["studentId"],
+          "attribute_conditions": {
+            "degree": "show_relevant_skills",
+            "academicRecord": "show_performance_metrics",
+            "honors": "show_leadership_awards"
+          },
+          "hiring_focus": true
+        },
+        "academic_institution_view": {
+          "visible_attributes": ["*"],
+          "emphasized_attributes": ["studentId", "enrollmentPeriod", "academicRecord"],
+          "attribute_conditions": {
+            "transcriptHash": "show_verification_details",
+            "academicRecord": "show_institutional_metrics"
+          },
+          "institutional_focus": true
+        },
+        "verification_view": {
+          "visible_attributes": ["name", "degree", "academicRecord", "transcriptHash"],
+          "hidden_attributes": ["studentId", "thesis"],
+          "attribute_conditions": {
+            "degree": "show_verification_data",
+            "transcriptHash": "show_cryptographic_proof"
+          },
+          "verification_focus": true
+        },
+        "public_view": {
+          "visible_attributes": ["name", "degree", "honors"],
+          "hidden_attributes": ["studentId", "transcriptHash", "enrollmentPeriod"],
+          "attribute_conditions": {
+            "degree": "show_basic_info",
+            "honors": "show_public_awards"
+          },
+          "public_display": true
+        }
+      }
+    },
+    {
+      "@context": "https://w3id.org/oca/ob/v1",
+      "type": "spec/overlays/format/1.0",
+      "capture_base": "E001",
+      "attribute_formats": {
+        "studentId": "#########",
+        "enrollmentPeriod": "YYYY-MM-DD to YYYY-MM-DD"
+      }
+    },
+    {
+      "@context": "https://w3id.org/oca/ob/v1",
+      "type": "spec/overlays/entry_code/1.0",
+      "capture_base": "E001",
+      "attribute_entry_codes": {
+        "degree.type": [
+          "Bachelor of Science",
+          "Bachelor of Arts",
+          "Master of Science",
+          "Master of Arts",
+          "Doctor of Philosophy"
+        ]
+      }
+    },
+    {
+      "@context": "https://w3id.org/oca/ob/v1",
+      "type": "spec/overlays/meta/1.0",
+      "capture_base": "E001",
+      "language": "en",
+      "name": "University Degree Context",
+      "description": "Context-aware overlay for university degree credentials supporting different verification and display needs"
+    }
+  ]
+}

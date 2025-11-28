@@ -1,0 +1,105 @@
+{
+  "@context": [
+    "https://www.w3.org/2018/credentials/v1",
+    "https://schema.org"
+  ],
+  "type": ["VerifiableCredential", "ThemeCredential"],
+  "issuer": {
+    "id": "did:cheqd:testnet:theme-registry",
+    "name": "Theme Registry"
+  },
+  "issuanceDate": "2024-01-15T10:00:00Z",
+  "credentialSubject": {
+    "id": "did:cheqd:testnet:theme-registry#sunset-warm-modular",
+    "type": "Theme",
+    "theme": {
+      "id": "sunset-warm-modular",
+      "name": "Sunset Warm Theme (Modular)",
+      "description": "A modular version of the vibrant sunset theme with separate configuration components",
+      "version": "2.0.0",
+      "author": "Sunset Design Collective",
+      "tags": ["warm", "sunset", "orange", "pink", "vibrant", "energetic", "modular"],
+      "preview": {
+        "primaryColor": "#ea580c",
+        "secondaryColor": "#ec4899",
+        "backgroundImage": null
+      },
+      "configurations": {
+        "typography": {
+          "type": "TypographyConfigCredential",
+          "uri": "did:cheqd:testnet:typography-registry#sunset-warm",
+          "version": "1.0.0",
+          "required": true
+        },
+        "componentStyles": {
+          "type": "ComponentStyleConfigCredential",
+          "uri": "did:cheqd:testnet:component-registry#sunset-warm",
+          "version": "1.0.0",
+          "required": true
+        },
+        "cssVariables": {
+          "type": "CSSVariablesConfigCredential",
+          "uri": "did:cheqd:testnet:css-registry#sunset-warm",
+          "version": "1.0.0",
+          "required": true
+        },
+        "customCSS": {
+          "type": "CustomCSSConfigCredential",
+          "uri": "did:cheqd:testnet:css-registry#sunset-warm",
+          "version": "1.0.0",
+          "required": false
+        },
+        "layout": {
+          "type": "LayoutConfigCredential",
+          "uri": "did:cheqd:testnet:layout-registry#sunset-warm",
+          "version": "1.0.0",
+          "required": true
+        },
+        "navigation": {
+          "type": "NavigationConfigCredential",
+          "uri": "did:cheqd:testnet:navigation-registry#sunset-warm",
+          "version": "1.0.0",
+          "required": true
+        },
+        "colorPalette": {
+          "type": "ColorPaletteConfigCredential",
+          "uri": "did:cheqd:testnet:color-registry#sunset-warm",
+          "version": "1.0.0",
+          "required": true
+        },
+        "animations": {
+          "type": "AnimationConfigCredential",
+          "uri": "did:cheqd:testnet:animation-registry#sunset-warm",
+          "version": "1.0.0",
+          "required": false
+        }
+      },
+      "overrides": {
+        "navigation": {
+          "behavior": {
+            "variant": "drawer",
+            "position": "left",
+            "showIcons": true,
+            "showLabels": true,
+            "compact": false
+          }
+        },
+        "header": {
+          "variant": "prominent",
+          "height": "tall",
+          "logoPosition": "left",
+          "showBrand": true,
+          "showSearch": true,
+          "style": "gradient"
+        },
+        "footer": {
+          "variant": "rich",
+          "columns": 4,
+          "showSocial": true,
+          "showNewsletter": true,
+          "style": "gradient"
+        }
+      }
+    }
+  }
+}

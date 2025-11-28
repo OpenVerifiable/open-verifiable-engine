@@ -1,0 +1,133 @@
+{
+  "capture_base": {
+    "@context": "https://w3id.org/oca/ob/v1",
+    "type": "CaptureBase",
+    "classification": "GICS:50",
+    "attributes": {
+      "id": "Text",
+      "schema:identifier": "Object",
+      "schema:dateCreated": "DateTime",
+      "schema:agent": "Object",
+      "schema:url": "Text",
+      "ov:softPerceptualHash": "Text",
+      "ov:mediumPerceptualHash": "Text",
+      "ov:precisePerceptualHash": "Text"
+    },
+    "flagged_attributes": [
+      "ov:softPerceptualHash",
+      "ov:mediumPerceptualHash", 
+      "ov:precisePerceptualHash"
+    ]
+  },
+  "overlays": [
+    {
+      "@context": "https://w3id.org/oca/ob/v1",
+      "type": "spec/overlays/label/1.0",
+      "capture_base": "E001",
+      "attribute_labels": {
+        "id": "Content ID",
+        "schema:identifier": "Content Hash",
+        "schema:dateCreated": "Created Date",
+        "schema:agent": "Creator",
+        "schema:url": "Content Link",
+        "ov:softPerceptualHash": "Similarity Hash",
+        "ov:mediumPerceptualHash": "Matching Hash",
+        "ov:precisePerceptualHash": "Exact Hash"
+      }
+    },
+    {
+      "@context": "https://w3id.org/oca/ob/v1",
+      "type": "spec/overlays/information/1.0",
+      "capture_base": "E001",
+      "attribute_information": {
+        "id": "Unique identifier for the content",
+        "schema:identifier": "Cryptographic hash proving content integrity",
+        "schema:dateCreated": "When the content was first registered",
+        "schema:agent": "The creator or entity that registered this content",
+        "schema:url": "Direct link to the content",
+        "ov:softPerceptualHash": "Fuzzy hash for similar content detection",
+        "ov:mediumPerceptualHash": "Medium-precision perceptual hash",
+        "ov:precisePerceptualHash": "High-precision perceptual hash for exact matching"
+      }
+    },
+    {
+      "@context": "https://w3id.org/oca/ob/v1",
+      "type": "spec/overlays/conditional/1.0",
+      "capture_base": "E001",
+      "conditional_overlay": [
+        {
+          "attribute_name": "context_role",
+          "condition": "role == 'creator'",
+          "hidden_attributes": [
+            "ov:softPerceptualHash",
+            "ov:mediumPerceptualHash", 
+            "ov:precisePerceptualHash"
+          ],
+          "required_attributes": [
+            "id",
+            "schema:dateCreated",
+            "schema:agent",
+            "schema:url"
+          ]
+        },
+        {
+          "attribute_name": "context_role",
+          "condition": "role == 'institution'",
+          "hidden_attributes": [],
+          "required_attributes": [
+            "id",
+            "schema:identifier",
+            "schema:agent",
+            "schema:dateCreated",
+            "ov:softPerceptualHash",
+            "ov:mediumPerceptualHash",
+            "ov:precisePerceptualHash"
+          ]
+        },
+        {
+          "attribute_name": "context_role",
+          "condition": "role == 'regulator'",
+          "hidden_attributes": [],
+          "required_attributes": [
+            "id",
+            "schema:identifier",
+            "schema:agent",
+            "schema:dateCreated",
+            "schema:url",
+            "ov:softPerceptualHash",
+            "ov:mediumPerceptualHash",
+            "ov:precisePerceptualHash"
+          ]
+        },
+        {
+          "attribute_name": "context_role",
+          "condition": "role == 'consumer'",
+          "hidden_attributes": [
+            "ov:softPerceptualHash",
+            "ov:mediumPerceptualHash", 
+            "ov:precisePerceptualHash",
+            "schema:identifier"
+          ],
+          "required_attributes": [
+            "id",
+            "schema:dateCreated",
+            "schema:agent"
+          ]
+        }
+      ]
+    },
+    {
+      "@context": "https://w3id.org/oca/ob/v1",
+      "type": "spec/overlays/credential_branding/1.0",
+      "capture_base": "E001",
+      "credential_branding": {
+        "logo": "https://raw.githubusercontent.com/OriginVault/assets/main/logo.png",
+        "primary_background_color": "#6366f1",
+        "secondary_background_color": "#8b5cf6",
+        "primary_attribute": "schema:url",
+        "secondary_attribute": "schema:dateCreated",
+        "issued_date_attribute": "schema:dateCreated"
+      }
+    }
+  ]
+}

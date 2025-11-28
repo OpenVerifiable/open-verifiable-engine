@@ -1,0 +1,153 @@
+{
+  "@context": [
+    "https://www.w3.org/2018/credentials/v1",
+    "https://configuration-credentials.org/v1"
+  ],
+  "type": ["VerifiableCredential", "ColorPaletteConfigCredential"],
+  "issuer": {
+    "id": "did:cheqd:testnet:healthcare-design-system",
+    "name": "Healthcare Design System Authority"
+  },
+  "issuanceDate": "2024-01-15T10:00:00Z",
+  "credentialSubject": {
+    "id": "did:cheqd:testnet:healthcare-config#clinical-colors",
+    "type": "ColorPaletteConfiguration",
+    "colorPalette": {
+      "semantic": {
+        "primary": {
+          "main": "#1976d2",
+          "light": "#42a5f5",
+          "dark": "#1565c0",
+          "contrastText": "#ffffff",
+          "50": "#e3f2fd",
+          "100": "#bbdefb",
+          "200": "#90caf9",
+          "300": "#64b5f6",
+          "400": "#42a5f5",
+          "500": "#1976d2",
+          "600": "#1e88e5",
+          "700": "#1976d2",
+          "800": "#1565c0",
+          "900": "#0d47a1"
+        },
+        "secondary": {
+          "main": "#388e3c",
+          "light": "#66bb6a",
+          "dark": "#2e7d32",
+          "contrastText": "#ffffff",
+          "50": "#e8f5e8",
+          "100": "#c8e6c9",
+          "200": "#a5d6a7",
+          "300": "#81c784",
+          "400": "#66bb6a",
+          "500": "#388e3c",
+          "600": "#43a047",
+          "700": "#388e3c",
+          "800": "#2e7d32",
+          "900": "#1b5e20"
+        },
+        "success": {
+          "main": "#4caf50",
+          "light": "#81c784",
+          "dark": "#388e3c",
+          "contrastText": "#ffffff"
+        },
+        "warning": {
+          "main": "#ff9800",
+          "light": "#ffb74d",
+          "dark": "#f57c00",
+          "contrastText": "#000000"
+        },
+        "error": {
+          "main": "#f44336",
+          "light": "#e57373",
+          "dark": "#d32f2f",
+          "contrastText": "#ffffff"
+        },
+        "info": {
+          "main": "#2196f3",
+          "light": "#64b5f6",
+          "dark": "#1976d2",
+          "contrastText": "#ffffff"
+        }
+      },
+      "neutral": {
+        "background": {
+          "default": "#fafafa",
+          "paper": "#ffffff",
+          "elevated": "#ffffff",
+          "overlay": "rgba(255, 255, 255, 0.9)"
+        },
+        "text": {
+          "primary": "rgba(0, 0, 0, 0.87)",
+          "secondary": "rgba(0, 0, 0, 0.6)",
+          "disabled": "rgba(0, 0, 0, 0.38)",
+          "hint": "rgba(0, 0, 0, 0.38)"
+        },
+        "surface": {
+          "default": "#ffffff",
+          "hover": "rgba(0, 0, 0, 0.04)",
+          "selected": "rgba(25, 118, 210, 0.08)",
+          "disabled": "rgba(0, 0, 0, 0.12)"
+        }
+      },
+      "brand": {
+        "colors": [
+          {
+            "name": "Medical Blue",
+            "value": "#1976d2",
+            "usage": ["primary actions", "trust indicators", "medical data", "navigation"]
+          },
+          {
+            "name": "Health Green",
+            "value": "#388e3c",
+            "usage": ["positive outcomes", "wellness indicators", "success states", "vital signs"]
+          },
+          {
+            "name": "Clinical White",
+            "value": "#ffffff",
+            "usage": ["backgrounds", "clean spaces", "data presentation", "forms"]
+          },
+          {
+            "name": "Alert Red",
+            "value": "#f44336",
+            "usage": ["critical alerts", "emergency indicators", "error states"]
+          },
+          {
+            "name": "Warning Amber",
+            "value": "#ff9800",
+            "usage": ["caution indicators", "pending states", "attention required"]
+          }
+        ],
+        "gradients": [
+          {
+            "name": "Trust Gradient",
+            "value": "linear-gradient(135deg, #1976d2 0%, #388e3c 100%)",
+            "direction": "135deg",
+            "stops": [
+              { "color": "#1976d2", "position": "0%" },
+              { "color": "#388e3c", "position": "100%" }
+            ]
+          },
+          {
+            "name": "Clinical Header",
+            "value": "linear-gradient(90deg, #1976d2 0%, #42a5f5 100%)",
+            "direction": "90deg",
+            "stops": [
+              { "color": "#1976d2", "position": "0%" },
+              { "color": "#42a5f5", "position": "100%" }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "proof": {
+    "type": "Ed25519Signature2020",
+    "created": "2024-01-15T10:00:00Z",
+    "verificationMethod": "did:cheqd:testnet:healthcare-design-system#key-1",
+    "proofPurpose": "assertionMethod",
+    "proofValue": "zMockProofValueForHealthcareColorsDemo"
+  }
+}
+

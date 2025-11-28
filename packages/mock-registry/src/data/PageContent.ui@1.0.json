@@ -1,0 +1,22 @@
+{
+  "ui:order": ["seo", "sections"],
+  "seo": {
+    "title": { "ui:autofocus": true }
+  },
+  "sections": {
+    "items": {
+      "ui:field": "SectionField",
+      "data": {
+        "buttons": {
+          "items": {
+            "variant": { "ui:widget": "select" }
+          }
+        },
+        "primary": { "variant": { "ui:widget": "select" } },
+        "secondary": { "variant": { "ui:widget": "select" } }
+      }
+    }
+  }
+}
+
+

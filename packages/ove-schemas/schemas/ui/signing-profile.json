@@ -1,0 +1,27 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "SigningProfile",
+  "description": "Configuration linking a Persona to specific signing keys and templates.",
+  "type": "object",
+  "properties": {
+    "id": { "type": "string" },
+    "name": { "type": "string", "description": "Profile name" },
+    "personaId": { "type": "string", "description": "Link to a Persona" },
+    "signingKeyId": { "type": "string", "description": "Which DID/Key to use for signing" },
+    "allowedTemplates": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "List of AssertionTemplate IDs valid for this profile"
+    }
+  },
+  "required": ["id", "personaId", "signingKeyId"]
+}
+
+
+
+
+
+
+
+
+

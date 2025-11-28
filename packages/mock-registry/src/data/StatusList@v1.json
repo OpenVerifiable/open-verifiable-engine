@@ -1,0 +1,11 @@
+{
+  "id": "did:example:root;resource=StatusList@v1",
+  "type": ["VerifiableCredential", "StatusList2021Credential"],
+  "issuer": "did:example:root",
+  "credentialSubject": {
+    "type": "StatusList2021",
+    "encodedList": "AQ=="
+  }
+}
+
+

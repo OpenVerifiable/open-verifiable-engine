@@ -1,0 +1,46 @@
+{
+  "name": "@ove/vc",
+  "version": "0.0.1",
+  "type": "module",
+  "main": "src/index.ts",
+  "scripts": {
+    "build": "tsc",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "lint": "cross-env ESLINT_USE_FLAT_CONFIG=true eslint --config ../../eslint.config.js \"src/**/*.{ts,tsx}\"",
+    "generate-cred-def": "tsx scripts/generate-cred-def.ts",
+    "generate-cred-def-dev": "tsx scripts/generate-cred-def-dev.ts",
+    "gen-cred-def": "pnpm generate-cred-def-dev"
+  },
+  "dependencies": {
+    "@cheqd/did-provider-cheqd": "^4.6.4",
+    "@cheqd/sdk": "^5.3.7",
+    "@cosmjs/proto-signing": "^0.37.0",
+    "@credo-ts/anoncreds": "^0.5.18",
+    "@credo-ts/askar": "^0.5.18",
+    "@credo-ts/cheqd": "^0.5.18",
+    "@credo-ts/core": "^0.5.18",
+    "@credo-ts/node": "^0.5.18",
+    "@hyperledger/anoncreds-nodejs": "^0.3.4",
+    "@hyperledger/anoncreds-shared": "^0.3.4",
+    "@hyperledger/aries-askar-nodejs": "^0.2.3",
+    "@hyperledger/aries-askar-shared": "0.2.3",
+    "@noble/ed25519": "^3.0.0",
+    "@noble/hashes": "^2.0.1",
+    "@ove/schemas": "workspace:*",
+    "@ove/studio-client": "workspace:^",
+    "@veramo/data-store": "^6.0.0",
+    "@veramo/kms-local": "^6.0.0",
+    "json-canonicalize": "^1.0.3",
+    "open-verifiable-id-sdk": "link:../../../open-verifiable-id-sdk",
+    "ora": "^8.2.0",
+    "typeorm": "^0.3.27"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "dotenv": "^16.6.1",
+    "tsx": "^4.0.0",
+    "typescript": "^5.0.0",
+    "vitest": "^4.0.0"
+  }
+}

@@ -1,0 +1,279 @@
+{
+  "@context": [
+    "https://www.w3.org/2018/credentials/v1",
+    "https://schema.org"
+  ],
+  "type": ["VerifiableCredential", "ThemeCredential"],
+  "issuer": {
+    "id": "did:cheqd:testnet:theme-registry",
+    "name": "Theme Registry"
+  },
+  "issuanceDate": "2024-01-15T10:00:00Z",
+  "credentialSubject": {
+    "id": "did:cheqd:testnet:theme-registry#corporate-blue",
+    "type": "Theme",
+    "theme": {
+      "id": "corporate-blue",
+      "name": "Corporate Blue Theme",
+      "description": "A professional corporate theme with deep blue colors and elegant typography",
+      "version": "1.0.0",
+      "author": "Corporate Design Team",
+      "tags": ["corporate", "professional", "blue", "business"],
+      "preview": {
+        "primaryColor": "#1e3a8a",
+        "secondaryColor": "#f59e0b",
+        "backgroundImage": null
+      },
+      "navigation": {
+        "variant": "header",
+        "position": "top",
+        "style": "elevated",
+        "behavior": "sticky",
+        "showIcons": true,
+        "showLabels": true,
+        "compact": false
+      },
+      "materialUI": {
+        "palette": {
+          "mode": "light",
+          "primary": {
+            "main": "#1e3a8a",
+            "light": "#3b82f6",
+            "dark": "#1e40af",
+            "contrastText": "#ffffff"
+          },
+          "secondary": {
+            "main": "#f59e0b",
+            "light": "#fbbf24",
+            "dark": "#d97706",
+            "contrastText": "#ffffff"
+          },
+          "error": {
+            "main": "#dc2626",
+            "light": "#ef4444",
+            "dark": "#b91c1c",
+            "contrastText": "#ffffff"
+          },
+          "warning": {
+            "main": "#f59e0b",
+            "light": "#fbbf24",
+            "dark": "#d97706",
+            "contrastText": "#ffffff"
+          },
+          "info": {
+            "main": "#0ea5e9",
+            "light": "#38bdf8",
+            "dark": "#0284c7",
+            "contrastText": "#ffffff"
+          },
+          "success": {
+            "main": "#059669",
+            "light": "#10b981",
+            "dark": "#047857",
+            "contrastText": "#ffffff"
+          },
+          "background": {
+            "default": "#f8fafc",
+            "paper": "#ffffff"
+          },
+          "text": {
+            "primary": "#0f172a",
+            "secondary": "#334155",
+            "disabled": "#94a3b8"
+          }
+        },
+        "paletteLight": {
+          "primary": { "main": "#1e3a8a", "light": "#3b82f6", "dark": "#1e40af", "contrastText": "#ffffff" },
+          "secondary": { "main": "#f59e0b", "light": "#fbbf24", "dark": "#d97706", "contrastText": "#ffffff" },
+          "background": { "default": "#f8fafc", "paper": "#ffffff" },
+          "text": { "primary": "#1e293b", "secondary": "#64748b", "disabled": "#64748b" }
+        },
+        "paletteDark": {
+          "primary": { "main": "#60a5fa", "light": "#93c5fd", "dark": "#3b82f6", "contrastText": "#ffffff" },
+          "secondary": { "main": "#fbbf24", "light": "#fde68a", "dark": "#f59e0b", "contrastText": "#0b0b0b" },
+          "background": { "default": "#0b1220", "paper": "#121a2b" },
+          "text": { "primary": "#f1f5f9", "secondary": "#d1d5db", "disabled": "#94a3b8" }
+        },
+        "typography": {
+          "fontFamily": "\"Inter\", \"Roboto\", \"Helvetica\", \"Arial\", sans-serif",
+          "h1": {
+            "fontSize": "2.75rem",
+            "fontWeight": 700
+          },
+          "h2": {
+            "fontSize": "2.25rem",
+            "fontWeight": 700
+          },
+          "h3": {
+            "fontSize": "1.875rem",
+            "fontWeight": 600
+          },
+          "h4": {
+            "fontSize": "1.5rem",
+            "fontWeight": 600
+          },
+          "h5": {
+            "fontSize": "1.25rem",
+            "fontWeight": 600
+          },
+          "h6": {
+            "fontSize": "1.125rem",
+            "fontWeight": 600
+          },
+          "body1": {
+            "fontSize": "1rem",
+            "fontWeight": 400,
+            "lineHeight": 1.6
+          },
+          "body2": {
+            "fontSize": "0.875rem",
+            "fontWeight": 400,
+            "lineHeight": 1.5
+          },
+          "button": {
+            "fontSize": "0.875rem",
+            "fontWeight": 600,
+            "textTransform": "none",
+            "letterSpacing": "0.025em"
+          },
+          "caption": {
+            "fontSize": "0.75rem",
+            "fontWeight": 500
+          }
+        },
+        "shape": {
+          "borderRadius": 6
+        },
+        "spacing": 8,
+        "components": {
+          "MuiButton": {
+            "styleOverrides": {
+              "root": {
+                "textTransform": "none",
+                "borderRadius": 6,
+                "fontWeight": 600,
+                "letterSpacing": "0.025em",
+                "boxShadow": "0 1px 3px rgba(0, 0, 0, 0.1)"
+              },
+              "contained": {
+                "boxShadow": "0 2px 4px rgba(0, 0, 0, 0.1)"
+              }
+            }
+          },
+          "MuiFab": {
+            "defaultProps": { "color": "primary" },
+            "styleOverrides": {
+              "root": {
+                "backgroundColor": "#1e3a8a",
+                "color": "#ffffff"
+              },
+              "primary": {
+                "backgroundColor": "#1e3a8a",
+                "color": "#ffffff"
+              }
+            }
+          },
+          "MuiIconButton": {
+            "defaultProps": { "color": "primary" },
+            "styleOverrides": {
+              "root": {
+                "color": "#1e3a8a",
+                "backgroundColor": "transparent"
+              }
+            }
+          },
+          "MuiBadge": {
+            "styleOverrides": {
+              "badge": {
+                "backgroundColor": "#f59e0b",
+                "color": "#ffffff",
+                "fontWeight": 700
+              }
+            }
+          },
+          "MuiCard": {
+            "styleOverrides": {
+              "root": {
+                "borderRadius": 8,
+                "boxShadow": "0 1px 3px rgba(0, 0, 0, 0.1), 0 1px 2px rgba(0, 0, 0, 0.06)",
+                "border": "1px solid #e2e8f0"
+              }
+            }
+          },
+          "MuiPaper": {
+            "styleOverrides": {
+              "root": {
+                "borderRadius": 8
+              }
+            }
+          },
+          "MuiAppBar": {
+            "styleOverrides": {
+              "root": {
+                "backgroundColor": "#1e3a8a",
+                "boxShadow": "0 1px 3px rgba(0, 0, 0, 0.1)",
+                "color": "#ffffff"
+              }
+            }
+          }
+        }
+      },
+      "cssVariables": {
+        "--app-header-height": "72px",
+        "--app-sidebar-width": "280px",
+        "--app-border-radius": "6px",
+        "--app-shadow": "0 1px 3px rgba(0, 0, 0, 0.1), 0 1px 2px rgba(0, 0, 0, 0.06)",
+        "--app-content-max-width": "1140px",
+        "--app-content-padding-x": "20px",
+        "--app-section-spacing": "28px",
+        "--corporate-primary": "#1e3a8a",
+        "--corporate-secondary": "#f59e0b",
+        "--corporate-accent": "#3b82f6",
+        "--hero-gradient-from": "#1e3a8a",
+        "--hero-gradient-to": "#3b82f6",
+        "--cta-gradient-from": "#1e3a8a",
+        "--cta-gradient-to": "#f59e0b",
+        "--section-bg-soft-from": "#f8fafc",
+        "--section-bg-soft-to": "#e2e8f0",
+        "--text-gradient-from": "#ffffff",
+        "--text-gradient-to": "#dbeafe",
+        "--accent-primary": "#1e3a8a",
+        "--accent-secondary": "#f59e0b",
+        "--accent-success": "#059669",
+        "--accent-warning": "#d97706",
+        "--accent-info": "#0ea5e9",
+        "--accent-primary-muted": "rgba(30, 58, 138, 0.1)",
+        "--accent-secondary-muted": "rgba(245, 158, 11, 0.1)",
+        "--accent-success-muted": "rgba(5, 150, 105, 0.1)",
+        "--accent-warning-muted": "rgba(217, 119, 6, 0.1)",
+        "--accent-info-muted": "rgba(14, 165, 233, 0.1)",
+        "--surface-default": "#ffffff",
+        "--surface-muted": "#f8fafc",
+        "--surface-contrast": "#e2e8f0",
+        "--surface-border": "#cbd5e1",
+        "--text-primary": "#0f172a",
+        "--text-secondary": "#334155",
+        "--text-muted": "#64748b",
+        "--btn-outline-fg": "#ffffff",
+        "--btn-outline-border": "#ffffff",
+        "--btn-outline-hover-bg": "rgba(255, 255, 255, 0.1)",
+        "--chip-bg": "#dbeafe",
+        "--chip-fg": "#1e3a8a",
+        "--chip-border": "#93c5fd",
+        "--shadow-sm": "0 2px 4px rgba(30, 58, 138, 0.1)",
+        "--shadow-md": "0 4px 12px rgba(30, 58, 138, 0.15)",
+        "--shadow-lg": "0 12px 24px rgba(30, 58, 138, 0.2)",
+        "--border-muted": "#e2e8f0",
+        "--border-strong": "#cbd5e1"
+      },
+      "css": "/* Corporate Blue Theme Styles */\n@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');\n\n.app-header {\n  background: linear-gradient(135deg, #1e3a8a 0%, #1e40af 100%);\n  border-bottom: 1px solid #1e40af;\n  box-shadow: 0 2px 4px rgba(30, 58, 138, 0.1);\n  color: #ffffff;\n}\n.app-header * {\n  color: inherit;\n}\n.app-header .MuiButton-root,\n.app-header .MuiIconButton-root,\n.app-header a,\n.app-header .MuiTypography-root {\n  color: #ffffff !important;\n  border-color: rgba(255,255,255,0.7) !important;\n}\n.app-header .MuiButton-outlined {\n  border-color: rgba(255,255,255,0.7) !important;\n}\n.app-header .MuiButton-root:hover {\n  filter: brightness(1.1);\n}\n\n.app-sidebar {\n  border-right: 1px solid #e2e8f0;\n}\n\n.corporate-button {\n  background: linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%);\n  border: 0;\n  border-radius: 6px;\n  color: white;\n  padding: 12px 24px;\n  font-weight: 600;\n  letter-spacing: 0.025em;\n  box-shadow: 0 2px 4px rgba(30, 58, 138, 0.2);\n  transition: all 0.2s ease;\n}\n\n.corporate-button:hover {\n  transform: translateY(-1px);\n  box-shadow: 0 4px 8px rgba(30, 58, 138, 0.3);\n}\n\n.corporate-card {\n  background: white;\n  border: 1px solid #e2e8f0;\n  border-radius: 8px;\n  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1), 0 1px 2px rgba(0, 0, 0, 0.06);\n  transition: all 0.2s ease;\n}\n\n.corporate-card:hover {\n  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1), 0 2px 4px rgba(0, 0, 0, 0.06);\n  transform: translateY(-1px);\n}"
+    }
+  },
+  "proof": {
+    "type": "JsonWebSignature2020",
+    "created": "2024-01-15T10:00:00Z",
+    "verificationMethod": "did:cheqd:testnet:theme-registry#key-1",
+    "proofPurpose": "assertionMethod",
+    "jws": "eyJhbGciOiJFUzI1NksiLCJ0eXAiOiJKV1QifQ.eyJpc3MiOiJkaWQ6Y2hlcWQ6dGVzdG5ldDp0aGVtZS1yZWdpc3RyeSIsInN1YiI6ImRpZDpjaGVxZDp0ZXN0bmV0OnRoZW1lLXJlZ2lzdHJ5I2NvcnBvcmF0ZS1ibHVlIiwiYXVkIjoiZGlkOmNoZXFkOnRlc3RuZXQ6dGhlbWUtcmVnaXN0cnkiLCJuYmYiOjE3MDUzMjQwMDAsImV4cCI6MTczNjg4MDAwMCwiaWF0IjoxNzA1MzI0MDAwfQ.signature"
+  }
+}

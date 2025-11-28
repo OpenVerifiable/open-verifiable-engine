@@ -1,0 +1,49 @@
+{
+  "@context": [
+    "https://www.w3.org/2018/credentials/v1",
+    "https://schema.org"
+  ],
+  "type": ["VerifiableCredential", "CreativeWork"],
+  "issuer": "did:example:root",
+  "credentialSubject": {
+    "id": "did:example:page:builder",
+    "@type": "WebPage",
+    "name": "Page Builder",
+    "description": "Drag-and-drop Material UI components and customize them with JSON Schema forms.",
+    "author": {
+      "@type": "Organization",
+      "name": "Open Verifiable Project"
+    },
+    "content": {
+      "seo": {
+        "title": "OpenVerifiable Page Builder",
+        "description": "Visual builder for creating schema-driven pages using MUI and RJSF."
+      },
+      "sections": [
+        {
+          "kind": "hero",
+          "data": {
+            "title": "Visual Page Builder",
+            "subtitle": "Create pages with drag-and-drop and JSON Schema (RJSF)",
+            "bg": { "gradientFrom": "primary.light", "gradientTo": "secondary.light" },
+            "buttons": []
+          }
+        },
+        {
+          "kind": "featuresGrid",
+          "layout": { "columns": 3, "spacing": "normal" },
+          "data": {
+            "title": "What you can do",
+            "items": [
+              { "title": "Drag", "description": "Drag components from a palette into a grid.", "icon": "CodeOutlined", "color": "info" },
+              { "title": "Edit", "description": "Edit component props via JSON Schema forms.", "icon": "TypeSpecimenOutlined", "color": "secondary" },
+              { "title": "Export", "description": "Export your page as JSON for use in the renderer.", "icon": "SecurityOutlined", "color": "primary" }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}
+
+

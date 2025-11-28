@@ -1,0 +1,255 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "Theme@1.0",
+  "type": "object",
+  "title": "Theme Configuration",
+  "description": "A comprehensive theme configuration for web applications with support for Material-UI themes and custom CSS properties",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Unique identifier for the theme"
+    },
+    "name": {
+      "type": "string",
+      "description": "Human-readable name for the theme"
+    },
+    "description": {
+      "type": "string",
+      "description": "Description of the theme"
+    },
+    "version": {
+      "type": "string",
+      "description": "Theme version"
+    },
+    "author": {
+      "type": "string",
+      "description": "Theme author"
+    },
+    "tags": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Tags for categorizing themes"
+    },
+    "preview": {
+      "type": "object",
+      "properties": {
+        "primaryColor": { "type": "string", "format": "color" },
+        "secondaryColor": { "type": "string", "format": "color" },
+        "backgroundImage": { "type": "string" }
+      }
+    },
+    "materialUI": {
+      "type": "object",
+      "description": "Material-UI theme configuration",
+      "properties": {
+        "palette": {
+          "type": "object",
+          "properties": {
+            "mode": {
+              "type": "string",
+              "enum": ["light", "dark"],
+              "default": "light"
+            },
+            "primary": {
+              "$ref": "#/$defs/colorPalette"
+            },
+            "secondary": {
+              "$ref": "#/$defs/colorPalette"
+            },
+            "error": {
+              "$ref": "#/$defs/colorPalette"
+            },
+            "warning": {
+              "$ref": "#/$defs/colorPalette"
+            },
+            "info": {
+              "$ref": "#/$defs/colorPalette"
+            },
+            "success": {
+              "$ref": "#/$defs/colorPalette"
+            },
+            "background": {
+              "type": "object",
+              "properties": {
+                "default": { "type": "string", "format": "color" },
+                "paper": { "type": "string", "format": "color" }
+              }
+            },
+            "text": {
+              "type": "object",
+              "properties": {
+                "primary": { "type": "string", "format": "color" },
+                "secondary": { "type": "string", "format": "color" },
+                "disabled": { "type": "string", "format": "color" }
+              }
+            }
+          }
+        },
+        "paletteLight": {
+          "type": "object",
+          "description": "Explicit palette values for light mode that override base palette when mode=light",
+          "properties": {
+            "primary": { "$ref": "#/$defs/colorPalette" },
+            "secondary": { "$ref": "#/$defs/colorPalette" },
+            "error": { "$ref": "#/$defs/colorPalette" },
+            "warning": { "$ref": "#/$defs/colorPalette" },
+            "info": { "$ref": "#/$defs/colorPalette" },
+            "success": { "$ref": "#/$defs/colorPalette" },
+            "background": {
+              "type": "object",
+              "properties": {
+                "default": { "type": "string", "format": "color" },
+                "paper": { "type": "string", "format": "color" }
+              }
+            },
+            "text": {
+              "type": "object",
+              "properties": {
+                "primary": { "type": "string", "format": "color" },
+                "secondary": { "type": "string", "format": "color" },
+                "disabled": { "type": "string", "format": "color" }
+              }
+            }
+          }
+        },
+        "paletteDark": {
+          "type": "object",
+          "description": "Explicit palette values for dark mode that override base palette when mode=dark",
+          "properties": {
+            "primary": { "$ref": "#/$defs/colorPalette" },
+            "secondary": { "$ref": "#/$defs/colorPalette" },
+            "error": { "$ref": "#/$defs/colorPalette" },
+            "warning": { "$ref": "#/$defs/colorPalette" },
+            "info": { "$ref": "#/$defs/colorPalette" },
+            "success": { "$ref": "#/$defs/colorPalette" },
+            "background": {
+              "type": "object",
+              "properties": {
+                "default": { "type": "string", "format": "color" },
+                "paper": { "type": "string", "format": "color" }
+              }
+            },
+            "text": {
+              "type": "object",
+              "properties": {
+                "primary": { "type": "string", "format": "color" },
+                "secondary": { "type": "string", "format": "color" },
+                "disabled": { "type": "string", "format": "color" }
+              }
+            }
+          }
+        },
+        "typography": {
+          "type": "object",
+          "properties": {
+            "fontFamily": { "type": "string" },
+            "h1": { "$ref": "#/$defs/typographyVariant" },
+            "h2": { "$ref": "#/$defs/typographyVariant" },
+            "h3": { "$ref": "#/$defs/typographyVariant" },
+            "h4": { "$ref": "#/$defs/typographyVariant" },
+            "h5": { "$ref": "#/$defs/typographyVariant" },
+            "h6": { "$ref": "#/$defs/typographyVariant" },
+            "body1": { "$ref": "#/$defs/typographyVariant" },
+            "body2": { "$ref": "#/$defs/typographyVariant" },
+            "button": { "$ref": "#/$defs/typographyVariant" },
+            "caption": { "$ref": "#/$defs/typographyVariant" }
+          }
+        },
+        "shape": {
+          "type": "object",
+          "properties": {
+            "borderRadius": { "type": "number" }
+          }
+        },
+        "spacing": {
+          "type": "number",
+          "description": "Spacing unit multiplier"
+        },
+        "components": {
+          "type": "object",
+          "description": "Component-specific theme overrides",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "styleOverrides": { "type": "object" },
+              "defaultProps": { "type": "object" }
+            }
+          }
+        }
+      }
+    },
+    "cssVariables": {
+      "type": "object",
+      "description": "Custom CSS properties for advanced styling",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "css": {
+      "type": "string",
+      "description": "Additional custom CSS rules"
+    },
+    "breakpoints": {
+      "type": "object",
+      "description": "Custom breakpoint definitions",
+      "properties": {
+        "xs": { "type": "number" },
+        "sm": { "type": "number" },
+        "md": { "type": "number" },
+        "lg": { "type": "number" },
+        "xl": { "type": "number" }
+      }
+    },
+    "animations": {
+      "type": "object",
+      "description": "Animation configurations",
+      "properties": {
+        "duration": {
+          "type": "object",
+          "properties": {
+            "shortest": { "type": "number" },
+            "shorter": { "type": "number" },
+            "short": { "type": "number" },
+            "standard": { "type": "number" },
+            "complex": { "type": "number" },
+            "enteringScreen": { "type": "number" },
+            "leavingScreen": { "type": "number" }
+          }
+        },
+        "easing": {
+          "type": "object",
+          "properties": {
+            "easeInOut": { "type": "string" },
+            "easeOut": { "type": "string" },
+            "easeIn": { "type": "string" },
+            "sharp": { "type": "string" }
+          }
+        }
+      }
+    }
+  },
+  "required": ["id", "name", "materialUI"],
+  "$defs": {
+    "colorPalette": {
+      "type": "object",
+      "properties": {
+        "main": { "type": "string", "format": "color" },
+        "light": { "type": "string", "format": "color" },
+        "dark": { "type": "string", "format": "color" },
+        "contrastText": { "type": "string", "format": "color" }
+      },
+      "required": ["main"]
+    },
+    "typographyVariant": {
+      "type": "object",
+      "properties": {
+        "fontFamily": { "type": "string" },
+        "fontSize": { "type": "string" },
+        "fontWeight": { "type": ["string", "number"] },
+        "lineHeight": { "type": "string" },
+        "letterSpacing": { "type": "string" },
+        "textTransform": { "type": "string" }
+      }
+    }
+  }
+}

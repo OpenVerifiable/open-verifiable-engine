@@ -1,0 +1,57 @@
+183,192c183,234
+<     // Start applications
+<     if (options.all || options.apps) {
+<       console.log(chalk.cyan('\n📦 Starting applications...\n'));
+<       console.log(chalk.white('Backend:  cd apps/server-cloud && npm run dev'));
+<       console.log(chalk.white('Frontend: cd apps/put-web && npm run dev'));
+<       console.log('');
+<       console.log(chalk.yellow('Note: Applications need to be started in separate terminals'));
+<       console.log(chalk.yellow('Or use: ove dev (coming soon)'));
+<     }
+---
+>     // Start applications
+>     if (options.all || options.apps) {
+>       const { execa } = await import('execa');
+>       const processes: any[] = [];
+>       
+>       // Cleanup
+>       console.log(chalk.gray('Cleaning up old processes...'));
+>       try {
+>         await execa('bash', ['-c', 'lsof -ti:3000 | xargs kill -9 2>/dev/null || true'], { reject: false });
+>         await execa('bash', ['-c', 'lsof -ti:5173 | xargs kill -9 2>/dev/null || true'], { reject: false });
+>         await new Promise(resolve => setTimeout(resolve, 2000));
+>       } catch {}
+>       
+>       console.log(chalk.cyan('\nStarting backend...'));
+>       const backend = execa('npm', ['run', 'dev'], {
+>         cwd: join(ENGINE_ROOT, 'apps/server-cloud'),
+>         stdio: 'inherit'
+>       });
+>       processes.push(backend);
+>       
+>       await new Promise(resolve => setTimeout(resolve, 3000));
+>       console.log(chalk.green('✓ Backend at http://localhost:3000\n'));
+>       
+>       console.log(chalk.cyan('Starting frontend...'));
+>       const frontend = execa('npm', ['run', 'dev'], {
+>         cwd: join(ENGINE_ROOT, 'apps/put-web'),
+>         stdio: 'inherit'
+>       });
+>       processes.push(frontend);
+>       
+>       await new Promise(resolve => setTimeout(resolve, 2000));
+>       console.log(chalk.green('✓ Frontend running\n'));
+>       console.log(chalk.cyan('🔑 ' + config.adminUsername + ' / ' + config.adminPassword));
+>       console.log(chalk.yellow('\nPress Ctrl+C to stop\n'));
+>       
+>       try {
+>         await Promise.race(processes);
+>       } catch (error: any) {
+>         if (error.message?.includes('SIGINT')) {
+>           console.log(chalk.gray('\n✓ Stopped\n'));
+>           return;
+>         }
+>         throw error;
+>       }
+>       return;
+>     }

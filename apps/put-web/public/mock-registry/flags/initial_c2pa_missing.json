@@ -1,0 +1,42 @@
+{
+  "flagId": "initial_c2pa_missing",
+  "namespace": "ove",
+  "version": "1.0.0",
+  "name": {
+    "en": "C2PA Manifest Missing",
+    "es": "Manifiesto C2PA Falta",
+    "fr": "Manifeste C2PA Manquant",
+    "de": "C2PA-Manifest Fehlt"
+  },
+  "description": {
+    "en": "No C2PA header or footer was located in the file structure during scan.",
+    "es": "No se encontró ningún encabezado o pie de página C2PA en la estructura del archivo durante el escaneo.",
+    "fr": "Aucun en-tête ou pied de page C2PA n'a été trouvé dans la structure du fichier lors de l'analyse.",
+    "de": "Kein C2PA-Header oder -Footer wurde in der Dateistruktur während des Scans gefunden."
+  },
+  "severity": "warning",
+  "category": "provenance",
+  "scope": "public",
+  "icon": "📋",
+  "remediation": {
+    "en": "Sign the content using a C2PA-compliant tool to attach provenance.",
+    "es": "Firme el contenido utilizando una herramienta compatible con C2PA.",
+    "fr": "Signez le contenu à l'aide d'un outil compatible C2PA.",
+    "de": "Signieren Sie den Inhalt mit einem C2PA-konformen Tool."
+  },
+  "evidenceSchema": {
+    "type": "c2pa.scan",
+    "fields": {
+      "found": "boolean - Whether C2PA manifest was found",
+      "scanPerformed": "boolean - Whether scan was performed"
+    }
+  },
+  "registryReference": "did:cheqd:mainnet:resource:ove-flag-registry:initial_c2pa_missing",
+  "createdAt": "2024-01-01T00:00:00Z",
+  "updatedAt": "2024-01-01T00:00:00Z"
+}
+
+
+
+
+

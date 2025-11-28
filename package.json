@@ -1,0 +1,76 @@
+{
+  "name": "open-verifiable-engine",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Proof-of-Upload verification engine with verifiable credentials",
+  "type": "module",
+  "bin": {
+    "ove": "./ove"
+  },
+  "scripts": {
+    "setup": "npm run setup:cli && npm run setup:packages",
+    "setup:cli": "cd ../open-verifiable-id-cli && npm install",
+    "setup:packages": "pnpm install",
+    "build": "turbo run build",
+    "test": "turbo run test",
+    "test:coverage": "turbo run test -- --coverage",
+    "test:cli": "cd ../open-verifiable-id-cli && npm run test:coverage",
+    "dev:backend": "cd apps/server-cloud && npm run dev",
+    "dev:frontend": "cd apps/put-web && npm run dev",
+    "dev": "npm run dev:cleanup && npm run dev:infra && npm run dev:apps",
+    "dev:cleanup": "lsof -ti:3000 | xargs kill -9 2>/dev/null || true; lsof -ti:5173 | xargs kill -9 2>/dev/null || true",
+    "dev:infra": "cd tools/dev-cluster && docker compose up -d postgres master volume filer s3 logto studio && sleep 3",
+    "dev:apps": "concurrently --names 'BACKEND,FRONTEND' --prefix-colors 'blue,green' 'cd apps/server-cloud && npm run dev' 'cd apps/put-web && npm run dev'",
+    "stop": "cd tools/dev-cluster && docker compose down && lsof -ti:3000 | xargs kill -9 2>/dev/null || true && lsof -ti:5173 | xargs kill -9 2>/dev/null || true",
+    "start": "npm run dev",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.1",
+    "@vitest/coverage-v8": "^4.0.14",
+    "concurrently": "^9.2.1",
+    "cross-env": "^7.0.3",
+    "eslint": "^9.39.1",
+    "eslint-plugin-react-hooks": "^7.0.1",
+    "eslint-plugin-react-refresh": "^0.4.24",
+    "globals": "^16.5.0",
+    "turbo": "^2.3.3",
+    "typescript": "^5.3.3",
+    "typescript-eslint": "^8.48.0",
+    "vitest": "^4.0.13"
+  },
+  "engines": {
+    "node": ">=20.0.0",
+    "pnpm": ">=8.0.0"
+  },
+  "packageManager": "pnpm@10.23.0",
+  "pnpm": {
+    "overrides": {
+      "@noble/hashes": "^1.5.0"
+    },
+    "onlyBuiltDependencies": [
+      "@2060.io/ffi-napi",
+      "@2060.io/ref-napi",
+      "@animo-id/pex",
+      "@contentauth/c2pa-node",
+      "@hyperledger/anoncreds-nodejs",
+      "@hyperledger/aries-askar-nodejs",
+      "better-sqlite3",
+      "canvas",
+      "core-js",
+      "es5-ext",
+      "esbuild",
+      "keytar",
+      "msw",
+      "protobufjs",
+      "secp256k1",
+      "sharp"
+    ]
+  },
+  "dependencies": {
+    "@veramo/kms-local": "^6.0.0",
+    "jose": "^6.1.2",
+    "pg": "^8.16.3"
+  }
+}

@@ -1,0 +1,62 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ManifestDefinition",
+  "description": "A high-level, declarative definition of a C2PA manifest to be created.",
+  "type": "object",
+  "properties": {
+    "vendor": {
+      "type": "string",
+      "description": "Vendor identifier (e.g. 'open-verifiable')",
+      "default": "open-verifiable"
+    },
+    "claim_generator": {
+      "type": "string",
+      "description": "Claim generator string (e.g. 'OriginVault/1.0')",
+      "default": "OriginVault/1.0"
+    },
+    "title": {
+      "type": "string",
+      "description": "Title of the asset"
+    },
+    "format": {
+      "type": "string",
+      "description": "MIME type of the asset"
+    },
+    "instance_id": {
+      "type": "string",
+      "description": "Unique instance identifier"
+    },
+    "assertions": {
+      "type": "array",
+      "items": {
+        "$ref": "assertion.json"
+      },
+      "description": "List of assertions to include"
+    },
+    "ingredients": {
+      "type": "array",
+      "items": {
+        "$ref": "ingredient.json"
+      },
+      "description": "List of ingredients to include"
+    },
+    "thumbnail": {
+      "type": "object",
+      "properties": {
+        "format": { "type": "string" },
+        "identifier": { "type": "string" }
+      },
+      "description": "Thumbnail configuration"
+    }
+  },
+  "required": ["assertions"]
+}
+
+
+
+
+
+
+
+
+

@@ -1,0 +1,372 @@
+{
+  "@context": [
+    "https://www.w3.org/2018/credentials/v1",
+    "https://schema.org"
+  ],
+  "type": ["VerifiableCredential", "ThemeCredential"],
+  "issuer": {
+    "id": "did:cheqd:testnet:theme-registry",
+    "name": "Theme Registry"
+  },
+  "issuanceDate": "2024-01-15T10:00:00Z",
+  "credentialSubject": {
+    "id": "did:cheqd:testnet:theme-registry#forest-green",
+    "type": "Theme",
+    "theme": {
+      "id": "forest-green",
+      "name": "Forest Green Theme",
+      "description": "A nature-inspired theme with rich greens and earth tones, promoting calm and focus",
+      "version": "1.0.0",
+      "author": "Nature Design Studio",
+      "tags": ["nature", "green", "forest", "organic", "calm"],
+      "preview": {
+        "primaryColor": "#166534",
+        "secondaryColor": "#ea580c",
+        "backgroundImage": null
+      },
+      "navigation": {
+        "variant": "sidebar",
+        "position": "left",
+        "style": "minimal",
+        "behavior": "collapsible",
+        "showIcons": true,
+        "showLabels": true,
+        "compact": false
+      },
+      "header": {
+        "variant": "minimal",
+        "height": "compact",
+        "logoPosition": "left",
+        "showBrand": true,
+        "showSearch": false,
+        "style": "flat"
+      },
+      "footer": {
+        "variant": "minimal",
+        "columns": 2,
+        "showSocial": true,
+        "showNewsletter": false,
+        "style": "flat"
+      },
+      "layouts": {
+        "hero": {
+          "variant": "split",
+          "backgroundStyle": "gradient",
+          "contentAlignment": "left"
+        },
+        "cards": {
+          "variant": "outlined",
+          "spacing": "normal",
+          "columns": 2
+        },
+        "sections": {
+          "containerVariant": "contained",
+          "spacing": "large"
+        }
+      },
+      "components": {
+        "buttons": {
+          "primaryVariant": "filled",
+          "secondaryVariant": "outlined",
+          "borderRadius": "medium",
+          "size": "medium"
+        },
+        "forms": {
+          "inputVariant": "outlined",
+          "labelPlacement": "top",
+          "spacing": "spacious"
+        },
+        "cards": {
+          "elevation": 2,
+          "variant": "outlined",
+          "borderRadius": 12
+        }
+      },
+      "contentComponents": {
+        "typography": {
+          "headingVariant": "serif",
+          "bodyVariant": "comfortable",
+          "codeVariant": "standard"
+        },
+        "media": {
+          "imageVariant": "rounded",
+          "videoVariant": "standard",
+          "galleryLayout": "grid"
+        },
+        "lists": {
+          "variant": "standard",
+          "iconStyle": "bullets"
+        }
+      },
+      "interactions": {
+        "animations": {
+          "duration": "slow",
+          "easing": "ease",
+          "hover": "subtle"
+        },
+        "feedback": {
+          "loadingVariant": "spinner",
+          "tooltipVariant": "standard",
+          "notificationVariant": "banner"
+        }
+      },
+      "materialUI": {
+        "palette": {
+          "mode": "light",
+          "primary": {
+            "main": "#166534",
+            "light": "#22c55e",
+            "dark": "#14532d",
+            "contrastText": "#ffffff"
+          },
+          "secondary": {
+            "main": "#ea580c",
+            "light": "#fb923c",
+            "dark": "#c2410c",
+            "contrastText": "#ffffff"
+          },
+          "error": {
+            "main": "#dc2626",
+            "light": "#ef4444",
+            "dark": "#b91c1c",
+            "contrastText": "#ffffff"
+          },
+          "warning": {
+            "main": "#d97706",
+            "light": "#f59e0b",
+            "dark": "#b45309",
+            "contrastText": "#ffffff"
+          },
+          "info": {
+            "main": "#0891b2",
+            "light": "#22d3ee",
+            "dark": "#0e7490",
+            "contrastText": "#ffffff"
+          },
+          "success": {
+            "main": "#059669",
+            "light": "#10b981",
+            "dark": "#047857",
+            "contrastText": "#ffffff"
+          },
+          "background": {
+            "default": "#f0fdf4",
+            "paper": "#ffffff"
+          },
+          "text": {
+            "primary": "#14532d",
+            "secondary": "#166534",
+            "disabled": "#6b7280"
+          }
+        },
+        "paletteLight": {
+          "primary": { "main": "#166534", "light": "#22c55e", "dark": "#14532d", "contrastText": "#ffffff" },
+          "secondary": { "main": "#ea580c", "light": "#fb923c", "dark": "#c2410c", "contrastText": "#ffffff" },
+          "background": { "default": "#f0fdf4", "paper": "#ffffff" },
+          "text": { "primary": "#14532d", "secondary": "#166534", "disabled": "#6b7280" }
+        },
+        "paletteDark": {
+          "primary": { "main": "#4ade80", "light": "#86efac", "dark": "#22c55e", "contrastText": "#0f172a" },
+          "secondary": { "main": "#fb923c", "light": "#fdba74", "dark": "#ea580c", "contrastText": "#0f172a" },
+          "background": { "default": "#0f1419", "paper": "#1a2e1a" },
+          "text": { "primary": "#ecfdf5", "secondary": "#bbf7d0", "disabled": "#6b7280" }
+        },
+        "typography": {
+          "fontFamily": "\"Merriweather\", \"Georgia\", \"Times New Roman\", serif",
+          "h1": {
+            "fontSize": "2.5rem",
+            "fontWeight": 700,
+            "letterSpacing": "-0.025em"
+          },
+          "h2": {
+            "fontSize": "2rem",
+            "fontWeight": 700,
+            "letterSpacing": "-0.025em"
+          },
+          "h3": {
+            "fontSize": "1.75rem",
+            "fontWeight": 600,
+            "letterSpacing": "-0.025em"
+          },
+          "h4": {
+            "fontSize": "1.5rem",
+            "fontWeight": 600
+          },
+          "h5": {
+            "fontSize": "1.25rem",
+            "fontWeight": 600
+          },
+          "h6": {
+            "fontSize": "1.125rem",
+            "fontWeight": 600
+          },
+          "body1": {
+            "fontSize": "1rem",
+            "fontWeight": 400,
+            "lineHeight": 1.7
+          },
+          "body2": {
+            "fontSize": "0.875rem",
+            "fontWeight": 400,
+            "lineHeight": 1.6
+          },
+          "button": {
+            "fontSize": "0.875rem",
+            "fontWeight": 600,
+            "textTransform": "none",
+            "letterSpacing": "0.025em"
+          },
+          "caption": {
+            "fontSize": "0.75rem",
+            "fontWeight": 500
+          }
+        },
+        "shape": {
+          "borderRadius": 10
+        },
+        "spacing": 8,
+        "components": {
+          "MuiButton": {
+            "styleOverrides": {
+              "root": {
+                "textTransform": "none",
+                "borderRadius": 10,
+                "fontWeight": 600,
+                "letterSpacing": "0.025em",
+                "boxShadow": "0 2px 4px rgba(22, 101, 52, 0.15)"
+              },
+              "contained": {
+                "boxShadow": "0 4px 8px rgba(22, 101, 52, 0.2)"
+              }
+            }
+          },
+          "MuiListItemButton": {
+            "styleOverrides": {
+              "root": {
+                "color": "#14532d",
+                "borderRadius": 10,
+                "&:hover": { "backgroundColor": "rgba(22, 101, 52, 0.1)" }
+              }
+            }
+          },
+          "MuiListItemIcon": { "styleOverrides": { "root": { "color": "#166534" } } },
+          "MuiLink": { "styleOverrides": { "root": { "color": "#166534" } } },
+          "MuiFab": {
+            "defaultProps": { "color": "primary" },
+            "styleOverrides": {
+              "root": {
+                "backgroundColor": "#166534",
+                "color": "#ffffff"
+              },
+              "primary": {
+                "backgroundColor": "#166534",
+                "color": "#ffffff"
+              }
+            }
+          },
+          "MuiIconButton": {
+            "defaultProps": { "color": "primary" },
+            "styleOverrides": {
+              "root": {
+                "color": "#166534",
+                "backgroundColor": "transparent"
+              }
+            }
+          },
+          "MuiBadge": {
+            "styleOverrides": {
+              "badge": {
+                "backgroundColor": "#ea580c",
+                "color": "#ffffff",
+                "fontWeight": 700
+              }
+            }
+          },
+          "MuiCard": {
+            "styleOverrides": {
+              "root": {
+                "borderRadius": 12,
+                "boxShadow": "0 2px 8px rgba(0, 0, 0, 0.08), 0 1px 4px rgba(22, 101, 52, 0.05)",
+                "border": "1px solid #dcfce7"
+              }
+            }
+          },
+          "MuiPaper": {
+            "styleOverrides": {
+              "root": {
+                "borderRadius": 12,
+                "border": "1px solid #dcfce7"
+              }
+            }
+          },
+          "MuiAppBar": {
+            "styleOverrides": {
+              "root": {
+                "backgroundColor": "#166534",
+                "boxShadow": "0 2px 8px rgba(22, 101, 52, 0.15)",
+                "color": "#ffffff"
+              }
+            }
+          }
+        }
+      },
+      "cssVariables": {
+        "--app-header-height": "68px",
+        "--app-sidebar-width": "260px",
+        "--app-border-radius": "10px",
+        "--app-shadow": "0 2px 8px rgba(0, 0, 0, 0.08), 0 1px 4px rgba(22, 101, 52, 0.05)",
+        "--app-content-max-width": "1200px",
+        "--app-content-padding-x": "24px",
+        "--app-section-spacing": "32px",
+        "--forest-primary": "#166534",
+        "--forest-secondary": "#ea580c",
+        "--forest-accent": "#22c55e",
+        "--forest-light": "#f0fdf4",
+        "--hero-gradient-from": "#166534",
+        "--hero-gradient-to": "#22c55e",
+        "--cta-gradient-from": "#166534",
+        "--cta-gradient-to": "#ea580c",
+        "--section-bg-soft-from": "#f0fdf4",
+        "--section-bg-soft-to": "#dcfce7",
+        "--text-gradient-from": "#ffffff",
+        "--text-gradient-to": "#bbf7d0",
+        "--accent-primary": "#166534",
+        "--accent-secondary": "#ea580c",
+        "--accent-success": "#059669",
+        "--accent-warning": "#d97706",
+        "--accent-info": "#0891b2",
+        "--accent-primary-muted": "rgba(22, 101, 52, 0.1)",
+        "--accent-secondary-muted": "rgba(234, 88, 12, 0.1)",
+        "--accent-success-muted": "rgba(5, 150, 105, 0.1)",
+        "--accent-warning-muted": "rgba(217, 119, 6, 0.1)",
+        "--accent-info-muted": "rgba(8, 145, 178, 0.1)",
+        "--surface-default": "#ffffff",
+        "--surface-muted": "#f0fdf4",
+        "--surface-contrast": "#dcfce7",
+        "--surface-border": "#bbf7d0",
+        "--text-primary": "#14532d",
+        "--text-secondary": "#166534",
+        "--text-muted": "#6b7280",
+        "--btn-outline-fg": "#ffffff",
+        "--btn-outline-border": "#ffffff",
+        "--btn-outline-hover-bg": "rgba(255, 255, 255, 0.15)",
+        "--chip-bg": "#dcfce7",
+        "--chip-fg": "#166534",
+        "--chip-border": "#bbf7d0",
+        "--shadow-sm": "0 2px 4px rgba(22, 101, 52, 0.1)",
+        "--shadow-md": "0 4px 12px rgba(22, 101, 52, 0.15)",
+        "--shadow-lg": "0 12px 24px rgba(22, 101, 52, 0.2)",
+        "--border-muted": "#dcfce7",
+        "--border-strong": "#bbf7d0"
+      },
+      "css": "/* Forest Green Theme Styles */\n@import url('https://fonts.googleapis.com/css2?family=Merriweather:wght@400;600;700&display=swap');\n\n.app-header {\n  background: linear-gradient(135deg, #166534 0%, #14532d 100%);\n  border-bottom: 1px solid #14532d;\n  box-shadow: 0 2px 8px rgba(22, 101, 52, 0.15);\n  color: #ffffff;\n}\n.app-header * {\n  color: inherit;\n}\n.app-header .MuiButton-root,\n.app-header .MuiIconButton-root,\n.app-header a,\n.app-header .MuiTypography-root {\n  color: #ffffff !important;\n  border-color: rgba(255,255,255,0.8) !important;\n}\n.app-header .MuiButton-outlined {\n  border-color: rgba(255,255,255,0.8) !important;\n}\n.app-header .MuiButton-root:hover {\n  background-color: rgba(255,255,255,0.1);\n}\n\n.app-sidebar {\n  border-right: 1px solid #dcfce7;\n}\n\n/* Sidebar Navigation - Forest Green Theme */\n.MuiPaper-root[data-nav-variant='sidebar'] {\n  border-right: 2px solid #dcfce7 !important;\n  box-shadow: 2px 0 8px rgba(22, 101, 52, 0.1) !important;\n}\n\n.MuiPaper-root[data-nav-variant='sidebar'] .MuiListItem-root {\n  margin: 4px 8px;\n  border-radius: 10px;\n  transition: all 0.3s ease;\n}\n\n.MuiPaper-root[data-nav-variant='sidebar'] .MuiListItem-root:hover {\n  background-color: rgba(22, 101, 52, 0.1) !important;\n  transform: translateX(4px);\n  box-shadow: 2px 0 8px rgba(22, 101, 52, 0.15);\n}\n\n.MuiPaper-root[data-nav-variant='sidebar'] .MuiListItem-root.active {\n  background-color: rgba(22, 101, 52, 0.15) !important;\n  border-left: 3px solid #166534;\n  color: #166534;\n  font-weight: 600;\n}\n\n.forest-button {\n  background: linear-gradient(135deg, #166534 0%, #22c55e 100%);\n  border: 0;\n  border-radius: 10px;\n  color: white;\n  padding: 12px 24px;\n  font-weight: 600;\n  letter-spacing: 0.025em;\n  box-shadow: 0 4px 8px rgba(22, 101, 52, 0.2);\n  transition: all 0.3s ease;\n  position: relative;\n  overflow: hidden;\n}\n\n.forest-card {\n  background: linear-gradient(145deg, #ffffff 0%, #f9fafb 100%);\n  border: 1px solid #dcfce7;\n  border-radius: 12px;\n  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08), 0 1px 4px rgba(22, 101, 52, 0.05);\n  transition: all 0.3s ease;\n  position: relative;\n}\n\n.nature-accent {\n  color: #166534;\n  font-weight: 600;\n}"
+    }
+  },
+  "proof": {
+    "type": "JsonWebSignature2020",
+    "created": "2024-01-15T10:00:00Z",
+    "verificationMethod": "did:cheqd:testnet:theme-registry#key-1",
+    "proofPurpose": "assertionMethod",
+    "jws": "eyJhbGciOiJFUzI1NksiLCJ0eXAiOiJKV1QifQ.eyJpc3MiOiJkaWQ6Y2hlcWQ6dGVzdG5ldDp0aGVtZS1yZWdpc3RyeSIsInN1YiI6ImRpZDpjaGVxZDp0ZXN0bmV0OnRoZW1lLXJlZ2lzdHJ5I2ZvcmVzdC1ncmVlbiIsImF1ZCI6ImRpZDpjaGVxZDp0ZXN0bmV0OnRoZW1lLXJlZ2lzdHJ5IiwibmJmIjoxNzA1MzI0MDAwLCJleHAiOjE3MzY4ODAwMDAsImlhdCI6MTcwNTMyNDAwMH0.signature"
+  }
+}

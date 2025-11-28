@@ -1,0 +1,296 @@
+/* Themed Section Renderer Styles */
+
+/* Base themed section styles */
+.themed-section-hero,
+.themed-section-cardsGrid,
+.themed-section-featuresGrid,
+.themed-section-cta {
+  position: relative;
+}
+
+/* Hero section specific styles */
+.themed-hero-section {
+  position: relative;
+  overflow: hidden;
+}
+
+.themed-hero-section .hero-title {
+  font-size: clamp(2rem, 5vw, 3.5rem);
+  font-weight: 700;
+  margin: 0 0 1rem 0;
+  line-height: 1.2;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+.themed-hero-section .hero-subtitle {
+  font-size: clamp(1rem, 2.5vw, 1.5rem);
+  font-weight: 400;
+  margin: 0 0 2rem 0;
+  line-height: 1.4;
+  opacity: 0.9;
+}
+
+.themed-hero-section .hero-buttons {
+  display: flex;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.themed-hero-section .icon {
+  margin-left: 0.5rem;
+  font-size: 0.875rem;
+}
+
+/* Card-based hero variant */
+.themed-hero-section[data-hero-variant="card-based"] {
+  padding: 2rem;
+}
+
+.themed-hero-section[data-hero-variant="card-based"] .hero-title {
+  color: inherit;
+  text-shadow: none;
+}
+
+.themed-hero-section[data-hero-variant="card-based"] .hero-subtitle {
+  color: inherit;
+}
+
+/* Split hero variant */
+.themed-hero-section[data-hero-variant="split"] {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  gap: 4rem;
+}
+
+@media (max-width: 768px) {
+  .themed-hero-section[data-hero-variant="split"] {
+    grid-template-columns: 1fr;
+    gap: 2rem;
+  }
+}
+
+/* Background pattern for pattern variant */
+.themed-hero-section[data-hero-background="pattern"]::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-image: 
+    radial-gradient(circle at 25px 25px, rgba(255,255,255,0.1) 2px, transparent 2px),
+    radial-gradient(circle at 75px 75px, rgba(255,255,255,0.05) 2px, transparent 2px);
+  background-size: 100px 100px;
+  pointer-events: none;
+}
+
+/* Cards Grid Section */
+.themed-cards-grid-section .section-header {
+  margin-bottom: 3rem;
+}
+
+.themed-cards-grid-section .section-header h2 {
+  font-size: 2.5rem;
+  font-weight: 600;
+  margin: 0 0 1rem 0;
+}
+
+.themed-cards-grid-section .section-header p {
+  font-size: 1.125rem;
+  color: var(--text-secondary, #666);
+  margin: 0;
+  max-width: 600px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+/* Feature chip styling */
+.feature-chip {
+  display: inline-block;
+  padding: 0.25rem 0.75rem;
+  margin: 0.25rem 0.5rem 0.25rem 0;
+  font-size: 0.75rem;
+  font-weight: 500;
+  border-radius: 1rem;
+  background-color: var(--chip-bg, #e3f2fd);
+  color: var(--chip-fg, #1976d2);
+  border: 1px solid var(--chip-border, #bbdefb);
+  transition: all 0.2s ease;
+}
+
+.feature-chip:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+/* Layout variants */
+.layout-grid {
+  display: grid;
+  gap: 2rem;
+}
+
+.layout-flex {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2rem;
+}
+
+.layout-masonry {
+  columns: 3;
+  column-gap: 2rem;
+  break-inside: avoid;
+}
+
+@media (max-width: 1024px) {
+  .layout-masonry {
+    columns: 2;
+  }
+}
+
+@media (max-width: 768px) {
+  .layout-masonry {
+    columns: 1;
+  }
+}
+
+/* Column layouts */
+.cols-1 { grid-template-columns: 1fr; }
+.cols-2 { grid-template-columns: repeat(2, 1fr); }
+.cols-3 { grid-template-columns: repeat(3, 1fr); }
+.cols-4 { grid-template-columns: repeat(4, 1fr); }
+
+@media (max-width: 1024px) {
+  .cols-4 { grid-template-columns: repeat(2, 1fr); }
+  .cols-3 { grid-template-columns: repeat(2, 1fr); }
+}
+
+@media (max-width: 768px) {
+  .cols-4,
+  .cols-3,
+  .cols-2 { grid-template-columns: 1fr; }
+}
+
+/* Spacing variants */
+.spacing-compact {
+  gap: 1rem;
+}
+
+.spacing-normal {
+  gap: 2rem;
+}
+
+.spacing-spacious {
+  gap: 3rem;
+}
+
+/* Alignment variants */
+.align-left {
+  text-align: left;
+}
+
+.align-center {
+  text-align: center;
+}
+
+.align-right {
+  text-align: right;
+}
+
+/* Container variants */
+[data-container-variant="full-width"] {
+  width: 100vw;
+  margin-left: 50%;
+  transform: translateX(-50%);
+}
+
+[data-container-variant="fluid"] {
+  max-width: none;
+  padding-left: 1rem;
+  padding-right: 1rem;
+}
+
+/* Animation classes for enhanced interactivity */
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fadeInLeft {
+  from {
+    opacity: 0;
+    transform: translateX(-30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes fadeInRight {
+  from {
+    opacity: 0;
+    transform: translateX(30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+/* Apply animations to themed sections */
+.themed-section-hero {
+  animation: fadeInUp 0.8s ease-out;
+}
+
+.themed-section-cardsGrid {
+  animation: fadeInUp 0.8s ease-out 0.2s both;
+}
+
+.themed-section-featuresGrid {
+  animation: fadeInUp 0.8s ease-out 0.4s both;
+}
+
+/* Responsive improvements */
+@media (max-width: 768px) {
+  .themed-hero-section .hero-buttons {
+    flex-direction: column;
+    align-items: center;
+  }
+  
+  .themed-hero-section .hero-buttons > * {
+    width: 100%;
+    max-width: 280px;
+  }
+}
+
+/* High contrast mode support */
+@media (prefers-contrast: high) {
+  .feature-chip {
+    border-width: 2px;
+  }
+  
+  .themed-hero-section .hero-title,
+  .themed-hero-section .hero-subtitle {
+    text-shadow: none;
+  }
+}
+
+/* Reduced motion support */
+@media (prefers-reduced-motion: reduce) {
+  .themed-section-hero,
+  .themed-section-cardsGrid,
+  .themed-section-featuresGrid {
+    animation: none;
+  }
+  
+  .feature-chip:hover {
+    transform: none;
+  }
+}

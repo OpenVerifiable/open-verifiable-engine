@@ -1,0 +1,96 @@
+{
+  "@context": [
+    "https://www.w3.org/2018/credentials/v1",
+    "https://schema.org"
+  ],
+  "type": ["VerifiableCredential", "CreativeWork"],
+  "issuer": "did:example:root",
+  "credentialSubject": {
+    "id": "did:example:page:about",
+    "@type": "AboutPage",
+    "name": "About Open Verifiable",
+    "description": "Learn about the Open Verifiable framework for building tamper-proof, verifiable websites.",
+    "about": "Open Verifiable is a framework for building tamper-proof, verifiable websites using decentralized technologies, DID-linked resources, and schema.org structured data.",
+    "author": {
+      "@type": "Organization",
+      "name": "Open Verifiable Project",
+      "description": "Building the future of verifiable web content."
+    },
+    "content": {
+      "seo": {
+        "title": "About OpenVerifiable - Mission & Vision",
+        "description": "Learn about OpenVerifiable's mission to create open standards, tools, and platforms for verifiable digital content, identity, and data exchange."
+      },
+      "sections": [
+        {
+          "kind": "hero",
+          "data": {
+            "title": "About OpenVerifiable",
+            "subtitle": "We exist to create open standards, tools, and platforms for verifiable digital content, identity, and data exchange.",
+            "bg": { "gradientFrom": "primary.light", "gradientTo": "secondary.light" },
+            "buttons": []
+          }
+        },
+        {
+          "kind": "featuresGrid",
+          "data": {
+            "title": "Fundamental Principles",
+            "items": [
+              { "title": "Trust Through Verification", "description": "All claims and operations must be cryptographically verifiable with transparent audit trails.", "icon": "Security", "color": "primary" },
+              { "title": "Open Standards & Interoperability", "description": "Open, interoperable, and implementable standards for all.", "icon": "PublicOutlined", "color": "secondary" },
+              { "title": "Community-Driven Governance", "description": "Transparent, inclusive processes with clear participation pathways.", "icon": "GroupsOutlined", "color": "success" },
+              { "title": "Creator & User Empowerment", "description": "User sovereignty and creator control through verifiable tech.", "icon": "VerifiedUserOutlined", "color": "warning" },
+              { "title": "Modular & Extensible", "description": "Composable, extensible, incremental adoption.", "icon": "CodeOutlined", "color": "info" }
+            ]
+          }
+        },
+        {
+          "kind": "stepsVertical",
+          "data": {
+            "items": [
+              { "label": "Foundation Phase", "description": "Establish core schemas, governance structure, and community processes" },
+              { "label": "Schema Registry", "description": "Deploy universal schema registry with DID-linked resources on Cheqd" },
+              { "label": "Content Registry", "description": "Launch content provenance tracking and first-publication anchoring" },
+              { "label": "Developer Frameworks", "description": "Release SDKs, React components, and integration tools" },
+              { "label": "AI Integration", "description": "Enable AI training on verifiable data" }
+            ]
+          }
+        },
+        {
+          "kind": "themeDialer",
+          "data": {
+            "showPreview": true,
+            "onThemeChange": null
+          }
+        },
+        {
+          "kind": "cta",
+          "layout": {
+            "variant": "full-width",
+            "spacing": "spacious",
+            "alignment": "center",
+            "background": {
+              "type": "gradient",
+              "gradientFrom": "var(--cta-gradient-from)",
+              "gradientTo": "var(--cta-gradient-to)"
+            },
+            "padding": "large"
+          },
+          "style": {
+            "className": "about-cta-enhanced",
+            "customCSS": "position: relative; overflow: hidden;"
+          },
+          "data": {
+            "title": "Get Involved",
+            "subtitle": "Join us in shaping decentralized trust and identity",
+            "bg": { "gradientFrom": "primary.main", "gradientTo": "secondary.main" },
+            "primary": { "label": "Contribute on GitHub", "href": "https://github.com/openverifiable", "variant": "contained", "external": true },
+            "secondary": { "label": "Join Discord", "href": "https://discord.gg/openverifiable", "variant": "outlined", "external": true }
+          }
+        }
+      ]
+    }
+  }
+}
+
+
