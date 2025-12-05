@@ -6,7 +6,7 @@ import schemasIndex from '../src/data/SchemasIndex@v1.json';
 import pageHome from '../src/data/page-home.vc.json';
 import pageSchema from '../src/data/PageContent@1.0.schema.json';
 import pageUi from '../src/data/PageContent.ui@1.0.json';
-import { loadPageBundle } from '@open-verifiable/core';
+import { loadPageBundle } from '@ove/studio-client';
 
 describe('Home page bundle via schema-driven VC', () => {
   it('loads VC + schema/ui and validates content', async () => {

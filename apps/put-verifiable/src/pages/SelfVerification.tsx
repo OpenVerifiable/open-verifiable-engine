@@ -29,7 +29,7 @@ import {
   Public as PublicIcon
 } from '@mui/icons-material';
 import { CredentialViewer } from '../components/CredentialViewer';
-import { UserContext } from '@open-verifiable/core';
+import { UserContext } from '@ove/studio-client';
 
 interface TabPanelProps {
   children?: React.ReactNode;

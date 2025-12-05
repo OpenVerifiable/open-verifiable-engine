@@ -104,13 +104,18 @@ export async function didcommAuthMiddleware(
     return null;
   }
 
+  // Declare variables outside try block so they're accessible in catch block
+  let message: any;
+  let senderDid: string = '';
+  let recipientDid: string | null = null;
+  let recipientKid: string | null = null;
+  
   try {
     // Use Veramo's unpackDIDCommMessage as the PRIMARY method
     // This ensures full compatibility with ECDH-1PU+A256KW+A256GCM (authcrypt)
     // and ECDH-ES+A256KW+A256GCM (anoncrypt) from browser Veramo clients
-    let message, senderDid;
     
-    // Log managed DIDs and keys before unpacking
+    // Log managed DIDs and keys before unpacking, and ensure service DID is available
     try {
       const managedDIDs = await veramoAgent.didManagerFind();
       console.log(`📋 [Middleware] Veramo has ${managedDIDs.length} managed DIDs:`, managedDIDs.map(d => d.did));
@@ -123,11 +128,54 @@ export async function didcommAuthMiddleware(
           const hasServiceDID = managedDIDs.some(d => d.did === serviceDid);
           if (!hasServiceDID) {
             console.warn(`⚠️ [Middleware] Service DID ${serviceDid} not found in Veramo agent!`);
+            console.warn(`⚠️ [Middleware] This will prevent decryption. Attempting to refresh...`);
+            // Try to refresh the service DID by getting it from the manager's agent
+            try {
+              const { agent } = didcommManager['agentWrapper'];
+              const serviceIdentifier = await agent.didManagerGet({ did: serviceDid });
+              console.log(`✅ [Middleware] Service DID refreshed from manager's agent`);
+              
+              // Force a refresh by querying the database directly
+              // The DID should be in the database, so try to find it by alias
+              const foundByIdentifier = await veramoAgent.didManagerFind({ alias: 'server-cloud' });
+              if (foundByIdentifier.length > 0) {
+                console.log(`✅ [Middleware] Found service DID by alias: ${foundByIdentifier[0].did}`);
+                // Force refresh by getting it again
+                await veramoAgent.didManagerGet({ did: foundByIdentifier[0].did });
+              } else {
+                console.warn(`⚠️ [Middleware] Service DID not found by alias either. This may indicate a database sync issue.`);
+              }
+            } catch (refreshError: unknown) {
+              const errorMessage = refreshError instanceof Error ? refreshError.message : String(refreshError);
+              console.error(`❌ [Middleware] Failed to refresh service DID: ${errorMessage}`);
+              // Last resort: try to find by alias
+              try {
+                const foundByAlias = await veramoAgent.didManagerFind({ alias: 'server-cloud' });
+                if (foundByAlias.length > 0) {
+                  console.log(`✅ [Middleware] Found service DID by alias as fallback: ${foundByAlias[0].did}`);
+                }
+              } catch (aliasError) {
+                console.error(`❌ [Middleware] Failed to find service DID by alias: ${aliasError}`);
+              }
+            }
           } else {
             // Log keys for service DID
-            const serviceIdentifier = await veramoAgent.didManagerGet({ did: serviceDid });
-            console.log(`🔑 [Middleware] Service DID has ${serviceIdentifier.keys.length} keys:`, 
-              serviceIdentifier.keys.map(k => ({ kid: k.kid, type: k.type, kms: k.kms })));
+            try {
+              const serviceIdentifier = await veramoAgent.didManagerGet({ did: serviceDid });
+              console.log(`🔑 [Middleware] Service DID has ${serviceIdentifier.keys.length} keys:`, 
+                serviceIdentifier.keys.map(k => ({ kid: k.kid, type: k.type, kms: k.kms })));
+              
+              // Verify X25519 key is present (required for decryption)
+              const x25519Key = serviceIdentifier.keys.find(k => k.type === 'X25519');
+              if (!x25519Key) {
+                console.warn(`⚠️ [Middleware] Service DID missing X25519 key! This will prevent decryption.`);
+              } else {
+                console.log(`✅ [Middleware] Service DID has X25519 key: ${x25519Key.kid}`);
+              }
+            } catch (getError: unknown) {
+              const errorMessage = getError instanceof Error ? getError.message : String(getError);
+              console.error(`❌ [Middleware] Failed to get service DID from Veramo: ${errorMessage}`);
+            }
           }
         }
       }
@@ -136,31 +184,66 @@ export async function didcommAuthMiddleware(
       console.warn(`⚠️ [Middleware] Could not log managed DIDs:`, errorMessage);
     }
     
+    // Parse JWE to extract recipient DID and verify it matches service DID
+    
+    try {
+      const jwe = JSON.parse(packedMessage);
+      if (jwe.recipients && Array.isArray(jwe.recipients) && jwe.recipients.length > 0) {
+        console.log(`📦 [Middleware] JWE has ${jwe.recipients.length} recipient(s)`);
+        jwe.recipients.forEach((recipient: { header?: { kid?: string } }, idx: number) => {
+          const kid = recipient.header?.kid || 'missing';
+          console.log(`📦 [Middleware] Recipient ${idx} kid:`, kid);
+          if (idx === 0) {
+            recipientKid = kid;
+            // Extract DID from kid (format: did:peer:...)#key-1
+            const didMatch = kid.match(/^(did:[^#]+)/);
+            if (didMatch) {
+              recipientDid = didMatch[1];
+              console.log(`🔍 [Middleware] Extracted recipient DID from kid: ${recipientDid}`);
+            }
+          }
+        });
+      }
+      if (jwe.protected) {
+        const protectedHeader = JSON.parse(Buffer.from(jwe.protected, 'base64url').toString());
+        console.log(`📦 [Middleware] JWE protected header:`, {
+          alg: protectedHeader.alg,
+          enc: protectedHeader.enc,
+          skid: protectedHeader.skid,
+          typ: protectedHeader.typ,
+        });
+      }
+    } catch (parseError: unknown) {
+      const errorMessage = parseError instanceof Error ? parseError.message : String(parseError);
+      console.warn(`⚠️ [Middleware] Could not parse JWE for inspection:`, errorMessage);
+    }
+    
+    // Check if recipient DID matches service DID and ensure encryption key is set up BEFORE unpacking
+    if (recipientDid && didcommManager) {
+      const serviceDid = didcommManager.getServiceDID();
+      if (serviceDid && recipientDid === serviceDid) {
+        console.log(`✅ [Middleware] Recipient DID matches service DID`);
+        // CRITICAL: Ensure service DID encryption key is set up BEFORE unpacking
+        // This is required for Veramo's mapIdentifierKeysToDoc to match keys correctly
+        try {
+          const serviceIdentifier = await veramoAgent.didManagerGet({ did: serviceDid });
+          // Call ensureServiceEncryptionKey to set up the X25519 key metadata
+          await didcommManager['ensureServiceEncryptionKey'](serviceIdentifier);
+          // Refresh the identifier after ensuring the key is set up
+          const refreshedIdentifier = await veramoAgent.didManagerGet({ did: serviceDid });
+          console.log(`✅ [Middleware] Service DID encryption key ensured, has ${refreshedIdentifier.keys.length} keys`);
+        } catch (keyError: unknown) {
+          const keyErrorMessage = keyError instanceof Error ? keyError.message : String(keyError);
+          console.warn(`⚠️ [Middleware] Could not ensure service DID encryption key: ${keyErrorMessage}`);
+        }
+      } else if (serviceDid && recipientDid !== serviceDid) {
+        console.warn(`⚠️ [Middleware] Recipient DID (${recipientDid}) does NOT match service DID (${serviceDid})`);
+        console.warn(`⚠️ [Middleware] This may indicate the client is encrypting to the wrong DID`);
+      }
+    }
+    
     try {
       console.log('🔓 [Middleware] Unpacking with Veramo agent (supports ECDH-1PU and ECDH-ES)...');
-      
-      // Parse JWE to see recipient info
-      try {
-        const jwe = JSON.parse(packedMessage);
-        if (jwe.recipients && Array.isArray(jwe.recipients)) {
-          console.log(`📦 [Middleware] JWE has ${jwe.recipients.length} recipient(s)`);
-          jwe.recipients.forEach((recipient: { header?: { kid?: string } }, idx: number) => {
-            console.log(`📦 [Middleware] Recipient ${idx} kid:`, recipient.header?.kid || 'missing');
-          });
-        }
-        if (jwe.protected) {
-          const protectedHeader = JSON.parse(Buffer.from(jwe.protected, 'base64url').toString());
-          console.log(`📦 [Middleware] JWE protected header:`, {
-            alg: protectedHeader.alg,
-            enc: protectedHeader.enc,
-            skid: protectedHeader.skid,
-            typ: protectedHeader.typ,
-          });
-        }
-      } catch (parseError: unknown) {
-        const errorMessage = parseError instanceof Error ? parseError.message : String(parseError);
-        console.warn(`⚠️ [Middleware] Could not parse JWE for inspection:`, errorMessage);
-      }
       
       const unpacked = await veramoAgent.unpackDIDCommMessage({
         message: packedMessage,
@@ -177,29 +260,94 @@ export async function didcommAuthMiddleware(
       const errorMsg = unpackError instanceof Error ? unpackError.message : 'Unknown error';
       console.error(`❌ [Middleware] Veramo unpack failed: ${errorMsg}`);
       
-      // Provide helpful error messages based on Veramo error types
-      if (errorMsg.includes('unable to decrypt') || errorMsg.includes('unable to parse')) {
-        reply.code(400);
-        reply.send({
-          error: 'Unable to decrypt or parse message. Ensure the message is valid and the recipient DID is registered.',
-          code: 'DECRYPTION_FAILED',
-          details: errorMsg,
-        });
-        return null;
-      }
+      // Enhanced error diagnostics and recovery
+      let retrySucceeded = false;
       
-      if (errorMsg.includes('not found') || errorMsg.includes('identifier not found')) {
+      if (errorMsg.includes('unable to decrypt') || errorMsg.includes('unable to parse')) {
+        // Try to provide more specific error information
+        let diagnosticInfo: Record<string, unknown> = {
+          error: errorMsg,
+          recipientDid: recipientDid || 'unknown',
+        };
+        
+        if (didcommManager) {
+          const serviceDid = didcommManager.getServiceDID();
+          diagnosticInfo.serviceDid = serviceDid || 'not set';
+          diagnosticInfo.recipientMatchesService = recipientDid === serviceDid;
+          
+          // If recipient DID matches service DID but decryption failed, try to refresh service DID
+          if (recipientDid && recipientDid === serviceDid && serviceDid) {
+            console.log(`🔄 [Middleware] Recipient DID matches service DID but decryption failed. Refreshing service DID...`);
+            try {
+              // Ensure the service DID is initialized - this will refresh keys if needed
+              await didcommManager.initialize();
+              
+              // Refresh the identifier from the database to ensure Veramo has the latest key data
+              const { agent } = didcommManager['agentWrapper'];
+              const serviceIdentifier = await agent.didManagerGet({ did: serviceDid });
+              console.log(`✅ [Middleware] Service DID refreshed with ${serviceIdentifier.keys.length} keys`);
+              
+              // CRITICAL: Ensure the encryption key is properly set up before retry
+              // This ensures Veramo's mapIdentifierKeysToDoc can match keys correctly
+              await didcommManager['ensureServiceEncryptionKey'](serviceIdentifier);
+              
+              // Refresh again after ensuring the key is set up
+              const refreshedIdentifier = await veramoAgent.didManagerGet({ did: serviceDid });
+              console.log(`✅ [Middleware] Service DID encryption key ensured, retrying decryption...`);
+              
+              // Retry decryption once
+              try {
+                const unpacked = await veramoAgent.unpackDIDCommMessage({
+                  message: packedMessage,
+                });
+                message = unpacked.message;
+                senderDid = unpacked.message.from || '';
+                
+                if (!senderDid) {
+                  throw new Error('Message does not contain sender DID');
+                }
+                
+                console.log(`✅ [Middleware] Veramo unpack successful after retry from ${senderDid}`);
+                retrySucceeded = true;
+              } catch (retryError: unknown) {
+                const retryErrorMsg = retryError instanceof Error ? retryError.message : 'Unknown error';
+                console.error(`❌ [Middleware] Retry also failed: ${retryErrorMsg}`);
+                diagnosticInfo.retryFailed = true;
+                diagnosticInfo.retryError = retryErrorMsg;
+              }
+            } catch (setupError: unknown) {
+              const setupErrorMsg = setupError instanceof Error ? setupError.message : String(setupError);
+              console.error(`❌ [Middleware] Failed to refresh service DID: ${setupErrorMsg}`);
+              diagnosticInfo.setupError = setupErrorMsg;
+            }
+          }
+        }
+        
+        // If retry didn't succeed, return error
+        if (!retrySucceeded) {
+          reply.code(400);
+          reply.send({
+            error: 'Unable to decrypt or parse message. Ensure the message is valid and the recipient DID is registered.',
+            code: 'DECRYPTION_FAILED',
+            details: errorMsg,
+            diagnostics: diagnosticInfo,
+          });
+          return null;
+        }
+        // If retry succeeded, continue processing below (skip other error handlers)
+      } else if (errorMsg.includes('not found') || errorMsg.includes('identifier not found')) {
         reply.code(400);
         reply.send({
           error: 'Recipient DID not found. Please register via /didcomm/register-peer first, or ensure relationship is initialized.',
           code: 'DID_NOT_REGISTERED',
           details: errorMsg,
+          recipientDid: recipientDid || 'unknown',
         });
         return null;
+      } else {
+        // Re-throw other errors (will be caught by outer catch)
+        throw unpackError;
       }
-      
-      // Re-throw other errors (will be caught by outer catch)
-      throw unpackError;
     }
 
     // Check if this is a relationship initialization message
@@ -256,22 +404,41 @@ export async function packDIDCommResponse(
   recipientDid: string,
   didcommManager: DIDCommManager
 ): Promise<string> {
-  const message = {
-    type: messageType,
-    id: createMessageId(),
-    body: responseBody,
-    created_time: new Date().toISOString(),
-  };
+  try {
+    const message = {
+      type: messageType,
+      id: createMessageId(),
+      body: responseBody,
+      created_time: new Date().toISOString(),
+    };
 
-  // Get the pairwise server DID for this relationship
-  // Falls back to service DID if pairwise DID doesn't exist (for backward compatibility)
-  const pairwiseDid = didcommManager.getPairwiseDid(recipientDid);
-  if (pairwiseDid) {
-    console.log(`📤 [Response] Using pairwise DID ${pairwiseDid.substring(0, 30)}... for response to ${recipientDid.substring(0, 30)}...`);
+    console.log(`📤 [packDIDCommResponse] Packing ${messageType} for ${recipientDid.substring(0, 30)}...`);
+
+    // Get the pairwise server DID for this relationship
+    // Falls back to service DID if pairwise DID doesn't exist (for backward compatibility)
+    const pairwiseDid = didcommManager.getPairwiseDid(recipientDid);
+    if (pairwiseDid) {
+      console.log(`📤 [Response] Using pairwise DID ${pairwiseDid.substring(0, 30)}... for response to ${recipientDid.substring(0, 30)}...`);
+    }
+
+    // Pack message (skip relationship check for responses)
+    // Note: packMessage internally uses the service DID, but for pairwise relationships
+    // we should ideally use the pairwise DID. This is handled in the SDK's packMessage.
+    const packed = await didcommManager.packMessage(message, recipientDid, true);
+    
+    if (!packed || typeof packed !== 'string') {
+      console.error(`❌ [packDIDCommResponse] packMessage returned invalid result:`, typeof packed, packed);
+      throw new Error(`packMessage returned ${typeof packed} instead of string`);
+    }
+    
+    console.log(`✅ [packDIDCommResponse] Successfully packed message (length: ${packed.length})`);
+    return packed;
+  } catch (error: unknown) {
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    console.error(`❌ [packDIDCommResponse] Failed to pack message:`, errorMessage);
+    console.error('Response body:', responseBody);
+    console.error('Message type:', messageType);
+    console.error('Recipient DID:', recipientDid);
+    throw error;
   }
-
-  // Pack message (skip relationship check for responses)
-  // Note: packMessage internally uses the service DID, but for pairwise relationships
-  // we should ideally use the pairwise DID. This is handled in the SDK's packMessage.
-  return await didcommManager.packMessage(message, recipientDid, true);
 }

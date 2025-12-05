@@ -26,7 +26,7 @@
     "lint": "eslint . --ext .ts,.tsx"
   },
   "dependencies": {
-    "@open-verifiable/core": "workspace:*"
+    "@ove/studio-client": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "latest",

@@ -143,7 +143,7 @@ cd apps/put-web && npm run dev
 
 See `env.example` for all configuration options. Key variables:
 - `OVE_DB_URL`: Postgres connection string
-- `OVE_S3_ENDPOINT`: SeaweedFS/MinIO endpoint
+- `OVE_S3_ENDPOINT`: SeaweedFS S3 endpoint
 - `CHEQD_STUDIO_URL`: Studio API for VC signing
 - `ENCRYPTION_KEY`: 32-byte hex key for AES-256
 - `MAX_FILE_SIZE_BYTES`: Upload size limit (default 100MB)

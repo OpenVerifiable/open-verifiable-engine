@@ -8,7 +8,7 @@ export default defineConfig({
     alias: {
       '@': resolve(__dirname, './src'),
       '@open-verifiable/mock-registry': resolve(__dirname, '../../packages/mock-registry/src'),
-      '@open-verifiable/core': resolve(__dirname, '../../packages/ove-dlr-core/src'),
+      '@ove/studio-client': resolve(__dirname, '../../packages/ove-studio-client/src'),
     },
     conditions: ['import', 'module', 'browser', 'default'],
   },

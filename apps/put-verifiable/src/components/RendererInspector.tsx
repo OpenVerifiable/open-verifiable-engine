@@ -19,7 +19,7 @@ import { usePageData } from '../contexts/PageDataContext';
 import { loadSnapshot } from '../utils/snapshotLoader';
 import { getResolverInfo } from '@open-verifiable/mock-registry';
 import { CredentialViewer } from './CredentialViewer';
-import { UserContext } from '@open-verifiable/core';
+import { UserContext } from '@ove/studio-client';
 
 interface RendererInspectorProps {
   open: boolean;

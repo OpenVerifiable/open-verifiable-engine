@@ -28,6 +28,11 @@ export interface VerifiedIdentityInput {
   address?: string;
 }
 
+export interface TrainingMiningInput {
+  aiInference?: 'notAllowed' | 'allowed';
+  aiGenerativeTraining?: 'notAllowed' | 'allowed';
+}
+
 export interface IdentityAssertionInput {
   issuer: string;
   subjectId: string;
@@ -79,6 +84,7 @@ export interface ManifestBuilderInput {
   instanceId?: string;
   vendor?: string;
   creativeWork?: CreativeWorkOptions;
+  trainingMining?: TrainingMiningInput;
   identityAssertion?: IdentityAssertionInput;
   metadataAssertion?: MetadataAssertionInput;
   originVaultProofOfUpload?: OriginVaultProofOfUploadInput;
@@ -115,6 +121,11 @@ export class ManifestBuilderFactory {
       creativeWorkPayload,
     );
 
+    if (options.trainingMining) {
+      const trainingMiningPayload = buildTrainingMiningAssertion(options.trainingMining);
+      builder.addAssertion('cawg.training-mining', trainingMiningPayload, 'Json');
+    }
+
     if (options.identityAssertion) {
       const identityPayload = buildIdentityAssertion(options.identityAssertion);
       builder.addAssertion('cawg.identity', identityPayload, 'Cbor');
@@ -140,6 +151,20 @@ export class ManifestBuilderFactory {
   }
 }
 
+function buildTrainingMiningAssertion(input: TrainingMiningInput) {
+  const entries: Record<string, { use: string }> = {};
+  
+  if (input.aiInference !== undefined) {
+    entries['cawg.ai_inference'] = { use: input.aiInference };
+  }
+  
+  if (input.aiGenerativeTraining !== undefined) {
+    entries['cawg.ai_generative_training'] = { use: input.aiGenerativeTraining };
+  }
+  
+  return { entries };
+}
+
 function buildCreativeWorkAssertion(
   options: CreativeWorkOptions,
   fallbackTitle: string,
@@ -162,15 +187,17 @@ function buildCreativeWorkAssertion(
 }
 
 function buildIdentityAssertion(input: IdentityAssertionInput) {
-  const referencedAssertions = input.assetHash
-    ? [
-        {
-          url: input.assetUrl,
-          hash: input.assetHash,
-          alg: input.assetAlgorithm ?? 'sha256',
-        },
-      ]
-    : undefined;
+  // Build referenced assertions array
+  // Always include hash data assertion if assetHash is provided
+  const referencedAssertions: Array<{ url: string; hash: string; alg: string }> = [];
+  
+  if (input.assetHash) {
+    referencedAssertions.push({
+      url: input.assetUrl || 'self#jumbf=c2pa.assertions/c2pa.hash.data',
+      hash: input.assetHash,
+      alg: input.assetAlgorithm ?? 'sha256',
+    });
+  }
 
   return {
     '@context': [
@@ -185,7 +212,7 @@ function buildIdentityAssertion(input: IdentityAssertionInput) {
       verifiedIdentities: input.verifiedIdentities,
       c2paAsset: input.assetHash
         ? {
-            referenced_assertions: referencedAssertions,
+            referenced_assertions: referencedAssertions.length > 0 ? referencedAssertions : undefined,
             sig_type: input.signatureType ?? 'cawg.identity_claims_aggregation',
             role: input.role,
           }

@@ -4,6 +4,7 @@ import { randomUUID, createPublicKey } from 'crypto';
 import { CheqdStudioClient } from '@ove/studio-client';
 import { KeyManager } from '../../../../open-verifiable-id-sdk/src/core/key-management/manager.js';
 import { KeyAlgorithm, KeyUsage } from '../../../../open-verifiable-id-sdk/src/core/key-management/types.js';
+import { generateDidKeyFromUserId, generateAnonymousDidKey } from './utils/did-key-generator.js';
 
 /**
  * VcBuilder - Creates PoU (Proof of Upload) credentials
@@ -42,8 +43,44 @@ export class VcBuilder {
     issuerDid: string,
     trustPoints?: number,
     evidenceRef?: string,
-    publicRiskFlags?: string[]
+    publicRiskFlags?: string[],
+    subjectDid?: string // Optional subject DID (entityId) - if not provided, will use issuerDid
   ): PoUCredential {
+    console.log(`[VcBuilder] createPoU called with issuerDid: ${issuerDid}`);
+    console.log(`[VcBuilder] issuerDid type: ${typeof issuerDid}`);
+    console.log(`[VcBuilder] issuerDid length: ${issuerDid?.length || 0}`);
+    console.log(`[VcBuilder] subjectDid provided: ${subjectDid || 'NOT PROVIDED'}`);
+    
+    // Use subjectDid if provided and is a DID, otherwise generate one
+    // Studio requires subjectDid to be a supported DID format: did:(cheqd|key|web|ethr)
+    // Studio does NOT support did:peer (DIDComm DIDs), so we convert them to did:key
+    let finalSubjectDid: string;
+    if (subjectDid && subjectDid.startsWith('did:')) {
+      // Check if it's a did:peer (not supported by Studio)
+      if (subjectDid.startsWith('did:peer:')) {
+        // Convert did:peer to did:key by extracting a deterministic identifier
+        // Use the peer DID as a seed to generate a consistent did:key
+        finalSubjectDid = generateDidKeyFromUserId(subjectDid);
+        console.log(`[VcBuilder] ⚠️  Converted did:peer to did:key for Studio compatibility`);
+        console.log(`[VcBuilder] Original did:peer: ${subjectDid.substring(0, 50)}...`);
+        console.log(`[VcBuilder] Converted did:key: ${finalSubjectDid}`);
+      } else {
+        // Use the provided DID as-is (did:cheqd, did:key, did:web, did:ethr are all supported)
+        finalSubjectDid = subjectDid;
+        console.log(`[VcBuilder] Using provided DID as subjectDid: ${finalSubjectDid}`);
+      }
+    } else if (subjectDid) {
+      // If subjectDid is provided but not a DID, generate a did:key from it
+      finalSubjectDid = generateDidKeyFromUserId(subjectDid);
+      console.log(`[VcBuilder] Generated did:key for subject: ${finalSubjectDid}`);
+    } else {
+      // Fallback to anonymous did:key if no subjectDid provided
+      finalSubjectDid = generateAnonymousDidKey();
+      console.log(`[VcBuilder] Using anonymous did:key as subjectDid: ${finalSubjectDid}`);
+    }
+    
+    console.log(`[VcBuilder] Final subjectDid: ${finalSubjectDid}`);
+    
     // Build credential following SDK's CredentialTemplate pattern
     // This structure aligns with SDK types for compatibility
     const credential: PoUCredential = {
@@ -54,7 +91,7 @@ export class VcBuilder {
       validFrom: new Date().toISOString(), // Use W3C VC 2.0 format (aligned with SDK)
       issuanceDate: new Date().toISOString(), // Keep for backward compatibility
       credentialSubject: {
-        id: `urn:uuid:${randomUUID()}`,
+        id: finalSubjectDid,
         assetSha256: assetHash,
         mediaType,
         size,
@@ -68,6 +105,9 @@ export class VcBuilder {
         created: new Date().toISOString()
       }
     };
+    
+    console.log(`[VcBuilder] VC created with issuer: ${credential.issuer}`);
+    console.log(`[VcBuilder] VC issuer type: ${typeof credential.issuer}`);
     
     return credential;
   }
@@ -311,8 +351,47 @@ export class StudioSigner implements ISigner {
   constructor(private client: CheqdStudioClient) {}
 
   async sign(vc: PoUCredential): Promise<PoUCredential> {
+    console.log(`[StudioSigner] Starting VC signing process`);
+    console.log(`[StudioSigner] VC issuer from credential: ${vc.issuer}`);
+    console.log(`[StudioSigner] VC issuer type: ${typeof vc.issuer}`);
+    console.log(`[StudioSigner] VC issuer length: ${vc.issuer?.length || 0}`);
+    
     // Studio issues AND signs. We pass the VC payload we built (or attributes)
     // Ideally Studio issueCredential takes the full subject/attributes
+    
+    // Validate that issuer DID is a cheqd DID (Studio only supports did:cheqd)
+    const issuerDid = vc.issuer;
+    console.log(`[StudioSigner] Validating issuer DID: ${issuerDid}`);
+    
+    if (!issuerDid) {
+      console.error(`[StudioSigner] ERROR: Issuer DID is empty or undefined`);
+      throw new Error(
+        `Studio API requires a valid issuer DID. ` +
+        `Received: ${issuerDid}. ` +
+        `Please configure a cheqd DID via TEST_ISSUER_DID, OVE_SERVICE_DID, or CHEQD_DID environment variables.`
+      );
+    }
+    
+    if (typeof issuerDid !== 'string') {
+      console.error(`[StudioSigner] ERROR: Issuer DID is not a string. Type: ${typeof issuerDid}, Value: ${JSON.stringify(issuerDid)}`);
+      throw new Error(
+        `Studio API requires issuer DID to be a string. ` +
+        `Received type: ${typeof issuerDid}, value: ${JSON.stringify(issuerDid)}`
+      );
+    }
+    
+    if (!issuerDid.startsWith('did:cheqd:')) {
+      console.error(`[StudioSigner] ERROR: Issuer DID is not a cheqd DID: ${issuerDid}`);
+      throw new Error(
+        `Studio API only supports did:cheqd DIDs for issuance. ` +
+        `Received issuer DID: ${issuerDid}. ` +
+        `Please configure a cheqd DID via TEST_ISSUER_DID, OVE_SERVICE_DID, or CHEQD_DID environment variables.`
+      );
+    }
+    
+    console.log(`[StudioSigner] ✅ Issuer DID validated: ${issuerDid}`);
+    console.log(`[StudioSigner] Subject DID: ${vc.credentialSubject.id}`);
+    console.log(`[StudioSigner] Calling Studio API issueCredential...`);
     
     // Extract attributes from our pre-built VC to pass to Studio
     // Studio constructs the VC, so we might be rebuilding it there.
@@ -320,15 +399,21 @@ export class StudioSigner implements ISigner {
     // OR we implement a 'sign' endpoint in Studio if it supports it (usually Issue is Sign).
     
     // For PoU:
-    const result = await this.client.issueCredential({
-      issuerDid: vc.issuer,
-      subjectDid: vc.credentialSubject.id,
-      attributes: vc.credentialSubject,
-      context: vc['@context'],
-      types: vc.type
-    });
-
-    return result as PoUCredential;
+    try {
+      const result = await this.client.issueCredential({
+        issuerDid: issuerDid,
+        subjectDid: vc.credentialSubject.id,
+        attributes: vc.credentialSubject,
+        context: vc['@context'],
+        types: vc.type
+      });
+      
+      console.log(`[StudioSigner] ✅ Studio API call successful`);
+      return result as PoUCredential;
+    } catch (error) {
+      console.error(`[StudioSigner] ❌ Studio API call failed:`, error);
+      throw error;
+    }
   }
 }
 

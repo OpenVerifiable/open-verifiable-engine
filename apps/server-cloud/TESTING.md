@@ -67,7 +67,7 @@ curl -X POST http://localhost:3000/api/v1/upload/complete \
   -H "ngrok-skip-browser-warning: true" \
   -d '{
     "objectKey": "uploads/123-test.jpg",
-    "entityId": "did:ove:test:123"
+    "entityId": "did:key:z6Mktest123"
   }'
 ```
 
@@ -156,6 +156,8 @@ If tests fail, check:
    - `OVE_S3_BUCKET`
 3. Server logs for detailed error messages
 4. Network connectivity to S3 endpoint
+
+
 
 
 

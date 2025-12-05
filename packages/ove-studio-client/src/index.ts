@@ -124,8 +124,71 @@ export class CheqdStudioClient {
     return headers;
   }
 
+  /**
+   * Helper method to handle API errors consistently
+   * Detects HTML error pages (e.g., from ngrok) and provides better error messages
+   */
+  private handleApiError(response: Response, text: string, context: string): never {
+    const contentType = response.headers.get('content-type') || '';
+    
+    // Check if response is HTML (e.g., ngrok error page)
+    const isHtml = contentType.includes('text/html') || text.trim().startsWith('<!DOCTYPE') || text.trim().startsWith('<html');
+    
+    if (isHtml) {
+      // Extract error message from HTML if possible (e.g., ngrok errors)
+      let errorMessage = `Service unavailable (${response.status})`;
+      
+      // Try to extract ngrok error message
+      const ngrokErrorMatch = text.match(/data-payload="([^"]+)"/);
+      if (ngrokErrorMatch) {
+        try {
+          const payload = JSON.parse(Buffer.from(ngrokErrorMatch[1], 'base64').toString());
+          errorMessage = payload.message || payload.title || errorMessage;
+        } catch {
+          // Ignore parsing errors
+        }
+      }
+      
+      // Check for common ngrok error patterns
+      if (text.includes('ERR_NGROK_3004')) {
+        errorMessage = 'The server returned an invalid or incomplete HTTP response. This may indicate the backend service is down or misconfigured.';
+      } else if (text.includes('ngrok gateway error')) {
+        const match = text.match(/ngrok gateway error\s+([^\n<]+)/i);
+        if (match) {
+          errorMessage = `ngrok gateway error: ${match[1].trim()}`;
+        }
+      }
+      
+      console.error(`[StudioClient] ❌ ${context} (${response.status}): Received HTML error page`);
+      console.error(`[StudioClient] Error message: ${errorMessage}`);
+      console.error(`[StudioClient] URL: ${response.url}`);
+      
+      throw new Error(`${context} (${response.status}): ${errorMessage}. The server returned an HTML error page, which suggests the backend service may be unavailable or misconfigured. Please check that the Studio API server is running and accessible.`);
+    }
+    
+    // Try to parse as JSON for structured error messages
+    let errorDetails = text;
+    try {
+      const errorJson = JSON.parse(text);
+      errorDetails = errorJson.error || errorJson.message || errorJson.details || JSON.stringify(errorJson);
+    } catch {
+      // Keep original text if not JSON
+    }
+    
+    console.error(`[StudioClient] ❌ ${context} (${response.status}): ${errorDetails}`);
+    console.error(`[StudioClient] URL: ${response.url}`);
+    throw new Error(`${context} (${response.status}): ${errorDetails}`);
+  }
+
   async issueCredential(options: IssueCredentialOptions & { customerId?: string }): Promise<unknown> {
     const url = `${this.baseUrl}/credential/issue`;
+    console.log(`[StudioClient] issueCredential called`);
+    console.log(`[StudioClient] URL: ${url}`);
+    console.log(`[StudioClient] issuerDid from options: ${options.issuerDid}`);
+    console.log(`[StudioClient] issuerDid type: ${typeof options.issuerDid}`);
+    console.log(`[StudioClient] issuerDid length: ${options.issuerDid?.length || 0}`);
+    console.log(`[StudioClient] subjectDid: ${options.subjectDid}`);
+    
     const headers = await this.getHeaders(options.customerId);
     
     const payload = {
@@ -135,6 +198,10 @@ export class CheqdStudioClient {
       '@context': options.context || ['https://www.w3.org/2018/credentials/v1'],
       type: options.types || ['VerifiableCredential']
     };
+    
+    console.log(`[StudioClient] Payload issuerDid: ${payload.issuerDid}`);
+    console.log(`[StudioClient] Payload keys: ${Object.keys(payload).join(', ')}`);
+    console.log(`[StudioClient] Sending request to Studio API...`);
 
     const response = await fetch(url, {
       method: 'POST',
@@ -144,10 +211,12 @@ export class CheqdStudioClient {
 
     if (!response.ok) {
       const text = await response.text();
-      throw new Error(`Studio API error (${response.status}): ${text}`);
+      console.error(`[StudioClient] Request payload was: ${JSON.stringify(payload, null, 2)}`);
+      this.handleApiError(response, text, 'Studio API error');
     }
 
     const result = await response.json();
+    console.log(`[StudioClient] ✅ Studio API call successful`);
     return result.credential;
   }
 
@@ -189,16 +258,8 @@ export class CheqdStudioClient {
 
       if (!response.ok) {
         const text = await response.text();
-        let errorDetails = text;
-        try {
-          // Try to parse as JSON for better error messages
-          const errorJson = JSON.parse(text);
-          errorDetails = errorJson.message || errorJson.error || errorJson.details || JSON.stringify(errorJson);
-        } catch {
-          // Keep original text if not JSON
-        }
-        // Include request details in error for debugging
-        throw new Error(`Studio API anchor error (${response.status}): ${errorDetails}. Request: POST ${url} with payload: ${JSON.stringify(payload)}`);
+        console.error(`[StudioClient] Request payload was: ${JSON.stringify(payload, null, 2)}`);
+        this.handleApiError(response, text, 'Studio API anchor error');
       }
 
       // Studio returns { resource: LinkedResourceMetadataResolutionResult } structure
@@ -293,7 +354,7 @@ export class CheqdStudioClient {
 
     if (!response.ok) {
       const text = await response.text();
-      throw new Error(`Studio API resource creation error (${response.status}): ${text}`);
+      this.handleApiError(response, text, 'Studio API resource creation error');
     }
 
     return await response.json() as ResourceMetadata;
@@ -328,7 +389,7 @@ export class CheqdStudioClient {
 
     if (!response.ok) {
       const text = await response.text();
-      throw new Error(`Studio API resource search error (${response.status}): ${text}`);
+      this.handleApiError(response, text, 'Studio API resource search error');
     }
 
     return await response.json() as ResourceSearchResponse;
@@ -352,4 +413,185 @@ export class CheqdStudioClient {
   ): Promise<ResourceSearchResponse> {
     return this.searchResources(did, { resourceName, resourceType }, customerId);
   }
+
+  /**
+   * Create a StatusList2021 credential status list
+   */
+  async createStatusList(
+    did: string,
+    statusListName: string,
+    statusPurpose: 'revocation' | 'suspension',
+    options?: {
+      length?: number;
+      encoding?: 'base64' | 'base64url' | 'hex';
+      alsoKnownAs?: Array<{ description: string; uri: string }>;
+      version?: string;
+      customerId?: string;
+    }
+  ): Promise<{
+    resourceId: string;
+    resourceMetadata: unknown;
+    statusList: unknown;
+  }> {
+    const url = `${this.baseUrl}/credential-status/create/unencrypted?statusPurpose=${statusPurpose}`;
+    const headers = await this.getHeaders(options?.customerId);
+
+    const payload: Record<string, unknown> = {
+      did,
+      statusListName,
+      statusPurpose,
+    };
+
+    if (options?.length) {
+      payload.length = options.length;
+    }
+    if (options?.encoding) {
+      payload.encoding = options.encoding;
+    }
+    if (options?.alsoKnownAs) {
+      payload.alsoKnownAs = options.alsoKnownAs;
+    }
+    if (options?.version) {
+      payload.statusListVersion = options.version;
+    }
+
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: headers.json,
+      body: JSON.stringify(payload),
+    });
+
+    if (!response.ok) {
+      const text = await response.text();
+      this.handleApiError(response, text, 'Studio API status list creation error');
+    }
+
+    return await response.json();
+  }
+
+  /**
+   * Update a StatusList2021 credential status list
+   */
+  async updateStatusList(
+    did: string,
+    statusListName: string,
+    statusAction: 'revoke' | 'suspend' | 'reinstate',
+    indices: number | number[],
+    options?: {
+      version?: string;
+      customerId?: string;
+    }
+  ): Promise<{
+    updated: boolean;
+    revoked?: number[];
+    suspended?: number[];
+    unsuspended?: number[];
+    resource: unknown;
+    resourceMetadata: unknown;
+  }> {
+    const url = `${this.baseUrl}/credential-status/update/unencrypted?statusAction=${statusAction}`;
+    const headers = await this.getHeaders(options?.customerId);
+
+    const payload: Record<string, unknown> = {
+      did,
+      statusListName,
+      indices: Array.isArray(indices) ? indices : [indices],
+    };
+
+    if (options?.version) {
+      payload.statusListVersion = options.version;
+    }
+
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: headers.json,
+      body: JSON.stringify(payload),
+    });
+
+    if (!response.ok) {
+      const text = await response.text();
+      this.handleApiError(response, text, 'Studio API status list update error');
+    }
+
+    return await response.json();
+  }
+
+  /**
+   * Issue an accreditation credential
+   */
+  async issueAccreditation(
+    issuerDid: string,
+    subjectDid: string,
+    schemas: Array<{ url: string; types: string | string[] }>,
+    options?: {
+      accreditationType?: 'authorise' | 'accredit' | 'attest';
+      accreditationName?: string;
+      parentAccreditation?: string;
+      rootAuthorisation?: string;
+      trustFramework?: string;
+      trustFrameworkId?: string;
+      customerId?: string;
+    }
+  ): Promise<{
+    didUrls: string[];
+    accreditation: unknown;
+  }> {
+    const accreditationType = options?.accreditationType || 'accredit';
+    const url = `${this.baseUrl}/trust-registry/accreditation/issue?accreditationType=${accreditationType}`;
+    const headers = await this.getHeaders(options?.customerId);
+
+    const payload: Record<string, unknown> = {
+      issuerDid,
+      subjectDid,
+      schemas,
+      accreditationName: options?.accreditationName || `accreditation-${subjectDid.split(':').pop()?.substring(0, 8)}`,
+    };
+
+    if (options?.parentAccreditation) {
+      payload.parentAccreditation = options.parentAccreditation;
+    }
+    if (options?.rootAuthorisation) {
+      payload.rootAuthorisation = options.rootAuthorisation;
+    }
+    if (options?.trustFramework) {
+      payload.trustFramework = options.trustFramework;
+    }
+    if (options?.trustFrameworkId) {
+      payload.trustFrameworkId = options.trustFrameworkId;
+    }
+
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: headers.json,
+      body: JSON.stringify(payload),
+    });
+
+    if (!response.ok) {
+      const text = await response.text();
+      this.handleApiError(response, text, 'Studio API accreditation issue error');
+    }
+
+    return await response.json();
+  }
 }
+
+// Core DLR functionality exports
+// Note: CheqdStudioClient is already exported above as a class export
+export * from './resolver.js';
+export * from './statusList.js';
+export * from './slugRegistry.js';
+export * from './pageBundle.js';
+
+// Snapshot verification system
+export * from './snapshot.js';
+export * from './proofSuites.js';
+export * from './verification.js';
+export * from './snapshotValidator.js';
+
+// API exports
+export * from './api/dlrHelpers.js';
+// Note: mutator.ts and cheqdClient.ts are kept for backward compatibility but not exported
+// The main CheqdStudioClient from index.ts uses fetch instead of axios
+
+// OCA (Overlays Capture Architecture) exports
+export * from './oca/index.js';

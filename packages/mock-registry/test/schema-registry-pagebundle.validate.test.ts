@@ -6,7 +6,7 @@ import schemasIndex from '../src/data/SchemasIndex@v1.json';
 import pageSchemaReg from '../src/data/page-schema-registry.vc.json';
 import pageSchema from '../src/data/PageContent@1.0.schema.json';
 import pageUi from '../src/data/PageContent.ui@1.0.json';
-import { loadPageBundle } from '@open-verifiable/core';
+import { loadPageBundle } from '@ove/studio-client';
 
 describe('Schema Registry page validates against PageContent', () => {
   it('validates expected sections', async () => {

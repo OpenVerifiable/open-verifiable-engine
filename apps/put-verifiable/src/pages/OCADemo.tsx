@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Container, Typography, Box, Paper, Grid, Alert } from '@mui/material';
 import { CredentialViewer } from '../components/CredentialViewer';
 import { SchemaRegistry } from '../components/SchemaRegistry';
-import { UserContext } from '@open-verifiable/core';
+import { UserContext } from '@ove/studio-client';
 
 // Sample credentials for demonstration
 const sampleCredentials = {

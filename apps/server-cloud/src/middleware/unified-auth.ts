@@ -8,6 +8,7 @@ export interface AuthContext {
   tenantId?: string;
   scopes?: string[];
   tier?: string;
+  roles?: string[];
   type: 'vp_api_key' | 'studio_api_key' | 'jwt';
 }
 
@@ -252,11 +253,18 @@ async function requireJWT(
       issuer: logtoIssuer,
     });
 
+    // Extract roles from JWT payload
+    // Logto includes roles in the token claims (may be in 'roles' or 'role' field)
+    const roles = (payload.roles as string[]) || 
+                  (payload.role ? [payload.role as string] : []) ||
+                  (Array.isArray(payload.role_names) ? payload.role_names as string[] : []);
+
     const auth: AuthContext = {
       userId: payload.sub as string,
       tenantId: (payload.tenant_id as string) || undefined,
       scopes: (payload.scope as string)?.split(' ') || [],
       tier: (payload.tier as string) || 'free',
+      roles: roles.length > 0 ? roles : undefined,
       type: 'jwt'
     };
 

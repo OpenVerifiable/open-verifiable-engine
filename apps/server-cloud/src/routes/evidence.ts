@@ -3,6 +3,7 @@ import { Engine } from '@ove/engine-core';
 import { PresentationHandler } from '@ove/vc';
 import { unifiedAuth } from '../middleware/unified-auth.js';
 import type { PostgresAdapter } from '@ove/storage';
+import { generateTestDidKey } from '@ove/storage/src/utils/did-key-generator.js';
 
 /**
  * Evidence Access Routes
@@ -71,13 +72,15 @@ export async function registerEvidenceRoutes(
     const { presentation } = req.body as { presentation: Record<string, unknown> };
 
     // Create presentation request for evidence access
+    // Use OVE_ENGINE_DID if configured, otherwise generate deterministic did:key
+    const verifierDid = process.env.OVE_ENGINE_DID || generateTestDidKey('engine');
     const request = presentationHandler.createPresentationRequest(
       ['CustodyCredential', 'UseRightsCredential'],
       {
         CustodyCredential: ['custodyOf'],
         UseRightsCredential: ['asset', 'rights'],
       },
-      'did:ove:engine'
+      verifierDid
     );
 
     // Validate VP

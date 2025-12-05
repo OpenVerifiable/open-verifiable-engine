@@ -26,7 +26,7 @@ import {
 } from '@mui/icons-material';
 import { CredentialViewer } from './CredentialViewer';
 import { ContextSwitcher } from './ContextSwitcher';
-import { UserContext, SchemaEntry, UseCase } from '@open-verifiable/core';
+import { UserContext, SchemaEntry, UseCase } from '@ove/studio-client';
 
 interface SchemaRegistryProps {
   onSchemaSelect?: (schema: SchemaEntry) => void;

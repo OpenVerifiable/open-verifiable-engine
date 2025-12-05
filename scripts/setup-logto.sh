@@ -4,6 +4,13 @@
 
 set -e
 
+# Load .env file if it exists
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+ENGINE_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+if [ -f "$ENGINE_ROOT/.env" ]; then
+  export $(grep -v '^#' "$ENGINE_ROOT/.env" | grep -v '^$' | xargs)
+fi
+
 LOGTO_ADMIN_URL="http://localhost:3002"
 LOGTO_API_URL="http://localhost:3001"
 
@@ -163,17 +170,42 @@ echo "STEP 5: Creating SPA Application"
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 echo ""
 
+# Determine frontend URL (ngrok or localhost)
+FRONTEND_URL="${NGROK_FRONTEND_URL:-${VITE_PUBLIC_URL:-}}"
+
+# If NGROK_FRONTEND_DOMAIN is set, construct URL from it
+if [ -z "$FRONTEND_URL" ] && [ -n "$NGROK_FRONTEND_DOMAIN" ]; then
+  # Construct URL from domain (add https:// if not present)
+  if [[ "$NGROK_FRONTEND_DOMAIN" =~ ^https?:// ]]; then
+    FRONTEND_URL="$NGROK_FRONTEND_DOMAIN"
+  else
+    FRONTEND_URL="https://$NGROK_FRONTEND_DOMAIN"
+  fi
+fi
+
+# Build redirect URIs
+if [ -z "$FRONTEND_URL" ]; then
+  # Fallback to localhost URLs
+  REDIRECT_URIS='["http://localhost:5173/auth/callback", "http://put.localhost/auth/callback"]'
+  POST_LOGOUT_URIS='["http://localhost:5173", "http://put.localhost"]'
+else
+  # Include both ngrok URL and localhost URLs for flexibility
+  REDIRECT_URIS="[\"$FRONTEND_URL/auth/callback\", \"http://localhost:5173/auth/callback\", \"http://put.localhost/auth/callback\"]"
+  POST_LOGOUT_URIS="[\"$FRONTEND_URL\", \"http://localhost:5173\", \"http://put.localhost\"]"
+  echo "✅ Using ngrok frontend URL: $FRONTEND_URL (localhost URLs also included)"
+fi
+
 APP_RESPONSE=$(curl -s -X POST "$LOGTO_API_URL/api/applications" \
   -H "Authorization: Bearer $ACCESS_TOKEN" \
   -H "Content-Type: application/json" \
-  -d '{
-    "name": "Open Verifiable PUT",
-    "type": "SPA",
-    "oidcClientMetadata": {
-      "redirectUris": ["http://localhost:5173/auth/callback", "http://put.localhost/auth/callback"],
-      "postLogoutRedirectUris": ["http://localhost:5173", "http://put.localhost"]
+  -d "{
+    \"name\": \"Open Verifiable PUT\",
+    \"type\": \"SPA\",
+    \"oidcClientMetadata\": {
+      \"redirectUris\": $REDIRECT_URIS,
+      \"postLogoutRedirectUris\": $POST_LOGOUT_URIS
     }
-  }')
+  }")
 
 APP_ID=$(echo "$APP_RESPONSE" | jq -r '.id' 2>/dev/null)
 

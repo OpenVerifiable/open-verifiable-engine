@@ -94,17 +94,30 @@ async function generateTypes(schemas: Map<string, SchemaInfo>): Promise<void> {
       const typeFilePath = path.join(OUTPUT_DIR, `${name}.ts`);
       fs.writeFileSync(typeFilePath, ts);
       
-      typeExports.push(`export * from './${name}.js';`);
+      // Use explicit type export to avoid conflicts when types are duplicated across files
+      // This exports the main type explicitly, and other exports will be handled by TypeScript's module resolution
+      typeExports.push(`export type { ${typeName} } from './${name}.js';`);
       typeNames.push(typeName);
     }
 
     // Generate index file that exports all types
+    // We use explicit type exports to avoid conflicts, but also need to export other types/interfaces
+    // So we'll do both: explicit type export for the main type, and export * for everything else
+    const explicitExports = typeExports.join('\n');
+    const wildcardExports = Array.from(schemas.keys())
+      .map(name => `export * from './${name}.js';`)
+      .join('\n');
+    
     const indexContent = `/**
  * Generated TypeScript types from @ove/schemas
  * DO NOT EDIT MANUALLY - regenerate with pnpm generate-types
  */
 
-${typeExports.join('\n')}
+// Explicit type exports for main types (avoids conflicts)
+${explicitExports}
+
+// Wildcard exports for all other types and interfaces
+${wildcardExports}
 `;
 
     const indexPath = path.join(OUTPUT_DIR, 'types.ts');

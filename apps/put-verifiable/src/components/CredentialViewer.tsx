@@ -25,7 +25,7 @@ import {
 } from '@mui/icons-material';
 import Form from '@rjsf/mui';
 import validator from '@rjsf/validator-ajv8';
-import { OCAOverlayEngine, UserContext, CredentialBranding } from '@open-verifiable/core';
+import { OCAOverlayEngine, UserContext, CredentialBranding } from '@ove/studio-client';
 
 interface CredentialViewerProps {
   credential: any;

@@ -1,6 +1,7 @@
 import { Box, Typography, Paper, Grid, Chip, Alert, Stack, Card, CardContent } from '@mui/material';
-import { CheckCircle, Cancel } from '@mui/icons-material';
+import { CheckCircle, Cancel, Warning } from '@mui/icons-material';
 import { RiskFlag, RiskBadge } from './RiskBadge.js';
+import { DuplicateMatchesSection } from './duplicates/DuplicateMatchesSection.js';
 
 interface VerificationResultProps {
   hash?: string;
@@ -81,9 +82,142 @@ const formatActionName = (action: string): string => {
     .trim();
 };
 
+// Interface for a manifest in the chain
+interface ManifestChainItem {
+  label: string;
+  title: string;
+  format?: string;
+  thumbnail?: string;
+  validationStatus?: string;
+  actions: any[];
+  ingredients: any[];
+  isActive: boolean;
+  signatureInfo?: any;
+}
+
+// Helper function to extract full manifest chain recursively
+const extractManifestChain = (metadata?: Record<string, unknown>): ManifestChainItem[] => {
+  if (!metadata) return [];
+
+  const manifestStore = metadata as any;
+  const chain: ManifestChainItem[] = [];
+  const visited = new Set<string>();
+
+  // Get manifest store structure
+  if (!manifestStore.manifests || typeof manifestStore.manifests !== 'object') {
+    return [];
+  }
+
+  const manifests = manifestStore.manifests;
+  const activeManifestLabel = manifestStore.active_manifest || manifestStore.activeManifest;
+
+  // Recursive function to process a manifest and its ingredients
+  const processManifest = (manifestLabel: string, isActive: boolean = false): void => {
+    if (visited.has(manifestLabel)) return; // Avoid cycles
+    visited.add(manifestLabel);
+
+    const manifest = manifests[manifestLabel];
+    if (!manifest) return;
+
+    // Extract actions from this manifest
+    const assertions = manifest.assertions || [];
+    const actionsAssertion = assertions.find((a: any) => 
+      a.label === 'c2pa.actions' || a.label === 'c2pa.actions.v2'
+    );
+    const actions = actionsAssertion?.data?.actions || [];
+
+    // Extract ingredients
+    const ingredients = Array.isArray(manifest.ingredients) ? manifest.ingredients : [];
+
+    // Extract validation status
+    let validationStatus: string | undefined;
+    if (manifestStore.validation_results) {
+      const validation = manifestStore.validation_results[manifestLabel] || 
+                        manifestStore.validation_results.activeManifest;
+      if (validation) {
+        validationStatus = validation.status || validation.code || 'unknown';
+      }
+    }
+
+    // Extract thumbnail - check for thumbnail in resources or ingredient thumbnail
+    let thumbnail: string | undefined;
+    
+    // First, check if this manifest has a thumbnail in its resources
+    if (manifest.resources) {
+      const resources = manifest.resources.resources || manifest.resources;
+      if (typeof resources === 'object') {
+        for (const [uri, resource] of Object.entries(resources)) {
+          if (uri.includes('thumbnail') || uri.includes('thumb')) {
+            // If it's a data URI or blob URL, use it directly
+            if (typeof resource === 'string' && (resource.startsWith('data:') || resource.startsWith('blob:'))) {
+              thumbnail = resource;
+              break;
+            }
+          }
+        }
+      }
+    }
+    
+    // If no thumbnail found, check if any ingredient has a thumbnail we can use
+    if (!thumbnail && ingredients.length > 0) {
+      for (const ingredient of ingredients) {
+        if (ingredient.thumbnail) {
+          // Check if thumbnail is a resource reference or direct data
+          const thumb = ingredient.thumbnail;
+          if (typeof thumb === 'string' && (thumb.startsWith('data:') || thumb.startsWith('blob:'))) {
+            thumbnail = thumb;
+            break;
+          }
+          // If thumbnail has an identifier, we might be able to resolve it from resources
+          if (thumb?.identifier && manifest.resources) {
+            const resources = manifest.resources.resources || manifest.resources;
+            if (typeof resources === 'object' && resources[thumb.identifier]) {
+              const thumbResource = resources[thumb.identifier];
+              if (typeof thumbResource === 'string' && (thumbResource.startsWith('data:') || thumbResource.startsWith('blob:'))) {
+                thumbnail = thumbResource;
+                break;
+              }
+            }
+          }
+        }
+      }
+    }
+
+    // Add this manifest to the chain
+    chain.push({
+      label: manifestLabel,
+      title: manifest.title || manifestLabel,
+      format: manifest.format,
+      thumbnail,
+      validationStatus,
+      actions,
+      ingredients,
+      isActive,
+      signatureInfo: manifest.signature_info,
+    });
+
+    // Process ingredient manifests recursively
+    for (const ingredient of ingredients) {
+      const ingredientManifestLabel = ingredient.active_manifest || ingredient.activeManifest;
+      if (ingredientManifestLabel && manifests[ingredientManifestLabel]) {
+        processManifest(ingredientManifestLabel, false);
+      }
+    }
+  };
+
+  // Start with the active manifest
+  if (activeManifestLabel) {
+    processManifest(activeManifestLabel, true);
+  }
+
+  return chain;
+};
+
 export const VerificationResult = ({ hash, flags, metadata, c2paPresent, c2paHash, c2paHashMatch, previewUrl }: VerificationResultProps) => {
   const ingredients = extractIngredients(metadata);
   const actions = extractActions(metadata);
+  const manifestChain = extractManifestChain(metadata);
+  
   return (
     <Paper elevation={2} sx={{ p: 3, mt: 4 }}>
       <Typography variant="h5" sx={{ mb: 3 }}>
@@ -226,6 +360,168 @@ export const VerificationResult = ({ hash, flags, metadata, c2paPresent, c2paHas
         </Box>
       )}
 
+      {/* Manifest Chain - Similar to Adobe's verify tool */}
+      {c2paPresent && manifestChain.length > 0 && (
+        <Box sx={{ mb: 3 }}>
+          <Typography variant="subtitle2" fontWeight={600} gutterBottom>
+            Manifest Chain
+          </Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+            Complete chain of manifests showing the provenance history:
+          </Typography>
+          <Stack spacing={2}>
+            {manifestChain.map((manifestItem, index) => (
+              <Card
+                key={`manifest-${manifestItem.label}-${index}`}
+                variant="outlined"
+                sx={{
+                  border: manifestItem.isActive ? '2px solid' : '1px solid',
+                  borderColor: manifestItem.isActive ? 'primary.main' : 'divider',
+                  bgcolor: manifestItem.isActive ? 'action.hover' : 'background.paper',
+                }}
+              >
+                <CardContent sx={{ p: 2 }}>
+                  <Box sx={{ display: 'flex', gap: 2, alignItems: 'flex-start' }}>
+                    {/* Thumbnail/Preview */}
+                    <Box
+                      sx={{
+                        width: 120,
+                        height: 120,
+                        flexShrink: 0,
+                        borderRadius: 1,
+                        overflow: 'hidden',
+                        bgcolor: 'action.hover',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        border: '1px solid',
+                        borderColor: 'divider',
+                      }}
+                    >
+                      {manifestItem.thumbnail ? (
+                        <Box
+                          component="img"
+                          src={manifestItem.thumbnail}
+                          alt={manifestItem.title}
+                          sx={{
+                            width: '100%',
+                            height: '100%',
+                            objectFit: 'cover',
+                          }}
+                        />
+                      ) : previewUrl && index === 0 ? (
+                        <Box
+                          component="img"
+                          src={previewUrl}
+                          alt={manifestItem.title}
+                          sx={{
+                            width: '100%',
+                            height: '100%',
+                            objectFit: 'cover',
+                          }}
+                        />
+                      ) : (
+                        <Typography variant="caption" color="text.secondary" sx={{ textAlign: 'center', p: 1 }}>
+                          No preview
+                        </Typography>
+                      )}
+                    </Box>
+
+                    {/* Manifest Details */}
+                    <Box sx={{ flex: 1, minWidth: 0 }}>
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
+                        <Typography variant="subtitle1" fontWeight={600} noWrap>
+                          {manifestItem.title}
+                        </Typography>
+                        {manifestItem.isActive && (
+                          <Chip
+                            label="Active"
+                            size="small"
+                            color="primary"
+                            sx={{ height: 20, fontSize: '0.7rem' }}
+                          />
+                        )}
+                        {manifestItem.validationStatus && (
+                          <Chip
+                            icon={
+                              manifestItem.validationStatus === 'valid' || manifestItem.validationStatus === 'Valid' ? (
+                                <CheckCircle />
+                              ) : manifestItem.validationStatus === 'unrecognized' || manifestItem.validationStatus === 'Unrecognized' ? (
+                                <Warning />
+                              ) : (
+                                <Cancel />
+                              )
+                            }
+                            label={
+                              manifestItem.validationStatus === 'valid' || manifestItem.validationStatus === 'Valid'
+                                ? 'Valid'
+                                : manifestItem.validationStatus === 'unrecognized' || manifestItem.validationStatus === 'Unrecognized'
+                                ? 'Unrecognized'
+                                : manifestItem.validationStatus
+                            }
+                            size="small"
+                            color={
+                              manifestItem.validationStatus === 'valid' || manifestItem.validationStatus === 'Valid'
+                                ? 'success'
+                                : manifestItem.validationStatus === 'unrecognized' || manifestItem.validationStatus === 'Unrecognized'
+                                ? 'warning'
+                                : 'error'
+                            }
+                            sx={{ height: 20, fontSize: '0.7rem' }}
+                          />
+                        )}
+                      </Box>
+
+                      {manifestItem.format && (
+                        <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 1 }}>
+                          Format: {manifestItem.format}
+                        </Typography>
+                      )}
+
+                      {/* Actions */}
+                      {manifestItem.actions.length > 0 && (
+                        <Box sx={{ mb: 1 }}>
+                          <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 0.5 }}>
+                            Actions:
+                          </Typography>
+                          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
+                            {manifestItem.actions.map((action: any, actionIndex: number) => (
+                              <Chip
+                                key={`action-${index}-${actionIndex}`}
+                                label={formatActionName(action.action || 'unknown')}
+                                size="small"
+                                variant="outlined"
+                                sx={{ height: 20, fontSize: '0.65rem' }}
+                              />
+                            ))}
+                          </Box>
+                        </Box>
+                      )}
+
+                      {/* Signature Info */}
+                      {manifestItem.signatureInfo && (
+                        <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 0.5 }}>
+                          Signed: {manifestItem.signatureInfo.time 
+                            ? new Date(manifestItem.signatureInfo.time).toLocaleString()
+                            : 'Unknown date'}
+                        </Typography>
+                      )}
+
+                      {/* Ingredient count */}
+                      {manifestItem.ingredients.length > 0 && (
+                        <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 0.5 }}>
+                          Uses {manifestItem.ingredients.length} ingredient{manifestItem.ingredients.length > 1 ? 's' : ''}
+                        </Typography>
+                      )}
+                    </Box>
+                  </Box>
+                </CardContent>
+              </Card>
+            ))}
+          </Stack>
+        </Box>
+      )}
+
       {c2paPresent && ingredients.length > 0 && (
         <Box sx={{ mb: 3 }}>
           <Typography variant="subtitle2" fontWeight={600} gutterBottom>
@@ -310,6 +606,14 @@ export const VerificationResult = ({ hash, flags, metadata, c2paPresent, c2paHas
             </Typography>
           </Paper>
         </Box>
+      )}
+
+      {/* Duplicate Detection Section */}
+      {hash && (
+        <DuplicateMatchesSection
+          hash={hash}
+          metadata={metadata}
+        />
       )}
     </Paper>
   );

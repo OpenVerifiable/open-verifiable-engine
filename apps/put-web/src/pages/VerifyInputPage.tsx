@@ -18,6 +18,7 @@ import { Dropzone } from '../components/Dropzone.js';
 import { calculateFileHash } from '../lib/hash-utils.js';
 import { useDIDComm } from '../hooks/useDIDComm.js';
 import { useC2paUpload } from '../hooks/useC2paUpload.js';
+import { mnemonicToHash, isValidMnemonic, looksLikeMnemonic, normalizeMnemonic } from '../lib/hash-mnemonic.js';
 
 export const VerifyInputPage = () => {
   const navigate = useNavigate();
@@ -28,9 +29,8 @@ export const VerifyInputPage = () => {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [processingFile, setProcessingFile] = useState(false);
 
-  // DIDComm secure messaging
-  const useDIDCommMessaging = String(import.meta.env.VITE_USE_DIDCOMM ?? 'true') !== 'false';
-  const { client: didcommClient, isReady: didcommReady, error: didcommError } = useDIDComm(useDIDCommMessaging);
+  // Always use DIDComm - no HTTP fallback
+  const { client: didcommClient, isReady: didcommReady, error: didcommError } = useDIDComm(true);
   
   // C2PA manifest detection
   const c2paData = useC2paUpload(selectedFile);
@@ -53,8 +53,8 @@ export const VerifyInputPage = () => {
         // The verify page will show the C2PA data if the record is found.
       }
 
-      // 3. Use DIDComm for encrypted communication if available
-      if (useDIDCommMessaging && didcommClient && didcommReady) {
+      // 3. Always use DIDComm for encrypted communication
+      if (didcommClient && didcommReady) {
         console.log('🔐 Using DIDComm for encrypted verify');
         
         try {
@@ -76,7 +76,7 @@ export const VerifyInputPage = () => {
           console.error('DIDComm verify failed:', err);
           throw err;
         }
-      } else if (useDIDCommMessaging && !didcommReady) {
+      } else if (!didcommReady) {
         // DIDComm is enabled but not ready yet
         if (didcommError) {
           throw new Error(`DIDComm initialization failed: ${didcommError}`);
@@ -141,7 +141,7 @@ export const VerifyInputPage = () => {
       setProcessingFile(false);
       setLoading(false);
     }
-  }, [selectedFile, c2paData.hasManifest, c2paData.c2paHash, navigate, useDIDCommMessaging, didcommClient, didcommReady, didcommError]);
+  }, [selectedFile, c2paData.hasManifest, c2paData.c2paHash, navigate, didcommClient, didcommReady, didcommError]);
 
   // Monitor C2PA loading state - wait for C2PA to finish before processing
   useEffect(() => {
@@ -159,20 +159,38 @@ export const VerifyInputPage = () => {
   };
 
   const handleVerify = () => {
-    const trimmedHash = hash.trim();
-    if (!trimmedHash) {
-      setError('Please enter a hash');
+    const trimmedInput = hash.trim();
+    if (!trimmedInput) {
+      setError('Please enter a hash or mnemonic phrase');
       return;
     }
 
-    // Basic validation - SHA-256 is 64 hex characters
-    if (trimmedHash.length !== 64 || !/^[a-f0-9]+$/i.test(trimmedHash)) {
-      setError('Invalid hash format. SHA-256 hashes are 64 hexadecimal characters.');
-      return;
+    let finalHash: string;
+
+    // Check if input looks like a mnemonic phrase
+    if (looksLikeMnemonic(trimmedInput)) {
+      try {
+        const normalized = normalizeMnemonic(trimmedInput);
+        if (!isValidMnemonic(normalized)) {
+          setError('Invalid mnemonic phrase. Please check that it contains exactly 24 valid BIP39 words.');
+          return;
+        }
+        finalHash = mnemonicToHash(normalized);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Failed to convert mnemonic to hash');
+        return;
+      }
+    } else {
+      // Validate as hash - SHA-256 is 64 hex characters
+      if (trimmedInput.length !== 64 || !/^[a-f0-9]+$/i.test(trimmedInput)) {
+        setError('Invalid format. Enter either a 64-character SHA-256 hash or a 23-word mnemonic phrase.');
+        return;
+      }
+      finalHash = trimmedInput.toLowerCase();
     }
 
     setError(null);
-    navigate(`/verify/${trimmedHash}`);
+    navigate(`/verify/${finalHash}`);
   };
 
   const handleKeyPress = (e: React.KeyboardEvent) => {
@@ -196,7 +214,7 @@ export const VerifyInputPage = () => {
             Verify Asset
           </Typography>
         </Box>
-        {useDIDCommMessaging && didcommReady && (
+        {didcommReady && (
           <Chip icon={<Lock />} label="Encrypted" color="success" size="small" />
         )}
       </Box>
@@ -217,7 +235,7 @@ export const VerifyInputPage = () => {
           />
         </Tabs>
 
-        {useDIDCommMessaging && !didcommReady && (
+        {!didcommReady && (
           <Alert
             severity={didcommError ? 'error' : 'warning'}
             sx={{ mb: 2 }}
@@ -235,7 +253,7 @@ export const VerifyInputPage = () => {
           </Alert>
         )}
 
-        {useDIDCommMessaging && didcommReady && (
+        {didcommReady && (
           <Alert severity="success" sx={{ mb: 2 }}>
             Secure DIDComm messaging enabled
             {didcommClient && (
@@ -279,7 +297,7 @@ export const VerifyInputPage = () => {
             ) : (
               <Dropzone 
                 onFileSelected={handleFileSelected} 
-                disabled={loading || (useDIDCommMessaging && !didcommReady)}
+                disabled={loading || !didcommReady}
                 showFileTypeInfo={false}
               />
             )}
@@ -289,13 +307,13 @@ export const VerifyInputPage = () => {
         {tab === 1 && (
           <Box>
             <Typography variant="body1" color="text.secondary" sx={{ mb: 3 }}>
-              Enter the SHA-256 hash of an asset to view its verification details and provenance information.
+              Enter the SHA-256 hash or mnemonic phrase of an asset to view its verification details and provenance information.
             </Typography>
 
             <TextField
               fullWidth
-              label="SHA-256 Hash"
-              placeholder="Enter 64-character hexadecimal hash"
+              label="Hash or Mnemonic Phrase"
+              placeholder="Enter 64-character hash or 24-word mnemonic phrase"
               value={hash}
               onChange={(e) => {
                 setHash(e.target.value);
@@ -303,7 +321,13 @@ export const VerifyInputPage = () => {
               }}
               onKeyPress={handleKeyPress}
               sx={{ mb: 3 }}
-              helperText="Paste the SHA-256 hash of the asset you want to verify"
+              helperText={
+                looksLikeMnemonic(hash.trim())
+                  ? "Mnemonic phrase detected - will be converted to hash"
+                  : "Paste the SHA-256 hash (64 hex chars) or mnemonic phrase (24 words) of the asset you want to verify"
+              }
+              multiline
+              rows={looksLikeMnemonic(hash.trim()) ? 3 : 1}
             />
 
             <Button

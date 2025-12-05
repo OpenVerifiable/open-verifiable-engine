@@ -6,6 +6,7 @@ import { existsSync } from 'fs';
 import chalk from 'chalk';
 import inquirer from 'inquirer';
 import type { VerifiableCredential_2_0 } from '@openverifiable/open-verifiable-id-sdk';
+import { promptForEnvFile, getSecrets } from '../utils/env-loader.js';
 
 interface AuthConfig {
   engineUrl: string;
@@ -85,19 +86,33 @@ export async function loginCommand(engineUrl?: string): Promise<void> {
   const config = await getAuthConfig();
   const targetUrl = engineUrl || config.engineUrl;
   
-  // Prompt for Logto credentials (in production, this would open a browser)
-  const { username, password } = await inquirer.prompt([
-    {
-      type: 'input',
-      name: 'username',
-      message: 'Logto Username:',
-    },
-    {
-      type: 'password',
-      name: 'password',
-      message: 'Logto Password:',
-    },
-  ]);
+  // Ask if user wants to use .env file and get the path
+  const envFilePath = await promptForEnvFile();
+  
+  // Get secrets from .env or prompt for them
+  const secrets = await getSecrets(
+    [
+      {
+        envKey: 'LOGTO_USERNAME',
+        promptConfig: {
+          message: 'Logto Username:',
+          type: 'input'
+        }
+      },
+      {
+        envKey: 'LOGTO_PASSWORD',
+        promptConfig: {
+          message: 'Logto Password:',
+          type: 'password'
+        }
+      }
+    ],
+    !!envFilePath,
+    envFilePath || undefined
+  );
+  
+  const username = secrets.LOGTO_USERNAME;
+  const password = secrets.LOGTO_PASSWORD;
   
   console.log(chalk.yellow('⏳ Authenticating with Logto...'));
   
@@ -124,15 +139,23 @@ export async function loginCommand(engineUrl?: string): Promise<void> {
     
     const { credential, passphrase: walletPassphrase } = await response.json();
     
-    // Prompt for wallet passphrase
-    const { passphrase } = await inquirer.prompt([
-      {
-        type: 'password',
-        name: 'passphrase',
-        message: 'Wallet Passphrase (for local key storage):',
-        validate: (input: string) => input.length >= 8 || 'Passphrase must be at least 8 characters',
-      },
-    ]);
+    // Get wallet passphrase from .env or prompt for it
+    const passphraseSecrets = await getSecrets(
+      [
+        {
+          envKey: 'WALLET_PASSPHRASE',
+          promptConfig: {
+            message: 'Wallet Passphrase (for local key storage):',
+            type: 'password',
+            validate: (input: string) => input.length >= 8 || 'Passphrase must be at least 8 characters'
+          }
+        }
+      ],
+      !!envFilePath,
+      envFilePath || undefined
+    );
+    
+    const passphrase = passphraseSecrets.WALLET_PASSPHRASE;
     
     // Initialize KeyManager
     const keyManager = await getKeyManager(passphrase);

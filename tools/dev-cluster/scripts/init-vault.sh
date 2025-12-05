@@ -31,11 +31,19 @@ fi
 
 # Enable Transit engine (for signing keys)
 echo "  → Enabling Transit engine..."
-vault secrets enable -path=transit transit || vault secrets enable transit
+if ! vault secrets list | grep -q "^transit/"; then
+  vault secrets enable -path=transit transit || vault secrets enable transit || true
+else
+  echo "    ℹ️  Transit engine already enabled"
+fi
 
 # Enable KV v2 engine (for configuration and keys)
 echo "  → Enabling KV v2 engine..."
-vault secrets enable -path=kv -version=2 kv || vault secrets enable -version=2 -path=kv kv
+if ! vault secrets list | grep -q "^kv/"; then
+  vault secrets enable -path=kv -version=2 kv || vault secrets enable -version=2 -path=kv kv || true
+else
+  echo "    ℹ️  KV v2 engine already enabled"
+fi
 
 # Create signing key for credentials
 echo "  → Creating Ed25519 signing key (ove-content-signing)..."
@@ -47,6 +55,16 @@ echo "  → Creating encryption key (ove-metadata-encryption)..."
 # Use a simple approach that works in the container
 ENCRYPTION_KEY=$(head -c 32 /dev/urandom | base64 | tr -d '\n')
 vault kv put kv/ove/keys/ove-metadata-encryption value="$ENCRYPTION_KEY" || true
+
+# Generate S3 credentials for SeaweedFS
+echo "  → Generating S3 credentials for SeaweedFS..."
+S3_ACCESS_KEY=$(head -c 16 /dev/urandom | base64 | tr -d '\n' | tr -d '/' | tr -d '+' | cut -c1-20)
+S3_SECRET_KEY=$(head -c 32 /dev/urandom | base64 | tr -d '\n')
+# Store access key in public path (non-secret)
+vault kv put kv/ove/config/public/OVE_S3_ACCESS_KEY value="$S3_ACCESS_KEY" || true
+# Store secret key in secret path
+vault kv put kv/ove/config/OVE_S3_SECRET_KEY value="$S3_SECRET_KEY" || true
+echo "    ✅ S3 credentials stored in Vault"
 
 # Migrate .env configuration to Vault
 echo ""

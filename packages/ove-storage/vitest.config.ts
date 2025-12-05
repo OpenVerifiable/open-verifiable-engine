@@ -20,7 +20,8 @@ export default defineConfig({
     // Ensure @aws-sdk/client-s3 resolves to this workspace's node_modules
     // so vitest mocks can intercept it
     alias: {
-      '@aws-sdk/client-s3': resolve(__dirname, '../../node_modules/@aws-sdk/client-s3')
+      '@aws-sdk/client-s3': resolve(__dirname, '../../node_modules/@aws-sdk/client-s3'),
+      '@ove/studio-client': resolve(__dirname, '../ove-studio-client/src/index.ts')
     }
   }
 });

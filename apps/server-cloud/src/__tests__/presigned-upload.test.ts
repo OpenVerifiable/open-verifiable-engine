@@ -102,7 +102,7 @@ describe('Presigned Upload Flow', () => {
       
       const result = await mockEngine.ingest(
         fileData,
-        'did:ove:anonymous',
+        'did:key:z6Mkanonymous',
         'image/jpeg',
         testFileBuffer.length
       );
@@ -151,12 +151,14 @@ describe('Presigned Upload Flow', () => {
       });
       
       const fileData = await mockS3Adapter.get(presignResponse.objectKey);
-      const result = await mockEngine.ingest(fileData, 'did:ove:anonymous', 'image/jpeg', 4);
+      const result = await mockEngine.ingest(fileData, 'did:key:z6Mkanonymous', 'image/jpeg', 4);
       
       expect(result.record.assetHash).toBe('hash123');
     });
   });
 });
+
+
 
 
 

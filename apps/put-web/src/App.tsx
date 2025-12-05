@@ -5,7 +5,10 @@ import { UploadPage } from './pages/UploadPage.js';
 import { VerifyPage } from './pages/VerifyPage.js';
 import { VerifyInputPage } from './pages/VerifyInputPage.js';
 import { AuthCallback } from './pages/AuthCallback.js';
+import { MyContentPage } from './pages/MyContentPage.js';
+import { FeedbackAdminPage } from './pages/FeedbackAdminPage.js';
 import { Navigation } from './components/Navigation.js';
+import { FeedbackWidget } from './components/FeedbackWidget.js';
 
 // Logto configuration
 // Use environment variable if available (set by ngrok tunnel), otherwise fallback to localhost
@@ -39,8 +42,11 @@ function App() {
             <Route path="/" element={<UploadPage />} />
             <Route path="/verify" element={<VerifyInputPage />} />
             <Route path="/verify/:hash" element={<VerifyPage />} />
+            <Route path="/my-content" element={<MyContentPage />} />
+            <Route path="/admin/feedback" element={<FeedbackAdminPage />} />
             <Route path="/auth/callback" element={<AuthCallback />} />
           </Routes>
+          <FeedbackWidget floating type="general" />
         </BrowserRouter>
       </LogtoProvider>
     </ThemeProvider>

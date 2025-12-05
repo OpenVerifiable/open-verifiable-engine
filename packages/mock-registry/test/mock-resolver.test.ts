@@ -3,7 +3,7 @@ import { MockResolver } from '../src/index.js';
 import statusList from '../src/data/StatusList@v1.json';
 import slugRegistry from '../src/data/SlugRegistry@v1.json';
 import pageHome from '../src/data/page-home.vc.json';
-import { decodeBase64ToBitArray, isIndexSet } from '@open-verifiable/core';
+import { decodeBase64ToBitArray, isIndexSet } from '@ove/studio-client';
 
 describe('MockResolver', () => {
   it('resolves known DID URLs', async () => {

@@ -19,7 +19,7 @@ const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
 interface ThemeContextProviderProps {
   children: ReactNode;
-  resourceResolver?: any; // ResourceResolver type from @open-verifiable/core
+  resourceResolver?: any; // ResourceResolver type from @ove/studio-client
 }
 
 export const ThemeContextProvider: React.FC<ThemeContextProviderProps> = ({ 

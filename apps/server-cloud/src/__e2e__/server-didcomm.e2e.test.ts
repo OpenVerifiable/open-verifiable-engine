@@ -193,7 +193,7 @@ describe('Server DIDComm E2E', () => {
         filename: 'test.txt',
         mimeType: 'text/plain',
         size: 9,
-        entityId: 'did:ove:test',
+        entityId: 'did:key:z6Mktest',
       },
       created_time: new Date().toISOString(),
     };

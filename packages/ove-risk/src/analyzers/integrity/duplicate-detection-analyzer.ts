@@ -1,6 +1,7 @@
 import { RiskFlag } from '@ove/schemas';
 import type { AssetMetadata } from '../../types/metadata.js';
 import type { C2paManifestResult } from '@ove/c2pa';
+import type { IDuplicateQueryService, DuplicateMatch } from '@ove/storage';
 
 /**
  * Duplicate Detection Evidence Types
@@ -45,6 +46,7 @@ export class DuplicateDetectionAnalyzer {
     metadata: AssetMetadata,
     c2paInfo: C2paManifestResult | null,
     context?: {
+      duplicateQueryService?: IDuplicateQueryService; // New: Use DuplicateQueryService if available
       trustStore?: {
         getRecord(hash: string): Promise<{ assetHash: string; metadata?: Record<string, unknown> } | null>;
         findSimilarByPHash(pHash: string, threshold: number): Promise<Array<{ assetHash: string; metadata?: Record<string, unknown> }>>;
@@ -56,7 +58,14 @@ export class DuplicateDetectionAnalyzer {
     const allEvidence: DuplicateEvidence[] = [];
 
     // 1. Exact Hash Match
-    if (context?.trustStore) {
+    // Prefer DuplicateQueryService if available (Phase 3 implementation)
+    if (context?.duplicateQueryService) {
+      const matches = await context.duplicateQueryService.findExactMatches(assetHash);
+      if (matches.length > 0) {
+        const evidence = this.convertMatchesToEvidence(matches, 'hash.match');
+        allEvidence.push(...evidence);
+      }
+    } else if (context?.trustStore) {
       const exactMatch = await this.checkExactHashMatch(assetHash, context.trustStore);
       if (exactMatch) {
         allEvidence.push(exactMatch);
@@ -64,7 +73,14 @@ export class DuplicateDetectionAnalyzer {
     }
 
     // 2. Perceptual Hash Match
-    if (metadata.pHash && context?.trustStore) {
+    // Prefer DuplicateQueryService if available (Phase 3 implementation)
+    if (metadata.pHash && context?.duplicateQueryService) {
+      const matches = await context.duplicateQueryService.findSimilarMatches(metadata.pHash, 8);
+      if (matches.length > 0) {
+        const evidence = this.convertMatchesToEvidence(matches, 'phash.similarity');
+        allEvidence.push(...evidence);
+      }
+    } else if (metadata.pHash && context?.trustStore) {
       const phashMatches = await this.checkPerceptualHashMatch(metadata.pHash, context.trustStore);
       allEvidence.push(...phashMatches);
     }
@@ -244,7 +260,33 @@ export class DuplicateDetectionAnalyzer {
     // For now, return empty - to be implemented when VC querying is integrated
     return [];
   }
+
+  /**
+   * Convert DuplicateMatch results to DuplicateEvidence format
+   * Used when DuplicateQueryService is available (Phase 3)
+   */
+  private convertMatchesToEvidence(
+    matches: DuplicateMatch[],
+    evidenceType: 'hash.match' | 'phash.similarity'
+  ): DuplicateEvidence[] {
+    return matches.map((match) => ({
+      type: evidenceType,
+      confidence: match.similarity,
+      metadata: {
+        matchType: evidenceType,
+        score: match.similarity,
+        matchCount: matches.length,
+        dlrVerified: match.dlrVerified,
+        isPubliclyAccessible: match.isPubliclyAccessible,
+        publicUrl: match.publicUrl,
+        serviceEndpoints: match.serviceEndpoints,
+        contentUrl: match.contentUrl,
+      },
+      referencedAsset: match.assetHash,
+    }));
+  }
 }
+
 
 
 

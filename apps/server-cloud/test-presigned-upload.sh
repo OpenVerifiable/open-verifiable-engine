@@ -66,7 +66,7 @@ COMPLETE_RESPONSE=$(curl -s -X POST "$BASE_URL/api/v1/upload/complete" \
   -H "ngrok-skip-browser-warning: true" \
   -d "{
     \"objectKey\": \"$OBJECT_KEY\",
-    \"entityId\": \"did:ove:test:$(date +%s)\"
+    \"entityId\": \"did:key:z6Mktest$(date +%s)\"
   }")
 
 echo "   Response: $COMPLETE_RESPONSE"

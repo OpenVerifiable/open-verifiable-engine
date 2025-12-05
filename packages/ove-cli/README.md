@@ -110,6 +110,12 @@ ove connector
 
 Shows link to interactive connector setup script.
 
+**Adobe Creative Cloud Assets Webhook:**
+When configuring the Adobe connector during `ove init`, you'll be prompted to set up the Creative Cloud Assets webhook. This will:
+- Save OAuth credentials to your `.env` file
+- Provide instructions for registering the webhook in Adobe Developer Console
+- Configure the webhook endpoint at `/api/adobe/cc-assets/webhook`
+
 ## Configuration File
 
 The CLI stores configuration in `.ove-config.json` at the engine root:

@@ -88,7 +88,9 @@ export const ContentUploadWidget: React.FC<ContentUploadWidgetProps> = ({
           console.log('Using DIDComm secure messaging');
           setProgress(50);
           
-          const entityId = `did:ove:user:${Date.now()}`; // In production, use actual user DID
+          // Use client DID from SDK, or generate ephemeral did:key for anonymous users
+          // In production, authenticated users should use their actual DID from identity system
+          const entityId = didcommClient.getClientDid() || 'did:key:z6Mkanonymous';
 
           const didcommResponse = await didcommClient.ingestFile(file, entityId);
           setProgress(100);
@@ -187,7 +189,7 @@ export const ContentUploadWidget: React.FC<ContentUploadWidgetProps> = ({
             },
             body: JSON.stringify({
               objectKey,
-              entityId: `did:ove:user:${Date.now()}`,
+              entityId: didcommClient?.getClientDid() || 'did:key:z6Mkanonymous',
               clientC2paHash: c2paData.c2paHash
             })
           });

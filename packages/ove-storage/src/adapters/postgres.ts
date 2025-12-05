@@ -7,6 +7,7 @@ import { dirname, join } from 'path';
 import { TenantService } from '../services/tenant-service.js';
 import { APIKeyService } from '../services/api-key-service.js';
 import { TrustFrameworkRegistry } from '../services/trust-framework-registry.js';
+import { IndexService } from '../services/index-service.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -20,7 +21,18 @@ export class PostgresAdapter implements ITrustStore {
 
   async init(): Promise<void> {
     // Run migrations in order
-    const migrations = ['init.sql', '002-multi-tenant.sql', '003-credential-audit-cache.sql', '004-user-defined-registries.sql'];
+    const migrations = [
+      'init.sql',
+      '002-multi-tenant.sql',
+      '003-credential-audit-cache.sql',
+      '004-user-defined-registries.sql',
+      '005-ove-objects-index.sql',
+      '006-content-registration-index.sql',
+      '007-add-mnemonic-to-content-registration.sql',
+      '008-upload-proofs-index.sql',
+      '009-add-upload-proof-dlr-to-content-registration.sql',
+      '010-hamming-distance-function.sql',
+    ];
     
     for (const migrationFile of migrations) {
       const sql = readFileSync(join(__dirname, '../migrations', migrationFile), 'utf-8');
@@ -134,5 +146,12 @@ export class PostgresAdapter implements ITrustStore {
    */
   getTrustFrameworkRegistry(): TrustFrameworkRegistry {
     return new TrustFrameworkRegistry(this.pool);
+  }
+
+  /**
+   * Get IndexService instance for this adapter
+   */
+  getIndexService(): IndexService {
+    return new IndexService(this.pool);
   }
 }

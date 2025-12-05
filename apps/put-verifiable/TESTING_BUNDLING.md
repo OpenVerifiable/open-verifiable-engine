@@ -83,7 +83,7 @@ Added MUI packages to `optimizeDeps.include`:
 optimizeDeps: {
   include: [
     '@open-verifiable/mock-registry',
-    '@open-verifiable/core',
+    '@ove/studio-client',
     'react',
     'react-dom',
     '@mui/material',
@@ -102,7 +102,7 @@ optimizeDeps: {
 
 Updated workspace packages to point to source files for development:
 - `@open-verifiable/mock-registry`: Points to `src/index.ts`
-- `@open-verifiable/core`: Points to `src/index.ts`
+- `@ove/studio-client`: Points to `src/index.ts`
 
 ### 3. Vite Aliases
 
@@ -111,7 +111,7 @@ Added aliases to resolve workspace packages:
 resolve: {
   alias: {
     '@open-verifiable/mock-registry': resolve(__dirname, '../../packages/mock-registry/src'),
-    '@open-verifiable/core': resolve(__dirname, '../../packages/ove-dlr-core/src'),
+    '@ove/studio-client': resolve(__dirname, '../../packages/ove-studio-client/src'),
   },
 }
 ```

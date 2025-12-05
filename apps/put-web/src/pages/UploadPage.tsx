@@ -21,6 +21,7 @@ import {
   IconButton,
   TextField,
 } from '@mui/material';
+import UserMenu from '../components/UserMenu';
 import {
   CheckCircle,
   Lock,
@@ -31,16 +32,22 @@ import {
   Link as LinkIcon,
   VerifiedUser,
   Info,
+  Cancel,
+  Warning,
 } from '@mui/icons-material';
 import { Dropzone } from '../components/Dropzone.js';
 import { IPTCInfo } from '../components/IPTCInfo.js';
 import { IdentityCTA } from '../components/IdentityCTA.js';
+import { TrainingPreferences } from '../components/TrainingPreferences.js';
+import { IdentityOptions } from '../components/IdentityOptions.js';
 import { useDIDComm } from '../hooks/useDIDComm.js';
 import { useC2paUpload } from '../hooks/useC2paUpload.js';
 import type { C2paUploadData } from '../hooks/useC2paUpload.js';
 import { getFlagDefinition, localizeFlag, getFlagDisplayName } from '../lib/flag-registry.js';
 import type { UploadResult, RiskFlag, FormatSupportInfo } from '@ove/schemas';
 import QRCode from 'react-qr-code'; // Need to install this dependency if not present
+import { hashToMnemonic } from '../lib/hash-mnemonic.js';
+import { FeedbackWidget } from '../components/FeedbackWidget.js';
 
 // Dynamic imports for specialized renderers (loaded on demand)
 let reactPdfLoaded = false;
@@ -655,11 +662,20 @@ const C2paSignPanel = ({
   onSignIn?: () => void;
   engineName?: string;
 }) => {
+  const { getAccessToken } = useLogto();
   const [signing, setSigning] = useState(false);
   const [signedUrl, setSignedUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [anchorInfo, setAnchorInfo] = useState<any>(null);
   const [customTitle, setCustomTitle] = useState<string>(file.name);
+  const [trainingPreferences, setTrainingPreferences] = useState({
+    aiInference: 'notAllowed' as 'notAllowed' | 'allowed',
+    aiGenerativeTraining: 'notAllowed' as 'notAllowed' | 'allowed'
+  });
+  const [identityOptions, setIdentityOptions] = useState({
+    includeIdentity: false,
+    roles: ['cawg.creator'] as string[]
+  });
   const baseUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
   // Update title when file changes
@@ -702,12 +718,28 @@ const C2paSignPanel = ({
         throw new Error('No upload hash available. Please upload the file first.');
       }
 
+      // Get auth token if authenticated
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+        'ngrok-skip-browser-warning': 'true' // Allow testing through ngrok free tier
+      };
+      
+      // Add authorization header if authenticated (for identity assertion)
+      if (isAuthenticated) {
+        try {
+          const token = await getAccessToken();
+          if (token) {
+            headers['Authorization'] = `Bearer ${token}`;
+          }
+        } catch (err) {
+          // If we can't get the token, continue without it
+          // The identity assertion will be skipped if auth is missing
+        }
+      }
+
       const response = await fetch(`${baseUrl}/api/v1/c2pa/sign`, {
         method: 'POST',
-        headers: { 
-          'Content-Type': 'application/json',
-          'ngrok-skip-browser-warning': 'true' // Allow testing through ngrok free tier
-        },
+        headers,
         body: JSON.stringify({
           assetHash: uploadHash,
           mimeType: file.type,
@@ -720,6 +752,12 @@ const C2paSignPanel = ({
               creator: engineName ? `${engineName} User` : 'Open Verifiable User',
               contentUrl: 'https://example.com/assets/' + uploadHash, // Placeholder
             },
+            trainingMining: trainingPreferences,
+            identityAssertion: identityOptions.includeIdentity ? {
+              includeIdentity: true,
+              referencedAssertions: ['cawg.training-mining', 'c2pa.actions'],
+              roles: identityOptions.roles
+            } : undefined,
             originVaultProofOfUpload: {
               contentId: `urn:uuid:${uploadHash}`,
               hashPropertyId: 'sha256',
@@ -806,6 +844,24 @@ const C2paSignPanel = ({
                 bgcolor: 'background.paper',
               },
             }}
+          />
+          
+          <TrainingPreferences
+            value={trainingPreferences}
+            onChange={setTrainingPreferences}
+            disabled={signing}
+          />
+          
+          <IdentityOptions
+            isAuthenticated={isAuthenticated || false}
+            includeIdentity={identityOptions.includeIdentity}
+            onIncludeIdentityChange={(include) => 
+              setIdentityOptions({ ...identityOptions, includeIdentity: include })
+            }
+            roles={identityOptions.roles}
+            onRolesChange={(roles) => 
+              setIdentityOptions({ ...identityOptions, roles })
+            }
           />
         </Box>
       )}
@@ -1300,6 +1356,140 @@ const PreviewPanel = ({
   };
   
   const actions = extractActions(c2paData.manifest);
+
+  // Interface for a manifest in the chain
+  interface ManifestChainItem {
+    label: string;
+    title: string;
+    format?: string;
+    thumbnail?: string;
+    validationStatus?: string;
+    actions: any[];
+    ingredients: any[];
+    isActive: boolean;
+    signatureInfo?: any;
+  }
+
+  // Helper function to extract full manifest chain recursively
+  const extractManifestChain = (provenance?: any): ManifestChainItem[] => {
+    if (!provenance) return [];
+
+    const manifestStore = provenance.manifestStore || provenance;
+    const chain: ManifestChainItem[] = [];
+    const visited = new Set<string>();
+
+    // Get manifest store structure
+    if (!manifestStore?.manifests || typeof manifestStore.manifests !== 'object') {
+      return [];
+    }
+
+    const manifests = manifestStore.manifests;
+    const activeManifestLabel = manifestStore.active_manifest || manifestStore.activeManifest;
+
+    // Recursive function to process a manifest and its ingredients
+    const processManifest = (manifestLabel: string, isActive: boolean = false): void => {
+      if (visited.has(manifestLabel)) return; // Avoid cycles
+      visited.add(manifestLabel);
+
+      const manifest = manifests[manifestLabel];
+      if (!manifest) return;
+
+      // Extract actions from this manifest
+      const assertions = manifest.assertions || [];
+      const actionsAssertion = assertions.find((a: any) => 
+        a.label === 'c2pa.actions' || a.label === 'c2pa.actions.v2'
+      );
+      const manifestActions = actionsAssertion?.data?.actions || [];
+
+      // Extract ingredients
+      const manifestIngredients = Array.isArray(manifest.ingredients) ? manifest.ingredients : [];
+
+      // Extract validation status
+      let validationStatus: string | undefined;
+      if (manifestStore.validation_results || manifestStore.validationResults) {
+        const validationResults = manifestStore.validation_results || manifestStore.validationResults;
+        const validation = validationResults[manifestLabel] || 
+                          validationResults.activeManifest;
+        if (validation) {
+          validationStatus = validation.status || validation.code || 'unknown';
+        }
+      }
+
+      // Extract thumbnail - check for thumbnail in resources or ingredient thumbnail
+      let thumbnail: string | undefined;
+      
+      // First, check if this manifest has a thumbnail in its resources
+      if (manifest.resources) {
+        const resources = manifest.resources.resources || manifest.resources;
+        if (typeof resources === 'object') {
+          for (const [uri, resource] of Object.entries(resources)) {
+            if (uri.includes('thumbnail') || uri.includes('thumb')) {
+              // If it's a data URI or blob URL, use it directly
+              if (typeof resource === 'string' && (resource.startsWith('data:') || resource.startsWith('blob:'))) {
+                thumbnail = resource;
+                break;
+              }
+            }
+          }
+        }
+      }
+      
+      // If no thumbnail found, check if any ingredient has a thumbnail we can use
+      if (!thumbnail && manifestIngredients.length > 0) {
+        for (const ingredient of manifestIngredients) {
+          if (ingredient.thumbnail) {
+            // Check if thumbnail is a resource reference or direct data
+            const thumb = ingredient.thumbnail;
+            if (typeof thumb === 'string' && (thumb.startsWith('data:') || thumb.startsWith('blob:'))) {
+              thumbnail = thumb;
+              break;
+            }
+            // If thumbnail has an identifier, we might be able to resolve it from resources
+            if (thumb?.identifier && manifest.resources) {
+              const resources = manifest.resources.resources || manifest.resources;
+              if (typeof resources === 'object' && resources[thumb.identifier]) {
+                const thumbResource = resources[thumb.identifier];
+                if (typeof thumbResource === 'string' && (thumbResource.startsWith('data:') || thumbResource.startsWith('blob:'))) {
+                  thumbnail = thumbResource;
+                  break;
+                }
+              }
+            }
+          }
+        }
+      }
+
+      // Add this manifest to the chain
+      chain.push({
+        label: manifestLabel,
+        title: manifest.title || manifestLabel,
+        format: manifest.format,
+        thumbnail,
+        validationStatus,
+        actions: manifestActions,
+        ingredients: manifestIngredients,
+        isActive,
+        signatureInfo: manifest.signature_info || manifest.signatureInfo,
+      });
+
+      // Process ingredient manifests recursively
+      for (const ingredient of manifestIngredients) {
+        const ingredientManifestLabel = ingredient.active_manifest || ingredient.activeManifest;
+        if (ingredientManifestLabel && manifests[ingredientManifestLabel]) {
+          processManifest(ingredientManifestLabel, false);
+        }
+      }
+    };
+
+    // Start with the active manifest
+    if (activeManifestLabel) {
+      processManifest(activeManifestLabel, true);
+    }
+
+    return chain;
+  };
+
+  const manifestChain = extractManifestChain(c2paData.provenance);
   const validationMessages = parseValidationMessages(c2paData.provenance);
   const riskMessages = mapRiskFlagsToValidationMessages(riskFlags);
   const combinedMessages = [...validationMessages, ...riskMessages];
@@ -1557,6 +1747,168 @@ const PreviewPanel = ({
                 </Box>
               )}
 
+              {/* Manifest Chain - Similar to Adobe's verify tool */}
+              {manifestChain.length > 0 && (
+                <Box sx={{ mb: 2 }}>
+                  <Typography variant="subtitle2" fontWeight={600} gutterBottom>
+                    Manifest Chain
+                  </Typography>
+                  <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+                    Complete chain of manifests showing the provenance history:
+                  </Typography>
+                  <Stack spacing={2}>
+                    {manifestChain.map((manifestItem, index) => (
+                      <Card
+                        key={`manifest-${manifestItem.label}-${index}`}
+                        variant="outlined"
+                        sx={{
+                          border: manifestItem.isActive ? '2px solid' : '1px solid',
+                          borderColor: manifestItem.isActive ? 'primary.main' : 'divider',
+                          bgcolor: manifestItem.isActive ? 'action.hover' : 'background.paper',
+                        }}
+                      >
+                        <CardContent sx={{ p: 2 }}>
+                          <Box sx={{ display: 'flex', gap: 2, alignItems: 'flex-start' }}>
+                            {/* Thumbnail/Preview */}
+                            <Box
+                              sx={{
+                                width: 120,
+                                height: 120,
+                                flexShrink: 0,
+                                borderRadius: 1,
+                                overflow: 'hidden',
+                                bgcolor: 'action.hover',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                border: '1px solid',
+                                borderColor: 'divider',
+                              }}
+                            >
+                              {manifestItem.thumbnail ? (
+                                <Box
+                                  component="img"
+                                  src={manifestItem.thumbnail}
+                                  alt={manifestItem.title}
+                                  sx={{
+                                    width: '100%',
+                                    height: '100%',
+                                    objectFit: 'cover',
+                                  }}
+                                />
+                              ) : previewUrl && index === 0 ? (
+                                <Box
+                                  component="img"
+                                  src={previewUrl}
+                                  alt={manifestItem.title}
+                                  sx={{
+                                    width: '100%',
+                                    height: '100%',
+                                    objectFit: 'cover',
+                                  }}
+                                />
+                              ) : (
+                                <Typography variant="caption" color="text.secondary" sx={{ textAlign: 'center', p: 1 }}>
+                                  No preview
+                                </Typography>
+                              )}
+                            </Box>
+
+                            {/* Manifest Details */}
+                            <Box sx={{ flex: 1, minWidth: 0 }}>
+                              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
+                                <Typography variant="subtitle1" fontWeight={600} noWrap>
+                                  {manifestItem.title}
+                                </Typography>
+                                {manifestItem.isActive && (
+                                  <Chip
+                                    label="Active"
+                                    size="small"
+                                    color="primary"
+                                    sx={{ height: 20, fontSize: '0.7rem' }}
+                                  />
+                                )}
+                                {manifestItem.validationStatus && (
+                                  <Chip
+                                    icon={
+                                      manifestItem.validationStatus === 'valid' || manifestItem.validationStatus === 'Valid' ? (
+                                        <CheckCircle />
+                                      ) : manifestItem.validationStatus === 'unrecognized' || manifestItem.validationStatus === 'Unrecognized' ? (
+                                        <Warning />
+                                      ) : (
+                                        <Cancel />
+                                      )
+                                    }
+                                    label={
+                                      manifestItem.validationStatus === 'valid' || manifestItem.validationStatus === 'Valid'
+                                        ? 'Valid'
+                                        : manifestItem.validationStatus === 'unrecognized' || manifestItem.validationStatus === 'Unrecognized'
+                                        ? 'Unrecognized'
+                                        : manifestItem.validationStatus
+                                    }
+                                    size="small"
+                                    color={
+                                      manifestItem.validationStatus === 'valid' || manifestItem.validationStatus === 'Valid'
+                                        ? 'success'
+                                        : manifestItem.validationStatus === 'unrecognized' || manifestItem.validationStatus === 'Unrecognized'
+                                        ? 'warning'
+                                        : 'error'
+                                    }
+                                    sx={{ height: 20, fontSize: '0.7rem' }}
+                                  />
+                                )}
+                              </Box>
+
+                              {manifestItem.format && (
+                                <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 1 }}>
+                                  Format: {manifestItem.format}
+                                </Typography>
+                              )}
+
+                              {/* Actions */}
+                              {manifestItem.actions.length > 0 && (
+                                <Box sx={{ mb: 1 }}>
+                                  <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 0.5 }}>
+                                    Actions:
+                                  </Typography>
+                                  <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
+                                    {manifestItem.actions.map((action: any, actionIndex: number) => (
+                                      <Chip
+                                        key={`action-${index}-${actionIndex}`}
+                                        label={formatActionName(action.action || 'unknown')}
+                                        size="small"
+                                        variant="outlined"
+                                        sx={{ height: 20, fontSize: '0.65rem' }}
+                                      />
+                                    ))}
+                                  </Box>
+                                </Box>
+                              )}
+
+                              {/* Signature Info */}
+                              {manifestItem.signatureInfo && (
+                                <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 0.5 }}>
+                                  Signed: {manifestItem.signatureInfo.time 
+                                    ? new Date(manifestItem.signatureInfo.time).toLocaleString()
+                                    : 'Unknown date'}
+                                </Typography>
+                              )}
+
+                              {/* Ingredient count */}
+                              {manifestItem.ingredients.length > 0 && (
+                                <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 0.5 }}>
+                                  Uses {manifestItem.ingredients.length} ingredient{manifestItem.ingredients.length > 1 ? 's' : ''}
+                                </Typography>
+                              )}
+                            </Box>
+                          </Box>
+                        </CardContent>
+                      </Card>
+                    ))}
+                  </Stack>
+                </Box>
+              )}
+
               {ingredients.length > 0 && (
                 <Box>
                   <Typography variant="subtitle2" fontWeight={600} gutterBottom>
@@ -1731,10 +2083,8 @@ export const UploadPage = () => {
   const [engineName, setEngineName] = useState<string>('Open Verifiable Engine');
   const { isAuthenticated, signIn, signOut, isLoading: authLoading } = useLogto();
   
-  // DIDComm secure messaging is enabled by default
-  // Set VITE_USE_DIDCOMM=false to disable and use traditional HTTP
-  const useDIDCommMessaging = String(import.meta.env.VITE_USE_DIDCOMM ?? 'true') !== 'false';
-  const { client: didcommClient, isReady: didcommReady, error: didcommError } = useDIDComm(useDIDCommMessaging);
+  // Always use DIDComm - no HTTP fallback
+  const { client: didcommClient, isReady: didcommReady, error: didcommError } = useDIDComm(true);
   // Read C2PA manifest client-side
   const c2paData = useC2paUpload(selectedFile);
   
@@ -1784,14 +2134,16 @@ export const UploadPage = () => {
     try {
       let response: UploadResult;
 
-      // Use DIDComm if enabled and ready
-      if (useDIDCommMessaging && didcommReady && didcommClient) {
+      // Always use DIDComm
+      if (didcommReady && didcommClient) {
         console.log('Using DIDComm secure messaging');
         setProgress(50); // Simulate progress for DIDComm
         
-          const entityId = isAuthenticated 
-          ? `did:ove:user:${Date.now()}` // In production, use actual user DID
-          : 'did:ove:anonymous';
+        // Use client DID from SDK for authenticated users, or generate ephemeral did:key for anonymous
+        // In production, authenticated users should use their actual DID from identity system
+        const entityId = isAuthenticated && didcommClient.getClientDid() 
+          ? didcommClient.getClientDid()!
+          : 'did:key:z6Mkanonymous'; // Ephemeral did:key for anonymous users
 
         const didcommResponse = await didcommClient.ingestFile(file, entityId);
         setProgress(100);
@@ -1873,9 +2225,9 @@ export const UploadPage = () => {
           },
           body: JSON.stringify({
             objectKey,
-            entityId: isAuthenticated 
-              ? `did:ove:user:${Date.now()}` 
-              : 'did:ove:anonymous',
+            entityId: isAuthenticated && didcommClient?.getClientDid()
+              ? didcommClient.getClientDid()!
+              : 'did:key:z6Mkanonymous', // Ephemeral did:key for anonymous users
             clientC2paHash: c2paData.c2paHash
           })
         });
@@ -1935,7 +2287,7 @@ export const UploadPage = () => {
             <Typography variant="h4" component="h1">
               {engineName}
             </Typography>
-            {useDIDCommMessaging && didcommReady && (
+            {didcommReady && (
               <Chip icon={<Lock />} label="Encrypted" color="success" size="small" />
             )}
           </Box>
@@ -1944,27 +2296,14 @@ export const UploadPage = () => {
           </Typography>
         </Box>
         <Box>
-          {authLoading ? (
-            <Button disabled>Loading...</Button>
-          ) : isAuthenticated ? (
-            <Box sx={{ textAlign: 'right' }}>
-              <Typography variant="caption" color="text.secondary" sx={{ mb: 0.5, display: 'block' }}>
-                ✓ Signed in
-              </Typography>
-              <Button onClick={() => signOut(window.location.origin)} variant="outlined" size="small">
-                Sign Out
-              </Button>
-            </Box>
-          ) : (
-            <Button onClick={() => signIn(`${window.location.origin}/auth/callback`)} variant="contained">
-              Sign In with Logto
-            </Button>
-          )}
+          <UserMenu 
+            onSignIn={() => signIn(`${window.location.origin}/auth/callback`)}
+          />
         </Box>
       </Box>
 
       <Box sx={{ mt: 4 }}>
-        {useDIDCommMessaging && !didcommReady && (
+        {!didcommReady && (
           <Alert
             severity={didcommError ? 'error' : 'warning'}
             sx={{ mb: 2 }}
@@ -1981,7 +2320,7 @@ export const UploadPage = () => {
             )}
           </Alert>
         )}
-        {useDIDCommMessaging && didcommReady && (
+        {didcommReady && (
           <Alert severity="success" sx={{ mb: 2 }}>
             Secure DIDComm messaging enabled
             {didcommClient && (
@@ -2004,7 +2343,7 @@ export const UploadPage = () => {
           </Typography>
         </Alert>
 
-        <Dropzone onFileSelected={handleFileSelected} disabled={loading || (useDIDCommMessaging && !didcommReady)} />
+        <Dropzone onFileSelected={handleFileSelected} disabled={loading || !didcommReady} />
         {previewUrl && (
           <PreviewPanel
             previewUrl={previewUrl}
@@ -2018,18 +2357,121 @@ export const UploadPage = () => {
         )}
         
         {selectedFile && result && !loading && result.hash && (
-          <Box sx={{ mt: 3, textAlign: 'center' }}>
-            <Button
-              variant="contained"
-              color="primary"
-              size="large"
-              startIcon={<VerifiedUser />}
-              onClick={() => navigate(`/verify/${result.hash}`)}
-              sx={{ textTransform: 'none', px: 4 }}
+          <>
+            {/* Content Hash & Mnemonic Display */}
+            <Paper
+              elevation={2}
+              sx={{
+                mt: 3,
+                p: 3,
+                borderRadius: 2,
+                bgcolor: 'background.paper',
+                border: '1px solid',
+                borderColor: 'divider',
+              }}
             >
-              View Verification Page
-            </Button>
-          </Box>
+              <Typography variant="h6" sx={{ mb: 2, fontWeight: 600 }}>
+                Content Identifier
+              </Typography>
+              
+              {/* Hash Display */}
+              <Box sx={{ mb: 2 }}>
+                <Typography variant="subtitle2" color="text.secondary" sx={{ mb: 1 }}>
+                  SHA-256 Hash
+                </Typography>
+                <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap' }}>
+                  <Chip
+                    label={result.hash}
+                    sx={{
+                      fontFamily: 'monospace',
+                      fontSize: '0.75rem',
+                      maxWidth: '100%',
+                      wordBreak: 'break-all',
+                    }}
+                  />
+                  <IconButton
+                    size="small"
+                    onClick={() => {
+                      navigator.clipboard.writeText(result.hash);
+                      alert('Hash copied to clipboard!');
+                    }}
+                    title="Copy hash"
+                  >
+                    <ContentCopy fontSize="small" />
+                  </IconButton>
+                </Box>
+              </Box>
+
+              {/* Mnemonic Display */}
+              <Box>
+                <Typography variant="subtitle2" color="text.secondary" sx={{ mb: 1 }}>
+                  Mnemonic Phrase (24 words)
+                </Typography>
+                <Box sx={{ display: 'flex', gap: 1, alignItems: 'flex-start', flexWrap: 'wrap' }}>
+                  <Paper
+                    variant="outlined"
+                    sx={{
+                      p: 1.5,
+                      flex: 1,
+                      minWidth: '200px',
+                      bgcolor: 'action.hover',
+                      borderRadius: 1,
+                    }}
+                  >
+                    <Typography
+                      variant="body2"
+                      sx={{
+                        fontFamily: 'monospace',
+                        fontSize: '0.85rem',
+                        lineHeight: 1.6,
+                        wordBreak: 'break-word',
+                      }}
+                    >
+                      {hashToMnemonic(result.hash)}
+                    </Typography>
+                  </Paper>
+                  <IconButton
+                    size="small"
+                    onClick={() => {
+                      const mnemonic = hashToMnemonic(result.hash);
+                      navigator.clipboard.writeText(mnemonic);
+                      alert('Mnemonic phrase copied to clipboard!');
+                    }}
+                    title="Copy mnemonic"
+                  >
+                    <ContentCopy fontSize="small" />
+                  </IconButton>
+                </Box>
+                <Typography variant="caption" color="text.secondary" sx={{ mt: 1, display: 'block' }}>
+                  You can use this memorable phrase to identify and query this content instead of the hash.
+                </Typography>
+              </Box>
+            </Paper>
+
+            <Box sx={{ mt: 3, textAlign: 'center', display: 'flex', flexDirection: 'column', gap: 2 }}>
+              <Button
+                variant="contained"
+                color="primary"
+                size="large"
+                startIcon={<VerifiedUser />}
+                onClick={() => navigate(`/verify/${result.hash}`)}
+                sx={{ textTransform: 'none', px: 4 }}
+              >
+                View Verification Page
+              </Button>
+              <Box>
+                <FeedbackWidget
+                  type="general"
+                  contextMetadata={{
+                    assetHash: result.hash,
+                    uploadComplete: true,
+                    flags: result.flags,
+                    formatSupport: result.formatSupport
+                  }}
+                />
+              </Box>
+            </Box>
+          </>
         )}
 
         {selectedFile && result && !loading && result.hash && (

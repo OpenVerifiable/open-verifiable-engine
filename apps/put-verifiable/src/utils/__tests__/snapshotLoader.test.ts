@@ -7,7 +7,7 @@ import {
 } from '../snapshotLoader';
 
 // Mock the core modules
-vi.mock('@open-verifiable/core', () => ({
+vi.mock('@ove/studio-client', () => ({
   parseSnapshot: vi.fn((data) => data),
   validateSnapshot: vi.fn().mockResolvedValue(undefined),
   createSnapshotValidator: vi.fn().mockReturnValue({
@@ -41,7 +41,7 @@ describe('snapshotLoader', () => {
     });
 
     test('throws error when snapshot validation fails', async () => {
-      const { validateSnapshot } = await import('@open-verifiable/core');
+      const { validateSnapshot } = await import('@ove/studio-client');
       vi.mocked(validateSnapshot).mockRejectedValueOnce(new Error('Validation failed'));
 
       await expect(loadSnapshot()).rejects.toThrow('Validation failed');

@@ -67,6 +67,14 @@ export interface C2paManifestResult {
     digital_source_type?: string | string[];
     [key: string]: unknown;
   }>;
+  // Actions from ingredient manifests (previous manifests in the chain)
+  ingredientActions?: Array<{
+    action?: string;
+    softwareAgent?: string;
+    digitalSourceType?: string | string[];
+    digital_source_type?: string | string[];
+    [key: string]: unknown;
+  }>;
   claimGenerator?: string;
   signatureInfo?: {
     issuer?: string;
@@ -77,6 +85,94 @@ export interface C2paManifestResult {
 }
 
 export class C2paReader {
+  /**
+   * Recursively extract actions from all manifests in the manifest store
+   * This includes the active manifest and all ingredient manifests
+   */
+  private extractAllActions(reader: InstanceType<typeof Reader>): {
+    activeActions: Array<Record<string, unknown>>;
+    ingredientActions: Array<Record<string, unknown>>;
+  } {
+    const activeActions: Array<Record<string, unknown>> = [];
+    const ingredientActions: Array<Record<string, unknown>> = [];
+    const visited = new Set<string>();
+
+    try {
+      // Get the full manifest store JSON to access all manifests
+      const manifestStore = reader.json() as {
+        manifests?: Record<string, {
+          assertions?: Array<{
+            label?: string;
+            data?: {
+              actions?: Array<Record<string, unknown>>;
+            };
+            [key: string]: unknown;
+          }>;
+          ingredients?: Array<{
+            active_manifest?: string;
+            [key: string]: unknown;
+          }>;
+          [key: string]: unknown;
+        }>;
+        active_manifest?: string;
+        activeManifest?: string;
+        [key: string]: unknown;
+      };
+
+      if (!manifestStore?.manifests) {
+        return { activeActions, ingredientActions };
+      }
+
+      const manifests = manifestStore.manifests;
+      const activeManifestLabel = manifestStore.active_manifest || manifestStore.activeManifest;
+
+      // Recursive function to extract actions from a manifest and its ingredients
+      const extractActionsFromManifest = (manifestLabel: string, isIngredient: boolean = false): void => {
+        if (visited.has(manifestLabel)) {
+          return; // Avoid cycles
+        }
+        visited.add(manifestLabel);
+
+        const manifest = manifests[manifestLabel];
+        if (!manifest) {
+          return;
+        }
+
+        // Extract actions from this manifest
+        const actionsAssertion = manifest.assertions?.find((a) => 
+          a.label === 'c2pa.actions' || 
+          a.label === 'c2pa.actions.v2' ||
+          (a.data && typeof a.data === 'object' && 'actions' in (a.data as Record<string, unknown>))
+        ) as { data?: { actions?: Array<Record<string, unknown>> } } | undefined;
+
+        const actions = (actionsAssertion?.data?.actions || []) as Array<Record<string, unknown>>;
+
+        if (isIngredient) {
+          ingredientActions.push(...actions);
+        } else {
+          activeActions.push(...actions);
+        }
+
+        // Recursively process ingredients
+        const ingredients = manifest.ingredients || [];
+        for (const ingredient of ingredients) {
+          if (ingredient.active_manifest && typeof ingredient.active_manifest === 'string') {
+            extractActionsFromManifest(ingredient.active_manifest, true);
+          }
+        }
+      };
+
+      // Start with the active manifest
+      if (activeManifestLabel && typeof activeManifestLabel === 'string') {
+        extractActionsFromManifest(activeManifestLabel, false);
+      }
+    } catch (error) {
+      console.warn('⚠️ C2PA: Failed to extract ingredient actions:', error);
+    }
+
+    return { activeActions, ingredientActions };
+  }
+
   private getExtensionFromMimeType(mimeType: string): string {
     const mimeMap: Record<string, string> = {
       // Images
@@ -199,6 +295,9 @@ export class C2paReader {
         ) as { data?: { actions?: Array<Record<string, unknown>> } } | undefined;
         const actions = (actionsAssertion?.data?.actions || []) as Array<Record<string, unknown>>;
 
+        // Recursively extract actions from all ingredient manifests
+        const { activeActions, ingredientActions } = this.extractAllActions(reader);
+
         // Extract claim generator for tool detection
         const manifestData = activeManifest as Record<string, unknown>;
         const claimGenerator = (manifestData.claim_generator || manifestData.claimGenerator || '') as string;
@@ -221,7 +320,8 @@ export class C2paReader {
           summary,
           formatSupport,
           // Additional data for compound flag generation
-          actions,
+          actions: activeActions.length > 0 ? activeActions : actions, // Use extracted actions if available
+          ingredientActions, // Actions from all ingredient manifests
           claimGenerator,
           signatureInfo: (activeManifest.signature_info || manifestData.signatureInfo) as Record<string, unknown> | undefined
         };

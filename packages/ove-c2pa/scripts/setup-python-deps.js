@@ -440,10 +440,10 @@ async function main() {
     }
   }
 
-  console.log('📦 Installing c2pie in virtual environment...');
+  console.log('📦 Installing c2pie in editable mode from local development version...');
   try {
     await runCommand(venvPip, ['install', '-r', REQUIREMENTS_FILE], { stdio: 'inherit', shell: false });
-    console.log('✅ c2pie installed successfully!\n');
+    console.log('✅ c2pie installed successfully in editable mode!\n');
   } catch (error) {
     console.error('❌ Failed to install c2pie.');
     console.error('   Install manually:');

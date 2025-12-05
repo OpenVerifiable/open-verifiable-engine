@@ -35,8 +35,11 @@ export class PresentationHandler {
   createPresentationRequest(
     credentialTypes: string[],
     selectiveClaims?: Record<string, string[]>,
-    verifierDid = 'did:ove:verifier'
+    verifierDid?: string
   ): PresentationRequest {
+    // Use provided verifierDid, or generate deterministic did:key for verifier
+    // In production, this should come from configuration
+    const finalVerifierDid = verifierDid || (process.env.OVE_VERIFIER_DID || 'did:key:z6Mkverifier');
     return {
       id: randomUUID(),
       type: 'SelectiveDisclosure',
@@ -44,7 +47,7 @@ export class PresentationHandler {
         credentialType: type,
         requiredClaims: selectiveClaims?.[type],
       })),
-      verifier: verifierDid,
+      verifier: finalVerifierDid,
     };
   }
 

@@ -54,7 +54,7 @@ async function main() {
           filename: 'test.txt',
           mimeType: 'text/plain',
           size: 4,
-          entityId: 'did:ove:test',
+          entityId: 'did:key:z6Mktest',
         },
         created_time: new Date().toISOString(),
       };
@@ -123,7 +123,7 @@ async function main() {
         filename: 'test-didcomm.txt',
         mimeType: 'text/plain',
         size: 24,
-        entityId: 'did:ove:test-client',
+        entityId: 'did:key:z6Mktestclient',
       },
       created_time: new Date().toISOString(),
     };
@@ -187,6 +187,8 @@ async function main() {
 }
 
 main();
+
+
 
 
 

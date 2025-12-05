@@ -743,6 +743,15 @@ export class C2paSigner {
       // Get engine name from config or environment, defaulting to "Open Verifiable Engine"
       const engineName = this.getEngineName();
       
+      // Extract original filename from input asset for ingredient title
+      let originalFilename = 'input.pdf'; // Default fallback
+      if ('path' in inputAsset && inputAsset.path) {
+        originalFilename = path.basename(inputAsset.path);
+      } else if (manifestOptions.title) {
+        // Use title as fallback if no path available
+        originalFilename = manifestOptions.title;
+      }
+      
       // Prepare manifest options for Python script
       const manifestData = {
         title: manifestOptions.title || 'OpenVerifiable Manifest',
@@ -751,6 +760,8 @@ export class C2paSigner {
         instanceId: manifestOptions.instanceId || this.generateInstanceId(),
         format: 'application/pdf',
         copyrightYear: new Date().getFullYear().toString(),
+        // Pass original filename for ingredient title
+        originalFilename: originalFilename,
         // Include watermark options for TrustMark soft-binding
         watermarkId: manifestOptions.watermarkId,
         hasWatermark: manifestOptions.hasWatermark,
@@ -773,7 +784,8 @@ export class C2paSigner {
         outputPdfPath,
         keyPath,
         certPath,
-        manifestJsonPath
+        manifestJsonPath,
+        this.config.tsaUrl
       );
 
       // Read signed PDF
@@ -854,21 +866,43 @@ export class C2paSigner {
     outputPath: string,
     keyPath: string,
     certPath: string,
-    manifestJsonPath: string
+    manifestJsonPath: string,
+    tsaUrl?: string
   ): Promise<void> {
     return new Promise((resolve, reject) => {
+      const args = [
+        PYTHON_SCRIPT_PATH,
+        '--input', inputPath,
+        '--output', outputPath,
+        '--key', keyPath,
+        '--cert', certPath,
+        '--manifest', manifestJsonPath,
+      ];
+      
+      // Add TSA URL if provided
+      if (tsaUrl) {
+        args.push('--tsa-url', tsaUrl);
+      }
+      
+      // Add c2pie directory to PYTHONPATH so Python can import it
+      const currentDir = path.dirname(fileURLToPath(import.meta.url));
+      const c2piePath = path.resolve(currentDir, '../../../../open-verifiable-c2pie');
+      const existingPythonPath = process.env.PYTHONPATH || '';
+      const pythonPathEnv = existingPythonPath 
+        ? `${c2piePath}:${existingPythonPath}`
+        : c2piePath;
+
       const python = spawn(
         pythonPath,
-        [
-          PYTHON_SCRIPT_PATH,
-          '--input', inputPath,
-          '--output', outputPath,
-          '--key', keyPath,
-          '--cert', certPath,
-          '--manifest', manifestJsonPath,
-        ],
+        args,
         {
           stdio: ['ignore', 'pipe', 'pipe'],
+          // Pass TSA URL via environment variable as well (for backward compatibility)
+          env: {
+            ...process.env,
+            PYTHONPATH: pythonPathEnv,
+            ...(tsaUrl && { OVE_C2PA_TSA_URL: tsaUrl }),
+          },
         }
       );
 
@@ -876,15 +910,28 @@ export class C2paSigner {
       let stderr = '';
 
       python.stdout?.on('data', (data) => {
-        stdout += data.toString();
+        const output = data.toString();
+        stdout += output;
+        // Log stdout in real-time for debugging
+        console.log(`[Python stdout] ${output.trim()}`);
       });
 
       python.stderr?.on('data', (data) => {
-        stderr += data.toString();
+        const output = data.toString();
+        stderr += output;
+        // Log stderr in real-time for debugging (this includes our ingredient logging)
+        console.error(`[Python stderr] ${output.trim()}`);
       });
 
       python.on('close', (code) => {
         if (code === 0) {
+          // Log any remaining output on success
+          if (stdout.trim()) {
+            console.log(`[Python] Final stdout: ${stdout.trim()}`);
+          }
+          if (stderr.trim()) {
+            console.error(`[Python] Final stderr: ${stderr.trim()}`);
+          }
           resolve();
         } else {
           // Check if c2pie is missing

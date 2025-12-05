@@ -21,7 +21,7 @@
     "@mui/icons-material": "^5.15.0",
     "@mui/lab": "^5.0.0-alpha.154",
     "@mui/material": "^5.15.0",
-    "@open-verifiable/core": "workspace:*",
+    "@ove/studio-client": "workspace:*",
     "@open-verifiable/mock-registry": "workspace:*",
     "@rjsf/core": "^5.7.0",
     "@rjsf/mui": "^5.7.0",

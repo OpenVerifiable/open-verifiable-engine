@@ -2,9 +2,11 @@
 
 **Goal**: Enable platforms, developers, and apps to integrate OriginVault verification.
 
-**Status**: 🟡 ~30% Complete
+**Status**: 🟡 ~60% Complete
 
 **Dependencies**: EPIC 1, EPIC 4
+
+**Note**: Core SDK functionality exists in `@ove/engine-core` package. This epic focuses on creating a developer-friendly wrapper with authentication and additional tooling.
 
 ---
 
@@ -13,12 +15,19 @@
 
 ### Story 9.1 — JS SDK Package
 *   **As a developer**, I want a JavaScript SDK for OriginVault.
+*   **Status**: ✅ **Core functionality exists in `@ove/engine-core`**
 *   **Acceptance Criteria**:
-    *   Package: `@openverifiable/sdk`
-    *   Methods: `verifyAsset()`, `verifyCreator()`, `uploadAsset()`
-    *   TypeScript types included
-    *   Browser and Node.js support
-    *   **Code Location**: `packages/ove-sdk/`
+    *   ✅ Package: `@ove/engine-core` provides `Engine` class with:
+        *   ✅ `ingest()` - Upload and process assets
+        *   ✅ `analyze()` - Analyze without storing
+        *   ✅ `verify()` - Verify asset by hash
+        *   ✅ `getAsset()` - Retrieve asset by hash
+    *   ⏳ Package: `@openverifiable/sdk` wrapper (thin layer + auth)
+    *   ✅ TypeScript types included
+    *   ✅ Browser and Node.js support
+    *   **Code Location**: 
+        *   ✅ Core: `packages/ove-engine-core/`
+        *   ⏳ Wrapper: `packages/ove-sdk/` (to be created)
 
 ### Story 9.2 — SDK Authentication
 *   **As a developer**, I want to authenticate SDK calls.
@@ -40,16 +49,22 @@
 ---
 
 ## 🔍 Story Group B: CLI Verifier
-**Target Package**: `packages/ove-cli/`
+**Target Package**: `open-verifiable-id-cli` (separate repo)
 
 ### Story 9.4 — CLI Verifier Tool
 *   **As a developer**, I want a CLI tool for verification.
+*   **Status**: ✅ **Engine management CLI exists**, ⏳ **Verification commands pending**
 *   **Acceptance Criteria**:
-    *   Command: `ove verify <hash>`
-    *   Command: `ove verify-creator <did>`
-    *   JSON output option
-    *   Human-readable output option
-    *   **Code Location**: `packages/ove-cli/src/commands/verify.ts`
+    *   ✅ Engine management: `ove init`, `ove start`, `ove stop`, `ove status`
+    *   ✅ Identity operations: `ove identity did:create`, `ove identity vc:issue`
+    *   ⏳ Command: `ove verify <hash>`
+    *   ⏳ Command: `ove verify-creator <did>`
+    *   ⏳ JSON output option
+    *   ⏳ Human-readable output option
+    *   **Code Location**: 
+        *   ✅ Engine management: `open-verifiable-id-cli/src/commands/engine/`
+        *   ✅ Identity: `open-verifiable-id-cli/src/commands/identity.ts`
+        *   ⏳ Verification: `open-verifiable-id-cli/src/commands/verify.ts` (to be added)
 
 ### Story 9.5 — CLI Configuration
 *   **As a developer**, I want to configure the CLI.
@@ -136,7 +151,23 @@
 
 ## 📝 Notes
 
-- **SDK First**: SDK is the primary integration method
-- **CLI Secondary**: CLI for developers and automation
+- **SDK Core Exists**: `@ove/engine-core` provides all core functionality (ingest, analyze, verify, getAsset)
+- **SDK Wrapper Needed**: Thin wrapper package `@openverifiable/sdk` with authentication layer
+- **CLI Exists**: `open-verifiable-id-cli` provides engine management and identity operations
+- **CLI Verification Pending**: Need to add `ove verify` commands to CLI
 - **Platform Guides**: Specific guides for major platforms
 - **Sandbox**: Safe environment for testing integrations
+
+## ✅ Current Implementation Status
+
+### Implemented
+- ✅ `@ove/engine-core` - Full SDK functionality (ingest, analyze, verify, getAsset)
+- ✅ `open-verifiable-id-cli` - Engine management and identity CLI
+- ✅ Basic verification endpoints (`/verify/:hash`, `/didcomm/verify`)
+
+### Pending
+- ⏳ `@openverifiable/sdk` - Thin wrapper with authentication
+- ⏳ CLI verification commands (`ove verify <hash>`)
+- ⏳ REST & GraphQL examples
+- ⏳ Platform integration guides
+- ⏳ Dev sandbox environment

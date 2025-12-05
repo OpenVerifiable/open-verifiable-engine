@@ -259,3 +259,80 @@ export const RelationshipStatusSchema = z.object({
 });
 
 export type RelationshipStatus = z.infer<typeof RelationshipStatusSchema>;
+
+// Presigned URL request/response messages
+export const PresignRequestMessageSchema = z.object({
+  type: z.literal('https://openverifiable.org/presign/1.0/request'),
+  id: z.string(),
+  body: z.object({
+    fileName: z.string(),
+    mimeType: z.string(),
+    contentLength: z.number().optional(),
+    expiresIn: z.number().optional().default(3600),
+  }),
+  from: z.string().optional(),
+  to: z.string().optional(),
+  created_time: z.string().optional(),
+});
+
+export type PresignRequestMessage = z.infer<typeof PresignRequestMessageSchema>;
+
+export const PresignResponseMessageSchema = z.object({
+  type: z.literal('https://openverifiable.org/presign/1.0/response'),
+  id: z.string(),
+  body: z.object({
+    status: z.enum(['success', 'error']),
+    uploadUrl: z.string().optional(),
+    objectKey: z.string().optional(),
+    expiresIn: z.number().optional(),
+    error: z.string().optional(),
+    code: z.string().optional(),
+  }),
+  from: z.string().optional(),
+  to: z.string().optional(),
+  created_time: z.string().optional(),
+});
+
+export type PresignResponseMessage = z.infer<typeof PresignResponseMessageSchema>;
+
+// Content list request/response messages
+export const ContentListRequestMessageSchema = z.object({
+  type: z.literal('https://openverifiable.org/content/1.0/list-request'),
+  id: z.string(),
+  body: z.object({
+    limit: z.number().min(1).max(100).optional().default(50),
+    offset: z.number().min(0).optional().default(0),
+  }),
+  from: z.string().optional(),
+  to: z.string().optional(),
+  created_time: z.string().optional(),
+});
+
+export type ContentListRequestMessage = z.infer<typeof ContentListRequestMessageSchema>;
+
+export const ContentListResponseMessageSchema = z.object({
+  type: z.literal('https://openverifiable.org/content/1.0/list-response'),
+  id: z.string(),
+  body: z.object({
+    status: z.enum(['success', 'error']),
+    items: z.array(z.object({
+      contentHash: z.string(),
+      contentHashMnemonic: z.string().optional(),
+      registeredAt: z.string(),
+      storageUri: z.string(),
+      c2paPresent: z.boolean(),
+      mimeType: z.string().optional(),
+      dlrId: z.string().optional(),
+    })).optional(),
+    total: z.number().optional(),
+    limit: z.number().optional(),
+    offset: z.number().optional(),
+    error: z.string().optional(),
+    code: z.string().optional(),
+  }),
+  from: z.string().optional(),
+  to: z.string().optional(),
+  created_time: z.string().optional(),
+});
+
+export type ContentListResponseMessage = z.infer<typeof ContentListResponseMessageSchema>;

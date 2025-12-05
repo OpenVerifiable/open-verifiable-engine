@@ -13,7 +13,7 @@ import {
   Gavel as GavelIcon,
   Person as PersonIcon
 } from '@mui/icons-material';
-import { UserContext } from '@open-verifiable/core';
+import { UserContext } from '@ove/studio-client';
 
 interface ContextSwitcherProps {
   context: UserContext;

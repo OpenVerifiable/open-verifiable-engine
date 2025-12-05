@@ -1,5 +1,6 @@
 import type { Pool } from 'pg';
 import { AccessCredentialBuilder, type AccessCredential } from '@ove/vc';
+import { generateDidKeyFromUserId } from '../utils/did-key-generator.js';
 
 export interface Tenant {
   id: string;
@@ -198,9 +199,10 @@ export class TenantService {
     capabilities: Array<'upload' | 'verify' | 'delete' | 'sign' | 'manage' | 'read'> = ['read'],
     expiresAt?: string
   ): AccessCredential {
-    // Convert userId to DID format (assuming did:web or did:ove format)
+    // Convert userId to DID format
     // In production, this should resolve the actual DID from the user's identity
-    const userDid = userId.startsWith('did:') ? userId : `did:ove:user:${userId}`;
+    // For now, generate a deterministic did:key from the user ID
+    const userDid = userId.startsWith('did:') ? userId : generateDidKeyFromUserId(userId);
     
     const builder = new AccessCredentialBuilder();
     return builder.createAccessCredential(

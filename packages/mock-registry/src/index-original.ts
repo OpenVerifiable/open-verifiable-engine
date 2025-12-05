@@ -1,31 +1,31 @@
 // Original mock registry implementation backed up
 // This preserves the original structure while we implement the new multi-industry version
 
-import { ResourceResolver, ResolvedResource } from '@open-verifiable/core';
+import { ResourceResolver, ResolvedResource } from '@ove/studio-client';
 import logo from './logo.png';
 
 // Import theme data
-import themeDefaultLight from './data/theme-default-light.vc.json';
-import themeCorporateBlue from './data/theme-corporate-blue.vc.json';
-import themeDarkModern from './data/theme-dark-modern.vc.json';
-import themeForestGreen from './data/theme-forest-green.vc.json';
-import themeOceanDeep from './data/theme-ocean-deep.vc.json';
-import themeSunsetWarm from './data/theme-sunset-warm.vc.json';
+import themeDefaultLight from './data/theme-default-light.vc.json' with { type: 'json' };
+import themeCorporateBlue from './data/theme-corporate-blue.vc.json' with { type: 'json' };
+import themeDarkModern from './data/theme-dark-modern.vc.json' with { type: 'json' };
+import themeForestGreen from './data/theme-forest-green.vc.json' with { type: 'json' };
+import themeOceanDeep from './data/theme-ocean-deep.vc.json' with { type: 'json' };
+import themeSunsetWarm from './data/theme-sunset-warm.vc.json' with { type: 'json' };
 
 // Import modular theme data
-import themeSunsetWarmModular from './data/theme-sunset-warm-modular.vc.json';
+import themeSunsetWarmModular from './data/theme-sunset-warm-modular.vc.json' with { type: 'json' };
 
 // Import component registry theme
-import componentRegistryTheme from './data/component-registry-theme.vc.json';
+import componentRegistryTheme from './data/component-registry-theme.vc.json' with { type: 'json' };
 
 // Import configuration data
-import typographySunsetWarm from './data/typography-sunset-warm.vc.json';
-import navigationSunsetWarm from './data/navigation-sunset-warm.vc.json';
-import colorPaletteSunsetWarm from './data/color-palette-sunset-warm.vc.json';
+import typographySunsetWarm from './data/typography-sunset-warm.vc.json' with { type: 'json' };
+import navigationSunsetWarm from './data/navigation-sunset-warm.vc.json' with { type: 'json' };
+import colorPaletteSunsetWarm from './data/color-palette-sunset-warm.vc.json' with { type: 'json' };
 
 // Import self-verification credentials
-import openverifiableWebappCredential from './data/openverifiable-webapp-credential.json';
-import openverifiableSnapshotCredential from './data/openverifiable-snapshot-credential.json';
+import openverifiableWebappCredential from './data/openverifiable-webapp-credential.json' with { type: 'json' };
+import openverifiableSnapshotCredential from './data/openverifiable-snapshot-credential.json' with { type: 'json' };
 
 export interface ResolverMetadata {
   name: string;

@@ -3,7 +3,7 @@ import { MockResolver } from '../src/index.js';
 import slugRegistry from '../src/data/SlugRegistry@v1.json';
 import schemasIndex from '../src/data/SchemasIndex@v1.json';
 import pageHome from '../src/data/page-home.vc.json';
-import { loadSlugRegistry, loadPageBundle } from '@open-verifiable/core';
+import { loadSlugRegistry, loadPageBundle } from '@ove/studio-client';
 
 describe('PageBundle loading', () => {
   it('loads a page bundle for home', async () => {

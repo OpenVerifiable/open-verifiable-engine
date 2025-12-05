@@ -58,7 +58,7 @@ Added presigned URL methods:
 ```json
 {
   "objectKey": "uploads/tenant/user/123-test.jpg",
-  "entityId": "did:ove:user:123",
+  "entityId": "did:key:z6Mkuser123",
   "clientC2paHash": "optional-hash-for-verification"
 }
 ```
@@ -165,6 +165,8 @@ npm test -- presigned-upload.test.ts
 ✅ Documentation created
 
 Ready for testing! 🚀
+
+
 
 
 

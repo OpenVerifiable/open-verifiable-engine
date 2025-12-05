@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
-import { Box, Typography, Container, Chip, CircularProgress, Alert, Button } from '@mui/material';
-import { Lock, Upload, ArrowBack } from '@mui/icons-material';
+import { Box, Typography, Container, Chip, CircularProgress, Alert, Button, Paper, IconButton } from '@mui/material';
+import { Lock, Upload, ArrowBack, ContentCopy } from '@mui/icons-material';
 import { VerificationResult } from '../components/VerificationResult.js';
 import { useDIDComm } from '../hooks/useDIDComm.js';
 import type { RiskFlag } from '@ove/schemas';
+import { hashToMnemonic } from '../lib/hash-mnemonic.js';
+import { FeedbackWidget } from '../components/FeedbackWidget.js';
 
 interface VerifyData {
   assetHash: string;
@@ -23,9 +25,8 @@ export const VerifyPage = () => {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
-  // DIDComm secure messaging is enabled by default
-  const useDIDCommMessaging = (import.meta.env.VITE_USE_DIDCOMM ?? 'true') !== 'false';
-  const { client: didcommClient, isReady: didcommReady } = useDIDComm(useDIDCommMessaging);
+  // Always use DIDComm - no HTTP fallback
+  const { client: didcommClient, isReady: didcommReady } = useDIDComm(true);
   const baseUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
   // Check if we have analysis results from navigation state
@@ -53,8 +54,8 @@ export const VerifyPage = () => {
       try {
         let verifyData: VerifyData;
 
-        // Use DIDComm if enabled and ready
-        if (useDIDCommMessaging && didcommReady && didcommClient) {
+        // Always use DIDComm
+        if (didcommReady && didcommClient) {
           console.log('Using DIDComm secure messaging for verification');
           const result = await didcommClient.verifyHash(hash);
           verifyData = {
@@ -96,19 +97,19 @@ export const VerifyPage = () => {
     };
 
     // Wait for DIDComm to be ready if enabled
-    if (useDIDCommMessaging && !didcommReady) {
+    if (!didcommReady) {
       return; // Will retry when didcommReady becomes true
     }
 
     fetchData();
-  }, [hash, useDIDCommMessaging, didcommReady, didcommClient, baseUrl, wasAnalyzed, analysisResult]);
+  }, [hash, didcommReady, didcommClient, baseUrl, wasAnalyzed, analysisResult]);
 
   if (loading) {
     return (
       <Container maxWidth="md" sx={{ py: 4 }}>
         <Box sx={{ textAlign: 'center' }}>
           <CircularProgress sx={{ mb: 2 }} />
-          {useDIDCommMessaging && !didcommReady ? (
+          {!didcommReady ? (
             <>
               <Typography variant="body1" gutterBottom>
                 🔐 Initializing secure DIDComm messaging...
@@ -150,7 +151,7 @@ export const VerifyPage = () => {
             Asset Verification
           </Typography>
         </Box>
-        {useDIDCommMessaging && didcommReady && (
+        {didcommReady && (
           <Chip icon={<Lock />} label="Encrypted" color="success" size="small" />
         )}
       </Box>
@@ -159,6 +160,97 @@ export const VerifyPage = () => {
           This file was analyzed but is not stored in the registry. Results are based on current analysis.
         </Alert>
       )}
+      
+      {/* Content Hash & Mnemonic Display */}
+      <Paper
+        elevation={2}
+        sx={{
+          mb: 3,
+          p: 3,
+          borderRadius: 2,
+          bgcolor: 'background.paper',
+          border: '1px solid',
+          borderColor: 'divider',
+        }}
+      >
+        <Typography variant="h6" sx={{ mb: 2, fontWeight: 600 }}>
+          Content Identifier
+        </Typography>
+        
+        {/* Hash Display */}
+        <Box sx={{ mb: 2 }}>
+          <Typography variant="subtitle2" color="text.secondary" sx={{ mb: 1 }}>
+            SHA-256 Hash
+          </Typography>
+          <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap' }}>
+            <Chip
+              label={data.assetHash}
+              sx={{
+                fontFamily: 'monospace',
+                fontSize: '0.75rem',
+                maxWidth: '100%',
+                wordBreak: 'break-all',
+              }}
+            />
+            <IconButton
+              size="small"
+              onClick={() => {
+                navigator.clipboard.writeText(data.assetHash);
+                alert('Hash copied to clipboard!');
+              }}
+              title="Copy hash"
+            >
+              <ContentCopy fontSize="small" />
+            </IconButton>
+          </Box>
+        </Box>
+
+        {/* Mnemonic Display */}
+        <Box>
+          <Typography variant="subtitle2" color="text.secondary" sx={{ mb: 1 }}>
+            Mnemonic Phrase (24 words)
+          </Typography>
+          <Box sx={{ display: 'flex', gap: 1, alignItems: 'flex-start', flexWrap: 'wrap' }}>
+            <Paper
+              variant="outlined"
+              sx={{
+                p: 1.5,
+                flex: 1,
+                minWidth: '200px',
+                bgcolor: 'action.hover',
+                borderRadius: 1,
+              }}
+            >
+              <Typography
+                variant="body2"
+                sx={{
+                  fontFamily: 'monospace',
+                  fontSize: '0.85rem',
+                  lineHeight: 1.6,
+                  wordBreak: 'break-word',
+                }}
+              >
+                {hashToMnemonic(data.assetHash)}
+              </Typography>
+            </Paper>
+            <IconButton
+              size="small"
+              onClick={() => {
+                const mnemonic = hashToMnemonic(data.assetHash);
+                navigator.clipboard.writeText(mnemonic);
+                alert('Mnemonic phrase copied to clipboard!');
+              }}
+              title="Copy mnemonic"
+            >
+              <ContentCopy fontSize="small" />
+            </IconButton>
+          </Box>
+          <Typography variant="caption" color="text.secondary" sx={{ mt: 1, display: 'block' }}>
+            You can use this memorable phrase to identify and query this content instead of the hash.
+          </Typography>
+        </Box>
+      </Paper>
+
       <VerificationResult 
         hash={data.assetHash}
         c2paPresent={data.c2paPresent}
@@ -170,7 +262,7 @@ export const VerifyPage = () => {
           Some metadata is encrypted and requires authorized access.
         </Alert>
       )}
-      <Box sx={{ mt: 3, textAlign: 'center' }}>
+      <Box sx={{ mt: 3, textAlign: 'center', display: 'flex', flexDirection: 'column', gap: 2 }}>
         <Button
           variant="outlined"
           startIcon={<Upload />}
@@ -179,6 +271,17 @@ export const VerifyPage = () => {
         >
           Upload Another File
         </Button>
+        <Box>
+          <FeedbackWidget
+            type="verification"
+            contextMetadata={{
+              assetHash: data.assetHash,
+              c2paPresent: data.c2paPresent,
+              flags: data.flags,
+              encrypted: data.encrypted
+            }}
+          />
+        </Box>
       </Box>
     </Container>
   );

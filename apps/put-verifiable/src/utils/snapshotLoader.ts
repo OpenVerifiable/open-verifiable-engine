@@ -7,7 +7,7 @@ import {
   parseSnapshot, 
   validateSnapshot, 
   createSnapshotValidator 
-} from '@open-verifiable/core';
+} from '@ove/studio-client';
 import { getSharedResolver } from './resolver';
 
 // Import mock registry data

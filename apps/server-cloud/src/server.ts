@@ -6,6 +6,7 @@ import { join } from 'path';
 import { homedir } from 'os';
 import { BasicMessageEventTypes, BasicMessageRole } from '@credo-ts/core';
 import { initializeConfig, getConfig, ConfigKeys } from './config.js';
+import { generateAnonymousDidKey } from '@ove/storage/src/utils/did-key-generator.js';
 
 // ES module equivalent of __dirname
 const __filename = fileURLToPath(import.meta.url);
@@ -76,17 +77,49 @@ async function getNgrokAuthtoken(): Promise<string | null> {
   return null;
 }
 
-// Start ngrok tunnels in dev mode if OVE_PUBLIC_ENDPOINT is not set
+// Start ngrok tunnels in dev mode
+// Ngrok will start if:
+// 1. Not in production mode
+// 2. NGROK_AUTO_START is not explicitly set to 'false'
+// 3. OVE_PUBLIC_ENDPOINT is not set OR NGROK_FORCE_START is 'true'
 let ngrokTunnel: any = null;
 let ngrokFrontendTunnel: any = null;
 let ngrokS3Tunnel: any = null;
 let ngrokLogtoTunnel: any = null;
+let ngrokStudioTunnel: any = null;
 const nodeEnv = await cfg(ConfigKeys.NODE_ENV, 'development');
 const publicEndpoint = await cfg(ConfigKeys.OVE_PUBLIC_ENDPOINT, '');
+const ngrokAutoStart = await cfg('NGROK_AUTO_START', 'true');
+const ngrokForceStart = await cfg('NGROK_FORCE_START', 'false');
 
-if (nodeEnv !== 'production' && !publicEndpoint) {
+// Check if any NGROK domain variables are configured
+const ngrokDomain = await cfg(ConfigKeys.NGROK_DOMAIN, '');
+const ngrokFrontendDomain = await cfg(ConfigKeys.NGROK_FRONTEND_DOMAIN, '');
+const ngrokS3Domain = await cfg('NGROK_S3_DOMAIN', '');
+const ngrokLogtoDomain = await cfg('NGROK_LOGTO_DOMAIN', '');
+const ngrokStudioDomain = await cfg(ConfigKeys.NGROK_STUDIO_DOMAIN, '');
+
+const hasNgrokDomains = !!(ngrokDomain || ngrokFrontendDomain || ngrokS3Domain || ngrokLogtoDomain || ngrokStudioDomain);
+
+// Start ngrok if:
+// 1. Not in production
+// 2. NGROK_AUTO_START is not explicitly false
+// 3. Either:
+//    - No publicEndpoint is set (normal case), OR
+//    - NGROK_FORCE_START is true, OR
+//    - Any NGROK_*_DOMAIN variables are configured (user wants specific domains)
+const shouldStartNgrok = nodeEnv !== 'production' && 
+                         ngrokAutoStart !== 'false' && 
+                         (!publicEndpoint || ngrokForceStart === 'true' || hasNgrokDomains);
+
+if (shouldStartNgrok) {
   try {
     console.log('🔄 Starting ngrok tunnels...');
+    if (publicEndpoint && !ngrokForceStart && hasNgrokDomains) {
+      console.log(`   ℹ️  OVE_PUBLIC_ENDPOINT is set (${publicEndpoint}), but NGROK domains are configured, so starting ngrok tunnels`);
+    } else if (publicEndpoint && ngrokForceStart === 'true') {
+      console.log(`   ℹ️  OVE_PUBLIC_ENDPOINT is set (${publicEndpoint}), but NGROK_FORCE_START=true, so starting ngrok anyway`);
+    }
     const ngrok = await import('@ngrok/ngrok');
     
     // Get authtoken from Vault, env var, or config file
@@ -252,13 +285,13 @@ if (nodeEnv !== 'production' && !publicEndpoint) {
       }
     }
     
-    // Start S3/MinIO tunnel (port 8333) - optional, controlled by env var
+    // Start S3/SeaweedFS tunnel (port 8333) - optional, controlled by env var
     const tunnelS3 = await cfg('NGROK_TUNNEL_S3', 'true');
     if (tunnelS3 !== 'false') {
       try {
-        console.log('   🔌 Starting S3/MinIO tunnel (port 8333)...');
+        console.log('   🔌 Starting S3/SeaweedFS tunnel (port 8333)...');
         const s3Options: any = {
-          addr: 8333,
+          addr: 8333,  // Direct S3 port
           authtoken: authtoken,
         };
         
@@ -268,11 +301,24 @@ if (nodeEnv !== 'production' && !publicEndpoint) {
           console.log(`   Using static S3 ngrok domain: ${s3Domain}`);
         }
         
+        // Add CORS response headers via ngrok (paid plan feature)
+        // This ensures CORS headers are present even if SeaweedFS doesn't return them
+        s3Options.responseHeaders = {
+          'Access-Control-Allow-Origin': '*',
+          'Access-Control-Allow-Methods': 'GET, PUT, POST, DELETE, HEAD, OPTIONS',
+          'Access-Control-Allow-Headers': '*',
+          'Access-Control-Expose-Headers': 'ETag, x-amz-server-side-encryption, x-amz-request-id, x-amz-id-2',
+          'Access-Control-Max-Age': '3600',
+        };
+        console.log('   🔧 Configuring CORS headers via ngrok (paid plan feature)');
+        
         ngrokS3Tunnel = await ngrok.connect(s3Options);
         const s3Url = ngrokS3Tunnel.url();
         process.env.OVE_S3_ENDPOINT = s3Url;
-        console.log(`   ✅ S3/MinIO tunnel: ${s3Url}`);
+        console.log(`   ✅ S3/SeaweedFS tunnel: ${s3Url}`);
         console.log(`   📝 OVE_S3_ENDPOINT set to: ${s3Url}`);
+        console.log(`   ⚠️  IMPORTANT: If CORS errors persist, ensure SeaweedFS CORS is configured`);
+        console.log(`      (via -allowedOrigins flag or S3 API PutBucketCorsCommand)`);
       } catch (s3Error: any) {
         console.warn('   ⚠️  Failed to start S3 tunnel:', s3Error?.message || s3Error);
         console.warn('   💡 S3 will use localhost:8333 (may not work through ngrok)');
@@ -323,6 +369,33 @@ if (nodeEnv !== 'production' && !publicEndpoint) {
       }
     }
     
+    // Start Cheqd Studio tunnel (port 3003) - optional, controlled by env var
+    const tunnelStudio = await cfg('NGROK_TUNNEL_STUDIO', 'true');
+    if (tunnelStudio !== 'false') {
+      try {
+        console.log('   🔌 Starting Cheqd Studio tunnel (port 3003)...');
+        const studioOptions: any = {
+          addr: 3003,
+          authtoken: authtoken,
+        };
+        
+        const studioDomain = await cfg(ConfigKeys.NGROK_STUDIO_DOMAIN, '');
+        if (studioDomain) {
+          studioOptions.domain = studioDomain;
+          console.log(`   Using static Studio ngrok domain: ${studioDomain}`);
+        }
+        
+        ngrokStudioTunnel = await ngrok.connect(studioOptions);
+        const studioUrl = ngrokStudioTunnel.url();
+        process.env.CHEQD_STUDIO_URL = studioUrl;
+        console.log(`   ✅ Cheqd Studio tunnel: ${studioUrl}`);
+        console.log(`   📝 CHEQD_STUDIO_URL set to: ${studioUrl}`);
+      } catch (studioError: any) {
+        console.warn('   ⚠️  Failed to start Studio tunnel:', studioError?.message || studioError);
+        console.warn('   💡 Studio will use localhost:3003 (may not work through ngrok)');
+      }
+    }
+    
     const backendUrl = ngrokTunnel.url();
     console.log(`✅ ngrok tunnels established:`);
     console.log(`   Backend API:  ${backendUrl}`);
@@ -331,14 +404,20 @@ if (nodeEnv !== 'production' && !publicEndpoint) {
       console.log(`   Frontend UI:  ${ngrokFrontendTunnel.url()}`);
     }
     if (ngrokS3Tunnel) {
-      console.log(`   S3/MinIO:     ${ngrokS3Tunnel.url()}`);
+      console.log(`   S3/SeaweedFS:     ${ngrokS3Tunnel.url()}`);
     }
     if (ngrokLogtoTunnel) {
       console.log(`   Logto OIDC:   ${ngrokLogtoTunnel.url()}`);
     }
+    if (ngrokStudioTunnel) {
+      console.log(`   Cheqd Studio: ${ngrokStudioTunnel.url()}`);
+    }
     console.log(`   OVE_PUBLIC_ENDPOINT set to: ${backendUrl}`);
     if (ngrokS3Tunnel) {
       console.log(`   OVE_S3_ENDPOINT set to: ${ngrokS3Tunnel.url()}`);
+    }
+    if (ngrokStudioTunnel) {
+      console.log(`   CHEQD_STUDIO_URL set to: ${ngrokStudioTunnel.url()}`);
     }
     console.log(`   ⚠️  IMPORTANT: Free ngrok accounts show a browser warning page.`);
     console.log(`   ⚠️  Clients must add header: 'ngrok-skip-browser-warning': 'true'`);
@@ -368,6 +447,18 @@ if (nodeEnv !== 'production' && !publicEndpoint) {
       }
     }
   }
+} else {
+  // Log why ngrok is not starting
+  if (nodeEnv === 'production') {
+    console.log('ℹ️  Ngrok tunnels disabled in production mode');
+  } else if (ngrokAutoStart === 'false') {
+    console.log('ℹ️  Ngrok tunnels disabled (NGROK_AUTO_START=false)');
+  } else if (publicEndpoint && ngrokForceStart !== 'true' && !hasNgrokDomains) {
+    console.log(`ℹ️  Ngrok tunnels skipped (OVE_PUBLIC_ENDPOINT is set: ${publicEndpoint})`);
+    console.log('   💡 To start ngrok tunnels:');
+    console.log('      - Set NGROK_FORCE_START=true, OR');
+    console.log('      - Configure NGROK_*_DOMAIN variables (NGROK_DOMAIN, NGROK_FRONTEND_DOMAIN, etc.)');
+  }
 }
 
 import Fastify, { FastifyInstance } from 'fastify';
@@ -378,16 +469,26 @@ import cors from '@fastify/cors';
 import { DataSource } from 'typeorm';
 import { Entities } from '@veramo/data-store';
 import { Engine } from '@ove/engine-core';
-import { S3Adapter, PostgresAdapter } from '@ove/storage';
+import { S3Adapter, PostgresAdapter, mnemonicToHash, looksLikeMnemonic, normalizeMnemonic, isValidMnemonic, IndexService, ObjectStorageService } from '@ove/storage';
 import { validateMimeType, DEFAULT_MAX_FILE_SIZE } from './middleware/validation.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { DIDCommService } from './services/didcomm-service.js';
 import { didcommAuthMiddleware, packDIDCommResponse } from './middleware/didcomm.js';
 import { handleRelationshipInit, isRelationshipMessage } from './middleware/relationship.js';
+import { DIDCommMessageRouter } from './middleware/didcomm-router.js';
+import {
+  handleRelationshipInit as handleRelationshipInitHandler,
+  handlePresignRequest,
+  handleIngestRequest,
+  handleVerifyRequest,
+  handleContentListRequest,
+} from './handlers/didcomm-handlers.js';
 import { RelationshipCleanupJob } from './jobs/cleanup-relationships.js';
 import { registerSchemaRoutes } from './routes/schemas.js';
 import { registerRegistryRoutes } from './routes/registries.js';
 import { registerAPIRoutes } from './routes/api.js';
+import { registerDuplicateRoutes } from './routes/duplicates.js';
+import { registerAdobeCCAssetsWebhookRoutes } from './routes/adobe-cc-assets-webhook.js';
 import { RegistryService } from '@ove/storage';
 import { SchemaRegistry } from '@ove/schemas';
 import { Readable } from 'stream';
@@ -583,14 +684,22 @@ fastify.addContentTypeParser(
 const s3Config = {
   endpoint: await cfg(ConfigKeys.OVE_S3_ENDPOINT, 'http://localhost:8333'),
   region: 'us-east-1',
-  accessKeyId: await cfg(ConfigKeys.OVE_S3_ACCESS_KEY, 'minioadmin'),
-  secretAccessKey: await cfg(ConfigKeys.OVE_S3_SECRET_KEY, 'minioadmin', true),
+  accessKeyId: await cfg(ConfigKeys.OVE_S3_ACCESS_KEY, ''),
+  secretAccessKey: await cfg(ConfigKeys.OVE_S3_SECRET_KEY, '', true),
   bucket: await cfg(ConfigKeys.OVE_S3_BUCKET, 'uploads')
 };
+
+if (!s3Config.accessKeyId || !s3Config.secretAccessKey) {
+  fastify.log.error('❌ S3 credentials not configured. Set OVE_S3_ACCESS_KEY and OVE_S3_SECRET_KEY in Vault or environment.');
+  throw new Error('S3 credentials required');
+}
+
 const s3 = new S3Adapter(s3Config);
 
 // Initialize S3 bucket if it doesn't exist
+console.log('🪣 Initializing S3 storage...');
 await s3.init();
+console.log(`✅ S3 storage initialized (bucket: ${s3Config.bucket})`);
 
 const dbUrl = await cfg(ConfigKeys.OVE_DB_URL, 'postgres://postgres:password@localhost:5432/originvault', true);
 const db = new PostgresAdapter(dbUrl);
@@ -610,6 +719,82 @@ const dbConnection = new DataSource({
 
 // Initialize DataSource
 await dbConnection.initialize();
+
+/**
+ * Get issuer DID for anchoring proofs
+ * Priority:
+ * 1. ISSUER_DID from .ove-config.json (set by ove-init)
+ * 2. ISSUER_DID from environment variables
+ * 3. TEST_ISSUER_DID from environment variables
+ * 4. OVE_SERVICE_DID from environment variables
+ * 5. CHEQD_DID from environment variables
+ * 6. serviceDid from DIDComm service (fallback, only if cheqd DID)
+ * 
+ * NOTE: This function must be defined BEFORE it's used (before Engine creation)
+ */
+async function getIssuerDid(serviceDid: string, logger: any): Promise<string> {
+  // Check .ove-config.json at engine root
+  const engineRoot = resolve(__dirname, '../../../');
+  const configPath = join(engineRoot, '.ove-config.json');
+  
+  if (existsSync(configPath)) {
+    try {
+      const configContent = readFileSync(configPath, 'utf-8');
+      const config = JSON.parse(configContent);
+      if (config.issuerDid) {
+        // Validate that it's a cheqd DID (Studio requires cheqd DIDs for anchoring)
+        if (config.issuerDid.startsWith('did:cheqd:')) {
+          logger.info(`✅ Using issuer DID from .ove-config.json: ${config.issuerDid}`);
+          return config.issuerDid;
+        } else {
+          logger.warn(`⚠️ Issuer DID from .ove-config.json is not a cheqd DID: ${config.issuerDid}`);
+          logger.warn(`⚠️ Studio API requires cheqd DIDs (did:cheqd:...) for anchoring`);
+        }
+      }
+    } catch (error) {
+      logger.warn(`⚠️ Failed to read .ove-config.json: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    }
+  }
+  
+  // Check Vault/config (in priority order)
+  // Only use DIDs that are cheqd DIDs (Studio requires cheqd DIDs for anchoring)
+  // Check process.env directly first (most common for .env files), then config
+  const issuerDid = process.env.ISSUER_DID || '';
+  const testIssuerDidEnv = process.env.TEST_ISSUER_DID || '';
+  const testIssuerDid = testIssuerDidEnv || await cfg(ConfigKeys.TEST_ISSUER_DID, '');
+  const oveServiceDid = await cfg(ConfigKeys.OVE_SERVICE_DID, '');
+  const cheqdDid = await cfg(ConfigKeys.CHEQD_DID, '');
+  
+  // Validate that DIDs are cheqd DIDs (check ISSUER_DID first as it's the most common name)
+  const validIssuerDid = [issuerDid, testIssuerDid, oveServiceDid, cheqdDid].find(
+    did => did && did.startsWith('did:cheqd:')
+  );
+  
+  if (validIssuerDid) {
+    logger.info(`✅ Using issuer DID from configuration: ${validIssuerDid}`);
+    return validIssuerDid;
+  }
+  
+  // Warn if non-cheqd DIDs were found
+  const nonCheqdDids = [issuerDid, testIssuerDid, oveServiceDid, cheqdDid].filter(
+    did => did && !did.startsWith('did:cheqd:')
+  );
+  if (nonCheqdDids.length > 0) {
+    logger.warn(`⚠️ Found non-cheqd DIDs in config (ignored): ${nonCheqdDids.join(', ')}`);
+    logger.warn(`⚠️ Studio API requires cheqd DIDs (did:cheqd:...) for anchoring`);
+  }
+  
+  // Don't fall back to serviceDid if it's not a cheqd DID (Studio requires cheqd DIDs for anchoring)
+  if (serviceDid && serviceDid.startsWith('did:cheqd:')) {
+    logger.info(`ℹ️ Using serviceDid as issuer DID: ${serviceDid}`);
+    return serviceDid;
+  }
+  
+  // If serviceDid is not a cheqd DID, return empty string to disable anchoring
+  logger.warn(`⚠️ Cannot use serviceDid ${serviceDid} as issuer DID: must be a cheqd DID (did:cheqd:...)`);
+  logger.warn(`⚠️ Anchoring will be disabled. Set ISSUER_DID, TEST_ISSUER_DID, OVE_SERVICE_DID, or CHEQD_DID to a cheqd DID to enable anchoring.`);
+  return '';
+}
 
     // Initialize Credo agent for VP-based API keys (if configured)
     let vpVerifier: import('@openverifiable/open-verifiable-id-sdk').CredoIssuer | undefined;
@@ -651,13 +836,18 @@ await dbConnection.initialize();
       fastify.log.info('Credo agent not initialized (encryption key not set)');
     }
 
+    // Get issuer DID early from config/env (without serviceDid fallback)
+    // We'll update it later if serviceDid provides a better option
+    const earlyIssuerDid = await getIssuerDid('', fastify.log);
+    
     // Initialize Engine with Studio config (only if URL provided)
-    // Move engine init here to pass credoAgent
+    // Pass issuerDid if available from config/env
     const engine = new Engine(s3, db, {
       cheqdStudioUrl: await cfg(ConfigKeys.CHEQD_STUDIO_URL, ''), // Falls back to LocalSigner if not set
       encryptionKey: await cfg(ConfigKeys.ENCRYPTION_KEY, '', true), // Optional for dev
       credoAgent: credoAgent,
-      pouCredentialDefinitionId: await cfg(ConfigKeys.POU_CRED_DEF_ID, '')
+      pouCredentialDefinitionId: await cfg(ConfigKeys.POU_CRED_DEF_ID, ''),
+      issuerDid: earlyIssuerDid || undefined // Pass issuer DID if available from config/env
     });
 
     // Check Python and c2pie availability for PDF signing
@@ -695,6 +885,22 @@ const { manager: didcommManager, serviceDid } = await didcommService.initialize(
 const veramoAgent = didcommService.getAgent(); // Get Veramo agent for direct unpacking
 fastify.log.info(`DIDComm service initialized with DID: ${serviceDid}`);
 
+// Get issuer DID for VC issuance (must be cheqd DID if using StudioSigner)
+// This must happen BEFORE creating the Engine so it can be passed to the constructor
+fastify.log.info(`[Server] Getting issuer DID for engine (serviceDid: ${serviceDid})`);
+const issuerDidForEngine = await getIssuerDid(serviceDid, fastify.log);
+fastify.log.info(`[Server] getIssuerDid returned: ${issuerDidForEngine || 'EMPTY'}`);
+
+// Update engine with issuer DID
+if (issuerDidForEngine) {
+  engine.issuerDid = issuerDidForEngine;
+  fastify.log.info(`✅ Engine issuer DID set to: ${issuerDidForEngine}`);
+  fastify.log.info(`[Server] Engine.issuerDid after assignment: ${engine.issuerDid}`);
+} else {
+  fastify.log.warn('⚠️ No cheqd issuer DID configured - VC issuance may fail if using StudioSigner');
+  fastify.log.warn(`[Server] Engine.issuerDid remains: ${engine.issuerDid || 'NOT SET'}`);
+}
+
 // Start relationship cleanup job
 const cleanupJob = new RelationshipCleanupJob(didcommManager, {
   inactiveDays: parseInt(await cfg(ConfigKeys.DIDCOMM_CLEANUP_DAYS, '30')),
@@ -727,6 +933,12 @@ await registerBrandingRoutes(fastify, db);
 import { registerEvidenceRoutes } from './routes/evidence.js';
 await registerEvidenceRoutes(fastify, engine, db);
 
+// Register feedback routes
+// Define logtoIssuer early so it's available for all routes that need it
+const logtoIssuer = process.env.LOGTO_ISSUER || process.env.LOGTO_ENDPOINT || 'http://localhost:3001';
+import { registerFeedbackRoutes } from './routes/feedback.js';
+await registerFeedbackRoutes(fastify, db, logtoIssuer);
+
 // Initialize and register schema registry routes
 const schemaRegistry = new SchemaRegistry();
 await schemaRegistry.loadSchemas();
@@ -736,56 +948,32 @@ await registerSchemaRoutes(fastify, schemaRegistry);
 const registryService = new RegistryService(db.getPool());
 await registerRegistryRoutes(fastify, registryService);
 
-/**
- * Get issuer DID for anchoring proofs
- * Priority:
- * 1. TEST_ISSUER_DID from .ove-config.json (set by ove-init)
- * 2. TEST_ISSUER_DID from environment variables
- * 3. OVE_SERVICE_DID from environment variables
- * 4. CHEQD_DID from environment variables
- * 5. serviceDid from DIDComm service (fallback)
- */
-async function getIssuerDid(serviceDid: string, logger: any): Promise<string> {
-  // Check .ove-config.json at engine root
-  const engineRoot = resolve(__dirname, '../../../');
-  const configPath = join(engineRoot, '.ove-config.json');
-  
-  if (existsSync(configPath)) {
-    try {
-      const configContent = readFileSync(configPath, 'utf-8');
-      const config = JSON.parse(configContent);
-      if (config.issuerDid) {
-        logger.info(`✅ Using issuer DID from .ove-config.json: ${config.issuerDid}`);
-        return config.issuerDid;
-      }
-    } catch (error) {
-      logger.warn(`⚠️ Failed to read .ove-config.json: ${error instanceof Error ? error.message : 'Unknown error'}`);
-    }
-  }
-  
-  // Check Vault/config (in priority order)
-  const testIssuerDid = await cfg(ConfigKeys.TEST_ISSUER_DID, '');
-  const oveServiceDid = await cfg(ConfigKeys.OVE_SERVICE_DID, '');
-  const cheqdDid = await cfg(ConfigKeys.CHEQD_DID, '');
-  const issuerDid = testIssuerDid || oveServiceDid || cheqdDid;
-  
-  if (issuerDid) {
-    logger.info(`✅ Using issuer DID from configuration: ${issuerDid}`);
-    return issuerDid;
-  }
-  
-  // Fall back to serviceDid from DIDComm service
-  logger.info(`ℹ️ Using serviceDid as issuer DID: ${serviceDid}`);
-  return serviceDid;
-}
+// Initialize duplicate detection services
+const indexService = new IndexService(db.getPool());
+const objectStorageService = new ObjectStorageService(s3, 'ove-envelopes');
+await objectStorageService.init();
+await registerDuplicateRoutes(fastify, indexService, objectStorageService);
+
+// Register content routes
+const { registerContentRoutes } = await import('./routes/content.js');
+await registerContentRoutes(fastify, indexService, db, logtoIssuer);
 
 // Auto-detect Studio service if not explicitly configured
 async function detectStudioUrl(): Promise<string | null> {
+  // First check if ngrok tunnel set it dynamically (takes precedence)
+  if (process.env.CHEQD_STUDIO_URL) {
+    console.log(`✅ Using CHEQD_STUDIO_URL from environment: ${process.env.CHEQD_STUDIO_URL}`);
+    return process.env.CHEQD_STUDIO_URL;
+  }
+
   // If explicitly set in Vault/config, use it
   const studioUrl = await cfg(ConfigKeys.CHEQD_STUDIO_URL, '');
   if (studioUrl) {
+    console.log(`✅ Using CHEQD_STUDIO_URL from Vault/config: ${studioUrl}`);
     return studioUrl;
   }
+
+  console.log(`ℹ️ No CHEQD_STUDIO_URL configured, Studio features will be disabled`);
 
   // Try common dev cluster URLs
   const candidateUrls = [
@@ -873,9 +1061,13 @@ const issuerDid = await getIssuerDid(serviceDid, fastify.log);
 
 await registerAPIRoutes(fastify, issuerDid, studioClient);
 
+// Register Identity routes
+import { registerIdentityRoutes } from './routes/identity.js';
+await registerIdentityRoutes(fastify, db, logtoIssuer);
+
 // Register C2PA Signing routes
 import { registerSigningRoutes } from './routes/signing.js';
-await registerSigningRoutes(fastify, engine, issuerDid, studioClient);
+await registerSigningRoutes(fastify, engine, issuerDid, studioClient, db, logtoIssuer);
 
 // Register connect routes (Aries invitations)
 import { registerConnectRoutes } from './routes/connect.js';
@@ -912,8 +1104,43 @@ if (connectionService) {
   });
 }
 
+// Register Adobe Creative Cloud Assets webhook routes
+await registerAdobeCCAssetsWebhookRoutes(fastify);
+
 // In-memory store for upload metadata (in production, use Redis or database with TTL)
 const uploadMetadata = new Map<string, { mimeType: string; fileName: string; expiresAt: number }>();
+
+// Initialize DIDComm Message Router
+const didcommRouter = new DIDCommMessageRouter({
+  engine,
+  didcommManager,
+  db,
+  s3,
+  uploadMetadata,
+  indexService,
+});
+
+// Register message handlers
+didcommRouter.register(
+  'https://openverifiable.org/relationship/1.0/init-request',
+  handleRelationshipInitHandler
+);
+didcommRouter.register(
+  'https://openverifiable.org/presign/1.0/request',
+  handlePresignRequest
+);
+didcommRouter.register(
+  'https://openverifiable.org/ingest/1.0/request',
+  handleIngestRequest
+);
+didcommRouter.register(
+  'https://openverifiable.org/verify/1.0/request',
+  handleVerifyRequest
+);
+didcommRouter.register(
+  'https://openverifiable.org/content/1.0/list-request',
+  handleContentListRequest
+);
 const UPLOAD_METADATA_TTL = 2 * 60 * 60 * 1000; // 2 hours
 
 // Cleanup expired metadata periodically
@@ -1063,6 +1290,7 @@ fastify.post('/api/v1/upload/complete', {
         properties: {
           status: { type: 'string' },
           hash: { type: 'string' },
+          hashMnemonic: { type: 'string', description: 'Human-readable mnemonic phrase (24 words) derived from hash' },
           flags: { 
             type: 'array', 
             items: { 
@@ -1100,7 +1328,17 @@ fastify.post('/api/v1/upload/complete', {
     entityId?: string;
     clientC2paHash?: string;
   };
-  const resolvedEntityId = entityId || (req.headers['x-entity-id'] as string) || 'did:ove:anonymous';
+  
+  // For authenticated users, derive entityId from userId for consistency
+  // This ensures their content can be retrieved via /api/v1/content/my-uploads
+  let resolvedEntityId: string;
+  if (req.auth?.userId) {
+    const { generateDidKeyFromUserId } = await import('@ove/storage');
+    resolvedEntityId = generateDidKeyFromUserId(req.auth.userId);
+  } else {
+    resolvedEntityId = entityId || (req.headers['x-entity-id'] as string) || generateAnonymousDidKey();
+  }
+  
   const tenantId = req.auth?.tenantId || (req.headers['x-tenant-id'] as string | undefined);
   const controllerUserId = req.auth?.userId;
 
@@ -1150,9 +1388,14 @@ fastify.post('/api/v1/upload/complete', {
       fastify.log.info(`   Server: ${serverC2paHash.substring(0, 16)}...`);
     }
     
+    // Calculate mnemonic phrase from hash
+    const { hashToMnemonic } = await import('@ove/storage');
+    const hashMnemonic = hashToMnemonic(result.record.assetHash);
+    
     return {
       status: 'success',
       hash: result.record.assetHash,
+      hashMnemonic, // Include mnemonic phrase for user-friendly content identification
       c2paPresent: result.record.c2paSummary?.hasManifest || false,
       c2paHash: serverC2paHash,
       c2paHashMatch,
@@ -1185,6 +1428,7 @@ fastify.post('/ingest', {
         properties: {
           status: { type: 'string' },
           hash: { type: 'string' },
+          hashMnemonic: { type: 'string', description: 'Human-readable mnemonic phrase (24 words) derived from hash' },
           flags: { 
             type: 'array', 
             items: { 
@@ -1242,7 +1486,17 @@ fastify.post('/ingest', {
 
   // Extract file info
   const { file, mimetype, fields } = data;
-  const entityId = (req.headers['x-entity-id'] as string) || 'did:ove:anonymous';
+  
+  // For authenticated users, derive entityId from userId for consistency
+  // This ensures their content can be retrieved via /api/v1/content/my-uploads
+  let entityId: string;
+  if (req.auth?.userId) {
+    const { generateDidKeyFromUserId } = await import('@ove/storage');
+    entityId = generateDidKeyFromUserId(req.auth.userId);
+  } else {
+    entityId = (req.headers['x-entity-id'] as string) || generateAnonymousDidKey();
+  }
+  
   const tenantId = req.auth?.tenantId || (req.headers['x-tenant-id'] as string | undefined);
   const controllerUserId = req.auth?.userId;
   
@@ -1276,9 +1530,14 @@ fastify.post('/ingest', {
       console.log(`   Server: ${serverC2paHash.substring(0, 16)}...`);
     }
     
+    // Calculate mnemonic phrase from hash
+    const { hashToMnemonic } = await import('@ove/storage');
+    const hashMnemonic = hashToMnemonic(result.record.assetHash);
+    
     return {
       status: 'success',
       hash: result.record.assetHash,
+      hashMnemonic, // Include mnemonic phrase for user-friendly content identification
       c2paPresent: result.record.c2paSummary?.hasManifest || false,
       c2paHash: serverC2paHash,
       c2paHashMatch,
@@ -1303,11 +1562,11 @@ fastify.post('/ingest', {
 fastify.get('/verify/:hash', {
   schema: {
     tags: ['verification'],
-    description: 'Verify an asset by its SHA-256 hash',
+    description: 'Verify an asset by its SHA-256 hash or mnemonic phrase',
     params: {
       type: 'object',
       properties: {
-        hash: { type: 'string', description: 'SHA-256 hash of the asset' }
+        hash: { type: 'string', description: 'SHA-256 hash (64 hex chars) or mnemonic phrase (23 words) of the asset' }
       },
       required: ['hash']
     },
@@ -1334,14 +1593,39 @@ fastify.get('/verify/:hash', {
     }
   }
 }, async (req, reply) => {
-  const { hash } = req.params as { hash: string };
+  let { hash } = req.params as { hash: string };
+  
+  // Check if input is a mnemonic phrase and convert to hash
+  if (looksLikeMnemonic(hash)) {
+    try {
+      const normalized = normalizeMnemonic(hash);
+      if (!isValidMnemonic(normalized)) {
+        return reply.code(400).send({ 
+          error: 'Invalid mnemonic phrase. Must contain exactly 24 valid BIP39 words.',
+          code: 'INVALID_MNEMONIC'
+        });
+      }
+      hash = mnemonicToHash(normalized);
+    } catch (err) {
+      return reply.code(400).send({ 
+        error: err instanceof Error ? err.message : 'Failed to convert mnemonic to hash',
+        code: 'MNEMONIC_CONVERSION_ERROR'
+      });
+    }
+  }
+  
   const record = await engine.verify(hash);
   
   if (!record) return reply.code(404).send({ error: 'Not found' });
 
   // Story 5.3: Return safe public subset
+  // Import hashToMnemonic for response
+  const { hashToMnemonic } = await import('@ove/storage');
+  const mnemonic = hashToMnemonic(record.assetHash);
+  
   return {
     assetHash: record.assetHash,
+    assetHashMnemonic: mnemonic, // Include mnemonic in response
     entityId: record.entityId,
     pouVcId: record.pouVcId,
     c2paPresent: !!record.c2paSummary?.hasManifest,
@@ -1611,64 +1895,102 @@ fastify.get('/api/config/engine', {
 
 // DIDComm Routes
 
-// Initialize relationship (DIDComm protocol - encrypted)
-fastify.post('/didcomm/relationship/init', {
+// Single unified DIDComm endpoint - routes all messages based on message type
+fastify.post('/didcomm', {
   schema: {
     tags: ['didcomm'],
-    description: 'Initialize a DIDComm relationship (accepts encrypted DIDComm message)',
+    description: 'Unified DIDComm message endpoint - routes based on message type',
     consumes: ['application/didcomm-encrypted+json'],
+    body: {
+      anyOf: [
+        { type: 'object' },
+        { type: 'string' }
+      ]
+    },
+    response: {
+      200: {
+        type: 'object',
+        properties: {
+          message: {
+            anyOf: [
+              { type: 'string' },  // Packed DIDComm message (JWE string)
+              { type: 'object' }   // Credo responses or error objects
+            ]
+          }
+        }
+      },
+      400: {
+        type: 'object',
+        properties: {
+          error: { type: 'string' },
+          code: { type: 'string' }
+        }
+      }
+    }
   }
 }, async (req, reply) => {
-  // Authenticate and unpack DIDComm message
-  // Pass Veramo agent for direct unpacking (better FE compatibility)
-  const didcommData = await didcommAuthMiddleware(req, reply, didcommManager, veramoAgent);
-  
-  if (!didcommData) {
-    return; // Error already sent by middleware
-  }
-
-  const { senderDid, body, messageType } = didcommData;
-
-  fastify.log.info(`📨 [Relationship Init] Received message from ${senderDid}, type: ${messageType}`);
-
   try {
-    // Verify this is a relationship init message
-    if (!isRelationshipMessage(messageType)) {
-      fastify.log.warn(`❌ [Relationship Init] Invalid message type: ${messageType}`);
-      reply.code(400);
+    // Unpack DIDComm message (authentication + decryption)
+    const didcommData = await didcommAuthMiddleware(req, reply, didcommManager, veramoAgent);
+    
+    if (!didcommData) {
+      return; // Error already sent by middleware
+    }
+
+    const { messageType } = didcommData;
+
+    fastify.log.info(`📨 [DIDComm] Received message type: ${messageType}`);
+
+    // Check if this is an Aries/Credo message (DID Exchange, Credentials, etc.)
+    if (didcommRouter.isCredoMessage(messageType)) {
+      fastify.log.info(`🔄 [DIDComm] Routing to Credo agent: ${messageType}`);
+      
+      // Hand off to Credo for Aries protocol handling
+      let messageToProcess: any = req.body;
+      
+      // Normalize Buffer → string
+      if (Buffer.isBuffer(messageToProcess)) {
+        messageToProcess = messageToProcess.toString('utf-8');
+      }
+      
+      // Try parsing as JSON if string
+      if (typeof messageToProcess === 'string') {
+        try {
+          const parsed = JSON.parse(messageToProcess);
+          if (parsed && typeof parsed === 'object') {
+            messageToProcess = parsed;
+          }
+        } catch {
+          // Not JSON, use as-is
+        }
+      }
+      
+      await credoAgent.receiveMessage(messageToProcess);
+      
       return {
-        error: 'Expected relationship initialization message',
-        code: 'INVALID_MESSAGE_TYPE',
-        receivedType: messageType,
+        message: {
+          '@type': 'https://didcomm.org/messagepickup/2.0/status',
+          '@id': `status-${Date.now()}`,
+          message_count: 0,
+        },
       };
     }
 
-    fastify.log.info(`✅ [Relationship Init] Message type validated, processing relationship init...`);
-
-    // Handle the relationship initialization
-    const { response, accepted } = await handleRelationshipInit(
-      body,
-      senderDid,
-      didcommManager
-    );
-
-    fastify.log.info(`✅ [Relationship Init] Relationship ${accepted ? 'accepted' : 'rejected'}`);
-
+    // Route to custom handler based on message type
+    fastify.log.info(`🎯 [DIDComm] Routing to handler: ${messageType}`);
+    const result = await didcommRouter.route(didcommData, req, reply);
+    
     reply.header('content-type', 'application/didcomm-encrypted+json');
-    return { 
-      message: response,
-      status: accepted ? 'accepted' : 'rejected',
-    };
+    return result;
+
   } catch (error: unknown) {
     const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-    const errorStack = error instanceof Error ? error.stack : undefined;
-    fastify.log.error({ err: error, stack: errorStack }, `❌ [Relationship Init] Error: ${errorMessage}`);
-    reply.code(400);
-    return {
-      error: `Failed to initialize relationship: ${errorMessage}`,
-      code: 'RELATIONSHIP_INIT_ERROR',
-      details: errorStack,
-    };
+    fastify.log.error(`❌ [DIDComm] Error: ${errorMessage}`);
+    
+    return reply.code(400).send({
+      error: errorMessage,
+      code: 'DIDCOMM_ROUTING_ERROR'
+    });
   }
 });
 
@@ -1787,440 +2109,6 @@ fastify.get('/didcomm/peers', {
     alias: r.alias,
   }));
   return { peers };
-});
-
-// DIDComm presign endpoint - Generate presigned S3 URL for DIDComm uploads
-fastify.post('/didcomm/presign', {
-  schema: {
-    tags: ['didcomm'],
-    description: 'Generate presigned S3 URL for DIDComm file upload (requires active relationship)',
-    consumes: ['application/didcomm-encrypted+json'],
-  }
-}, async (req, reply) => {
-  // Authenticate and unpack DIDComm message
-  const didcommData = await didcommAuthMiddleware(req, reply, didcommManager, veramoAgent);
-  
-  if (!didcommData) {
-    return; // Error already sent by middleware
-  }
-
-  const { senderDid, body } = didcommData;
-
-  try {
-    // Validate request body
-    const { fileName, mimeType, contentLength, expiresIn = 3600 } = body as {
-      fileName: string;
-      mimeType: string;
-      contentLength?: number;
-      expiresIn?: number;
-    };
-
-    if (!fileName || !mimeType) {
-      throw new Error('fileName and mimeType are required');
-    }
-
-    // Validate file size if provided
-    const MAX_FILE_SIZE = 100 * 1024 * 1024; // 100MB
-    if (contentLength && contentLength > MAX_FILE_SIZE) {
-      const responseBody = {
-        status: 'error' as const,
-        error: `File size ${contentLength} exceeds maximum allowed size of ${MAX_FILE_SIZE} bytes`,
-        code: 'FILE_TOO_LARGE',
-      };
-      const packedResponse = await packDIDCommResponse(
-        responseBody,
-        'https://openverifiable.org/presign/1.0/response',
-        senderDid,
-        didcommManager
-      );
-      reply.code(413);
-      reply.header('content-type', 'application/didcomm-encrypted+json');
-      return { message: packedResponse };
-    }
-
-    // Generate object key (can use senderDid for scoping)
-    const timestamp = Date.now();
-    const randomId = Math.random().toString(36).substring(2, 15);
-    const sanitizedFileName = fileName.replace(/[^a-zA-Z0-9._-]/g, '_');
-    const objectKey = `uploads/didcomm/${senderDid.replace(/:/g, '_')}/${timestamp}-${randomId}-${sanitizedFileName}`;
-
-    // Store metadata for later retrieval
-    uploadMetadata.set(objectKey, {
-      mimeType,
-      fileName: sanitizedFileName,
-      expiresAt: Date.now() + (expiresIn * 1000) + UPLOAD_METADATA_TTL
-    });
-
-    // Generate presigned URL
-    const uploadUrl = await s3.getPresignedUploadUrl(objectKey, expiresIn, mimeType);
-
-    const responseBody = {
-      status: 'success' as const,
-      uploadUrl,
-      objectKey,
-      expiresIn,
-    };
-
-    const packedResponse = await packDIDCommResponse(
-      responseBody,
-      'https://openverifiable.org/presign/1.0/response',
-      senderDid,
-      didcommManager
-    );
-
-    reply.header('content-type', 'application/didcomm-encrypted+json');
-    return { message: packedResponse };
-  } catch (error: unknown) {
-    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-    
-    const responseBody = {
-      status: 'error' as const,
-      error: errorMessage,
-      code: 'PRESIGN_ERROR',
-    };
-
-    const packedResponse = await packDIDCommResponse(
-      responseBody,
-      'https://openverifiable.org/presign/1.0/response',
-      senderDid,
-      didcommManager
-    );
-
-    reply.code(500);
-    reply.header('content-type', 'application/didcomm-encrypted+json');
-    return { message: packedResponse };
-  }
-});
-
-// DIDComm message endpoint for ingest
-fastify.post('/didcomm/ingest', {
-  schema: {
-    tags: ['didcomm'],
-    description: 'Ingest asset via DIDComm message (requires active relationship)',
-    consumes: ['application/didcomm-encrypted+json'],
-  }
-}, async (req, reply) => {
-  // Authenticate and unpack DIDComm message
-  // Pass Veramo agent for direct unpacking (better FE compatibility)
-  const didcommData = await didcommAuthMiddleware(req, reply, didcommManager, veramoAgent);
-  
-  if (!didcommData) {
-    return; // Error already sent by middleware (including relationship check)
-  }
-
-  const { senderDid, body } = didcommData;
-
-  try {
-    // Validate message schema
-    const messageData = IngestRequestMessageSchema.parse({
-      type: 'https://openverifiable.org/ingest/1.0/request',
-      id: `msg-${Date.now()}`,
-      body,
-    });
-
-    let fileStream: Readable;
-    let fileSize: number;
-    let mimeType: string;
-
-    // Handle either objectKey (S3) or file (base64 legacy)
-    if (messageData.body.objectKey) {
-      // New flow: file uploaded to S3 via presigned URL
-      const objectKey = messageData.body.objectKey;
-      
-      // Retrieve stored metadata
-      const metadata = uploadMetadata.get(objectKey);
-      if (!metadata) {
-        throw new Error('Upload metadata not found. Upload may have expired or objectKey is invalid.');
-      }
-      
-      // Clean up metadata after retrieval
-      uploadMetadata.delete(objectKey);
-      
-      // Fetch file from S3
-      const fileData = await s3.get(objectKey);
-      mimeType = metadata.mimeType;
-      
-      // Convert to Readable stream if needed
-      if (fileData instanceof Readable) {
-        fileStream = fileData;
-        fileSize = 0; // Size unknown for streams
-      } else {
-        const buffer = fileData as Buffer;
-        fileStream = Readable.from([buffer]);
-        fileSize = buffer.length;
-      }
-    } else if (messageData.body.file) {
-      // Legacy flow: base64 encoded file data
-      const fileBuffer = Buffer.from(messageData.body.file, 'base64');
-      fileStream = Readable.from([fileBuffer]);
-      fileSize = messageData.body.size;
-      mimeType = messageData.body.mimeType;
-    } else {
-      throw new Error('Either file (base64) or objectKey (S3) must be provided');
-    }
-
-    // Process through engine
-    const result = await engine.ingest(
-      fileStream,
-      messageData.body.entityId,
-      mimeType,
-      fileSize
-    );
-
-    // Verify C2PA hash match if provided
-    if (messageData.body.clientC2paHash) {
-      const serverC2paHash = result.record.c2paSummary?.hash;
-      if (serverC2paHash && messageData.body.clientC2paHash !== serverC2paHash) {
-        fastify.log.warn({
-          clientHash: messageData.body.clientC2paHash,
-          serverHash: serverC2paHash
-        }, 'C2PA hash mismatch detected');
-      }
-    }
-
-    // Pack response as DIDComm message
-    const responseBody = {
-      status: 'success' as const,
-      hash: result.record.assetHash,
-      flags: result.flags,
-      trustPoints: result.trustPoints,
-      vc: result.signedVc,
-      anonCredsOffer: result.anonCredsOffer,
-    };
-
-    const packedResponse = await packDIDCommResponse(
-      responseBody,
-      'https://openverifiable.org/ingest/1.0/response',
-      senderDid,
-      didcommManager
-    );
-
-    reply.header('content-type', 'application/didcomm-encrypted+json');
-    return { message: packedResponse };
-  } catch (error: unknown) {
-    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-    
-    const responseBody = {
-      status: 'error' as const,
-      error: errorMessage,
-      code: 'INGESTION_ERROR',
-    };
-
-    const packedResponse = await packDIDCommResponse(
-      responseBody,
-      'https://openverifiable.org/ingest/1.0/response',
-      senderDid,
-      didcommManager
-    );
-
-    reply.code(500);
-    reply.header('content-type', 'application/didcomm-encrypted+json');
-    return { message: packedResponse };
-  }
-});
-
-// DIDComm message endpoint for verify
-// Supports both hash-only lookups and file uploads with analysis
-fastify.post('/didcomm/verify', {
-  schema: {
-    tags: ['didcomm'],
-    description: 'Verify asset via DIDComm message (requires active relationship). Supports hash lookup or file upload with analysis.',
-    consumes: ['application/didcomm-encrypted+json'],
-  }
-}, async (req, reply) => {
-  // Authenticate and unpack DIDComm message
-  // Pass Veramo agent for direct unpacking (better FE compatibility)
-  const didcommData = await didcommAuthMiddleware(req, reply, didcommManager, veramoAgent);
-  
-  if (!didcommData) {
-    return; // Error already sent by middleware (including relationship check)
-  }
-
-  const { tenantContext } = await import('./middleware/tenant-context.js');
-  await tenantContext(req, reply, db);
-
-  const { senderDid, body } = didcommData;
-
-  try {
-    // Validate message schema
-    const messageData = VerifyRequestMessageSchema.parse({
-      type: 'https://openverifiable.org/verify/1.0/request',
-      id: `msg-${Date.now()}`,
-      body,
-    });
-
-    let hash: string;
-    let existingRecord = null;
-    let analysisResult = null;
-
-    // Handle file upload case (via S3 objectKey)
-    if (messageData.body.objectKey) {
-      const objectKey = messageData.body.objectKey;
-      
-      // Retrieve stored metadata for this upload
-      const metadata = uploadMetadata.get(objectKey);
-      if (!metadata) {
-        const responseBody = {
-          found: false,
-          analyzed: false,
-          assetHash: '',
-          error: 'Upload metadata not found. Upload may have expired or objectKey is invalid.',
-        };
-        const packedResponse = await packDIDCommResponse(
-          responseBody,
-          'https://openverifiable.org/verify/1.0/response',
-          senderDid,
-          didcommManager
-        );
-        reply.code(404);
-        reply.header('content-type', 'application/didcomm-encrypted+json');
-        return { message: packedResponse };
-      }
-
-      const mimeType = metadata.mimeType;
-      
-      // Validate MIME type
-      const mimeValidation = validateMimeType(mimeType);
-      if (!mimeValidation.valid && mimeValidation.error) {
-        const responseBody = {
-          found: false,
-          analyzed: false,
-          assetHash: '',
-          error: mimeValidation.error.message,
-        };
-        const packedResponse = await packDIDCommResponse(
-          responseBody,
-          'https://openverifiable.org/verify/1.0/response',
-          senderDid,
-          didcommManager
-        );
-        reply.code(mimeValidation.error.statusCode as 415);
-        reply.header('content-type', 'application/didcomm-encrypted+json');
-        return { message: packedResponse };
-      }
-
-      // Fetch file from S3
-      const fileData = await s3.get(objectKey);
-      
-      // Convert to buffer for hash calculation
-      let fileBuffer: Buffer;
-      let fileSize: number;
-      
-      if (fileData instanceof Readable) {
-        // Stream to buffer
-        const chunks: Buffer[] = [];
-        for await (const chunk of fileData) {
-          chunks.push(chunk);
-        }
-        fileBuffer = Buffer.concat(chunks);
-        fileSize = fileBuffer.length;
-      } else {
-        fileBuffer = fileData as Buffer;
-        fileSize = fileBuffer.length;
-      }
-
-      // Calculate hash from file
-      hash = createHash('sha256').update(fileBuffer).digest('hex');
-      
-      // Check if record exists
-      existingRecord = await engine.verify(hash);
-      
-      if (!existingRecord) {
-        // Record doesn't exist - analyze the file without storing
-        const fileStream = Readable.from([fileBuffer]);
-        analysisResult = await engine.analyze(fileStream, mimeType, fileSize);
-      }
-      
-      // Clean up metadata after processing
-      uploadMetadata.delete(objectKey);
-    } else if (messageData.body.hash) {
-      // Hash-only lookup
-      hash = messageData.body.hash;
-      existingRecord = await engine.verify(hash);
-    } else {
-      throw new Error('Either hash or objectKey must be provided');
-    }
-
-    // Build response
-    let responseBody: any;
-
-    if (existingRecord) {
-      // Return existing record data
-      responseBody = {
-        found: true,
-        analyzed: false,
-        assetHash: existingRecord.assetHash,
-        record: {
-          assetHash: existingRecord.assetHash,
-          entityId: existingRecord.entityId,
-          pouVcId: existingRecord.pouVcId,
-          c2paPresent: !!existingRecord.c2paSummary?.hasManifest,
-          c2paSummary: existingRecord.c2paSummary,
-          metadata: {
-            mimeType: existingRecord.metadata?.mimeType,
-            size: existingRecord.metadata?.size,
-            width: existingRecord.metadata?.width,
-            height: existingRecord.metadata?.height,
-            format: existingRecord.metadata?.format,
-          },
-          flags: existingRecord.metadata?.publicFlags || [],
-          encrypted: !!existingRecord.encryptedData,
-        },
-      };
-    } else if (analysisResult) {
-      // Return analysis results (file was analyzed, not previously stored)
-      responseBody = {
-        found: false,
-        analyzed: true,
-        assetHash: analysisResult.assetHash,
-        c2paPresent: analysisResult.c2paInfo.hasManifest || false,
-        c2paSummary: analysisResult.c2paInfo,
-        metadata: analysisResult.metadata,
-        flags: analysisResult.flags,
-        trustPoints: analysisResult.trustPoints,
-        formatSupport: analysisResult.c2paInfo.formatSupport,
-      };
-    } else {
-      // Hash lookup returned nothing
-      responseBody = {
-        found: false,
-        analyzed: false,
-        assetHash: hash,
-        error: 'Record not found',
-      };
-    }
-
-    const packedResponse = await packDIDCommResponse(
-      responseBody,
-      'https://openverifiable.org/verify/1.0/response',
-      senderDid,
-      didcommManager
-    );
-
-    reply.header('content-type', 'application/didcomm-encrypted+json');
-    return { message: packedResponse };
-  } catch (error: unknown) {
-    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-    fastify.log.error({ err: error }, 'DIDComm verify error');
-    
-    const responseBody = {
-      found: false,
-      analyzed: false,
-      assetHash: '',
-      error: errorMessage,
-    };
-
-    const packedResponse = await packDIDCommResponse(
-      responseBody,
-      'https://openverifiable.org/verify/1.0/response',
-      senderDid,
-      didcommManager
-    );
-
-    reply.code(500);
-    reply.header('content-type', 'application/didcomm-encrypted+json');
-    return { message: packedResponse };
-  }
 });
 
 // Credential Offer Storage (temporary in-memory store)
@@ -2408,6 +2296,33 @@ async function shutdown() {
       fastify.log.info('Frontend ngrok tunnel disconnected');
     } catch (error) {
       fastify.log.warn({ err: error }, 'Failed to disconnect frontend ngrok tunnel');
+    }
+  }
+  
+  if (ngrokS3Tunnel) {
+    try {
+      await ngrokS3Tunnel.close();
+      fastify.log.info('S3 ngrok tunnel disconnected');
+    } catch (error) {
+      fastify.log.warn({ err: error }, 'Failed to disconnect S3 ngrok tunnel');
+    }
+  }
+  
+  if (ngrokLogtoTunnel) {
+    try {
+      await ngrokLogtoTunnel.close();
+      fastify.log.info('Logto ngrok tunnel disconnected');
+    } catch (error) {
+      fastify.log.warn({ err: error }, 'Failed to disconnect Logto ngrok tunnel');
+    }
+  }
+  
+  if (ngrokStudioTunnel) {
+    try {
+      await ngrokStudioTunnel.close();
+      fastify.log.info('Studio ngrok tunnel disconnected');
+    } catch (error) {
+      fastify.log.warn({ err: error }, 'Failed to disconnect Studio ngrok tunnel');
     }
   }
   

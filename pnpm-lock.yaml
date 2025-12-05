@@ -81,12 +81,12 @@ importers:
       '@mui/material':
         specifier: ^5.15.0
         version: 5.18.0(@emotion/react@11.14.0(@types/react@18.3.27)(react@18.3.1))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@18.3.27)(react@18.3.1))(@types/react@18.3.27)(react@18.3.1))(@types/react@18.3.27)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
-      '@open-verifiable/core':
-        specifier: workspace:*
-        version: link:../../packages/ove-dlr-core
       '@open-verifiable/mock-registry':
         specifier: workspace:*
         version: link:../../packages/mock-registry
+      '@ove/studio-client':
+        specifier: workspace:*
+        version: link:../../packages/ove-studio-client
       '@rjsf/core':
         specifier: ^5.7.0
         version: 5.24.13(@rjsf/utils@5.24.13(react@18.3.1))(react@18.3.1)
@@ -241,6 +241,9 @@ importers:
       '@ove/schemas':
         specifier: workspace:*
         version: link:../../packages/ove-schemas
+      '@scure/bip39':
+        specifier: ^1.4.0
+        version: 1.6.0
       '@veramo/core':
         specifier: ^6.0.0
         version: 6.0.0
@@ -313,6 +316,12 @@ importers:
       stream-browserify:
         specifier: ^3.0.0
         version: 3.0.0
+      survey-core:
+        specifier: ^1.11.0
+        version: 1.12.57
+      survey-react-ui:
+        specifier: ^1.11.0
+        version: 1.12.57(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(survey-core@1.12.57)
       util:
         specifier: ^0.12.5
         version: 0.12.5
@@ -320,6 +329,15 @@ importers:
         specifier: ^0.18.5
         version: 0.18.5
     devDependencies:
+      '@testing-library/jest-dom':
+        specifier: ^6.1.5
+        version: 6.9.1
+      '@testing-library/react':
+        specifier: ^14.1.2
+        version: 14.3.1(@types/react@18.3.27)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+      '@testing-library/user-event':
+        specifier: ^14.5.1
+        version: 14.6.1(@testing-library/dom@9.3.4)
       '@types/react':
         specifier: ^18.0.0
         version: 18.3.27
@@ -332,6 +350,9 @@ importers:
       '@vitejs/plugin-react':
         specifier: ^4.3.3
         version: 4.7.0(vite@7.2.4(@types/node@24.10.1)(lightningcss@1.30.2)(terser@5.44.1)(tsx@4.20.6)(yaml@2.8.2))
+      jsdom:
+        specifier: ^23.0.1
+        version: 23.2.0
       typescript:
         specifier: ^5.0.0
         version: 5.9.3
@@ -341,9 +362,15 @@ importers:
       vite-plugin-node-polyfills:
         specifier: ^0.24.0
         version: 0.24.0(rollup@4.53.3)(vite@7.2.4(@types/node@24.10.1)(lightningcss@1.30.2)(terser@5.44.1)(tsx@4.20.6)(yaml@2.8.2))
+      vitest:
+        specifier: ^4.0.0
+        version: 4.0.15(@types/node@24.10.1)(jsdom@23.2.0)(lightningcss@1.30.2)(msw@2.12.3(@types/node@24.10.1)(typescript@5.9.3))(terser@5.44.1)(tsx@4.20.6)(yaml@2.8.2)
 
   apps/server-cloud:
     dependencies:
+      '@aws-sdk/client-s3':
+        specifier: ^3.940.0
+        version: 3.940.0
       '@credo-ts/core':
         specifier: ^0.5.18
         version: 0.5.18(expo@54.0.25(@babel/core@7.28.5)(graphql@16.12.0)(react-native@0.82.1(@babel/core@7.28.5)(react@18.3.1))(react@18.3.1))(react-native@0.82.1(@babel/core@7.28.5)(react@18.3.1))(web-streams-polyfill@3.3.3)
@@ -420,9 +447,9 @@ importers:
 
   packages/mock-registry:
     dependencies:
-      '@open-verifiable/core':
+      '@ove/studio-client':
         specifier: workspace:*
-        version: link:../ove-dlr-core
+        version: link:../ove-studio-client
     devDependencies:
       '@types/node':
         specifier: latest
@@ -482,6 +509,9 @@ importers:
       '@openverifiable/open-verifiable-id-sdk':
         specifier: file:../../../open-verifiable-id-sdk
         version: file:../open-verifiable-id-sdk(@types/node@20.19.25)(expo@54.0.25(@babel/core@7.28.5)(graphql@16.12.0)(react-native@0.82.1(@babel/core@7.28.5)(react@18.3.1))(react@18.3.1))(msrcrypto@1.5.8)(pg@8.16.3)(react-native@0.82.1(@babel/core@7.28.5)(react@18.3.1))(react@18.3.1)(typescript@5.9.3)(web-streams-polyfill@3.3.3)
+      '@scure/bip39':
+        specifier: ^1.6.0
+        version: 1.6.0
       chalk:
         specifier: ^5.3.0
         version: 5.6.2
@@ -494,6 +524,9 @@ importers:
       inquirer:
         specifier: ^9.2.12
         version: 9.3.8(@types/node@20.19.25)
+      open-verifiable-id-cli:
+        specifier: file:../../../open-verifiable-id-cli
+        version: file:../open-verifiable-id-cli(@types/node@20.19.25)(expo@54.0.25(@babel/core@7.28.5)(graphql@16.12.0)(react-native@0.82.1(@babel/core@7.28.5)(react@18.3.1))(react@18.3.1))(msrcrypto@1.5.8)(pg@8.16.3)(react-native@0.82.1(@babel/core@7.28.5)(react@18.3.1))(react@18.3.1)(typescript@5.9.3)(web-streams-polyfill@3.3.3)
       ora:
         specifier: ^8.0.1
         version: 8.2.0
@@ -516,49 +549,6 @@ importers:
       vitest:
         specifier: ^1.6.1
         version: 1.6.1(@types/node@20.19.25)(jsdom@23.2.0)(lightningcss@1.30.2)(terser@5.44.1)
-
-  packages/ove-dlr-core:
-    dependencies:
-      axios:
-        specifier: ^1.6.0
-        version: 1.13.2
-    devDependencies:
-      '@types/node':
-        specifier: latest
-        version: 24.10.1
-      '@typescript-eslint/eslint-plugin':
-        specifier: ^7.18.0
-        version: 7.18.0(@typescript-eslint/parser@7.18.0(eslint@9.39.1)(typescript@5.9.3))(eslint@9.39.1)(typescript@5.9.3)
-      '@typescript-eslint/parser':
-        specifier: ^7.18.0
-        version: 7.18.0(eslint@9.39.1)(typescript@5.9.3)
-      '@vitest/coverage-v8':
-        specifier: latest
-        version: 4.0.15(vitest@4.0.15(@types/node@24.10.1)(jsdom@23.2.0)(lightningcss@1.30.2)(msw@2.12.3(@types/node@24.10.1)(typescript@5.9.3))(terser@5.44.1)(tsx@4.20.6)(yaml@2.8.2))
-      eslint:
-        specifier: ^9.11.1
-        version: 9.39.1
-      eslint-config-prettier:
-        specifier: ^9.1.0
-        version: 9.1.2(eslint@9.39.1)
-      eslint-plugin-import:
-        specifier: ^2.31.0
-        version: 2.32.0(@typescript-eslint/parser@7.18.0(eslint@9.39.1)(typescript@5.9.3))(eslint@9.39.1)
-      msw:
-        specifier: ^2.12.3
-        version: 2.12.3(@types/node@24.10.1)(typescript@5.9.3)
-      orval:
-        specifier: ^6.20.0
-        version: 6.31.0(encoding@0.1.13)(openapi-types@12.1.3)(typescript@5.9.3)
-      rimraf:
-        specifier: latest
-        version: 6.1.2
-      typescript:
-        specifier: latest
-        version: 5.9.3
-      vitest:
-        specifier: latest
-        version: 4.0.15(@types/node@24.10.1)(jsdom@23.2.0)(lightningcss@1.30.2)(msw@2.12.3(@types/node@24.10.1)(typescript@5.9.3))(terser@5.44.1)(tsx@4.20.6)(yaml@2.8.2)
 
   packages/ove-engine-core:
     dependencies:
@@ -664,15 +654,24 @@ importers:
       '@ove/schemas':
         specifier: workspace:*
         version: link:../ove-schemas
+      '@ove/studio-client':
+        specifier: workspace:*
+        version: link:../ove-studio-client
       '@ove/vc':
         specifier: workspace:*
         version: link:../ove-vc
+      '@scure/bip39':
+        specifier: ^1.3.0
+        version: 1.6.0
       '@veramo/kms-local':
         specifier: ^6.0.0
         version: 6.0.0(encoding@0.1.13)
       did-jwt:
         specifier: ^8.0.18
         version: 8.0.18
+      flake-idgen:
+        specifier: ^1.4.0
+        version: 1.4.0
       pg:
         specifier: ^8.0.0
         version: 8.16.3
@@ -695,6 +694,9 @@ importers:
 
   packages/ove-studio-client:
     dependencies:
+      axios:
+        specifier: ^1.6.0
+        version: 1.13.2
       node-fetch:
         specifier: ^3.3.2
         version: 3.3.2
@@ -702,9 +704,36 @@ importers:
       '@types/node':
         specifier: ^20.0.0
         version: 20.19.25
+      '@typescript-eslint/eslint-plugin':
+        specifier: ^7.18.0
+        version: 7.18.0(@typescript-eslint/parser@7.18.0(eslint@9.39.1)(typescript@5.9.3))(eslint@9.39.1)(typescript@5.9.3)
+      '@typescript-eslint/parser':
+        specifier: ^7.18.0
+        version: 7.18.0(eslint@9.39.1)(typescript@5.9.3)
+      '@vitest/coverage-v8':
+        specifier: latest
+        version: 4.0.15(vitest@4.0.14(@types/node@20.19.25)(jsdom@23.2.0)(lightningcss@1.30.2)(msw@2.12.3(@types/node@20.19.25)(typescript@5.9.3))(terser@5.44.1)(tsx@4.20.6)(yaml@2.8.2))
       cross-env:
         specifier: ^7.0.3
         version: 7.0.3
+      eslint:
+        specifier: ^9.11.1
+        version: 9.39.1
+      eslint-config-prettier:
+        specifier: ^9.1.0
+        version: 9.1.2(eslint@9.39.1)
+      eslint-plugin-import:
+        specifier: ^2.31.0
+        version: 2.32.0(@typescript-eslint/parser@7.18.0(eslint@9.39.1)(typescript@5.9.3))(eslint@9.39.1)
+      msw:
+        specifier: ^2.12.3
+        version: 2.12.3(@types/node@20.19.25)(typescript@5.9.3)
+      orval:
+        specifier: ^6.20.0
+        version: 6.31.0(encoding@0.1.13)(openapi-types@12.1.3)(typescript@5.9.3)
+      rimraf:
+        specifier: latest
+        version: 6.1.2
       typescript:
         specifier: ^5.0.0
         version: 5.9.3
@@ -3781,6 +3810,10 @@ packages:
     resolution: {directory: ../open-verifiable-id-sdk, type: directory}
     engines: {node: '>=20.0'}
 
+  '@openverifiable/ove-cli@file:packages/ove-cli':
+    resolution: {directory: packages/ove-cli, type: directory}
+    hasBin: true
+
   '@openwallet-foundation/askar-shared@0.4.3':
     resolution: {integrity: sha512-Zt9zlvjJxNs8UWlnRydZH594Lak15YPHY72VT1+iDbXh0OjTdyq6Bf0FIsh9sfFnRYIgh2zd8+VoXxZ07GjADA==}
 
@@ -4446,7 +4479,6 @@ packages:
 
   '@sphereon/kmp-mdl-mdoc@0.2.0-SNAPSHOT.22':
     resolution: {integrity: sha512-uAZZExVy+ug9JLircejWa5eLtAZ7bnBP6xb7DO2+86LRsHNLh2k2jMWJYxp+iWtGHTsh6RYsZl14ScQLvjiQ/A==}
-    bundledDependencies: []
 
   '@sphereon/pex-models@2.3.2':
     resolution: {integrity: sha512-foFxfLkRwcn/MOp/eht46Q7wsvpQGlO7aowowIIb5Tz9u97kYZ2kz6K2h2ODxWuv5CRA7Q0MY8XUBGE2lfOhOQ==}
@@ -4658,6 +4690,12 @@ packages:
     peerDependencies:
       react: ^18.0.0
       react-dom: ^18.0.0
+
+  '@testing-library/user-event@14.6.1':
+    resolution: {integrity: sha512-vq7fv0rnt+QTXgPxr5Hjc210p6YKq2kmdziLgnsZGgLJ9e6VAShx1pACLuRjd/AS/sr7phAR58OIIpf0LlmQNw==}
+    engines: {node: '>=12', npm: '>=6'}
+    peerDependencies:
+      '@testing-library/dom': '>=7.21.4'
 
   '@tokenizer/inflate@0.4.1':
     resolution: {integrity: sha512-2mAv+8pkG6GIZiF1kNg1jAjh27IDxEPKwdGul3snfztFerfPGI1LjDezZp3i7BElXompqEtPmoPx6c2wgtWsOA==}
@@ -7289,6 +7327,9 @@ packages:
   fix-esm@1.0.1:
     resolution: {integrity: sha512-EZtb7wPXZS54GaGxaWxMlhd1DUDCnAg5srlYdu/1ZVeW+7wwR3Tp59nu52dXByFs3MBRq+SByx1wDOJpRvLEXw==}
 
+  flake-idgen@1.4.0:
+    resolution: {integrity: sha512-l+dtBcIAwAPqmtDelZAAw0NzKOBosiu/3hAFH69W3n1rH8wkKN1hUp6SaR1tmH/NmzaCUQs1BFKULKVhqGWdMw==}
+
   flat-cache@4.0.1:
     resolution: {integrity: sha512-f7ccFPK3SXFHpx15UIGyRJ/FJQctuKZ0zVuN3frBo4HnK3cay9VEW0R6yPYFHC0AgqhukPzKjq22t5DmAyqGyw==}
     engines: {node: '>=16'}
@@ -9379,6 +9420,10 @@ packages:
     resolution: {integrity: sha512-VXJjc87FScF88uafS3JllDgvAm+c/Slfz06lorj2uAY34rlUu0Nt+v8wreiImcrgAjjIHp1rXpTDlLOGw29WwQ==}
     engines: {node: '>=18'}
 
+  open-verifiable-id-cli@file:../open-verifiable-id-cli:
+    resolution: {directory: ../open-verifiable-id-cli, type: directory}
+    hasBin: true
+
   open@7.4.2:
     resolution: {integrity: sha512-MVHddDVweXZF3awtlAS+6pgKLlm/JgxZ90+/NBurBoQctVOOB/zDdVjcyPzQ+0laDGbsWgrRkflI65sQeOgT9Q==}
     engines: {node: '>=8'}
@@ -9879,6 +9924,10 @@ packages:
 
   qrcode-terminal@0.11.0:
     resolution: {integrity: sha512-Uu7ii+FQy4Qf82G4xu7ShHhjhGahEpCWc3x8UavY3CTcWV+ufmmCtwkr7ZKsX42jdL0kr1B5FKUeqJvAn51jzQ==}
+    hasBin: true
+
+  qrcode-terminal@0.12.0:
+    resolution: {integrity: sha512-EXtzRZmC+YGmGlDFbXKxQiMZNwCLEO6BANKXG4iCtSIM0yqc/pappSx3RIKr4r0uh5JsBckOXeKrB3Iz7mdQpQ==}
     hasBin: true
 
   qrcode@1.5.3:
@@ -10827,6 +10876,16 @@ packages:
   supports-preserve-symlinks-flag@1.0.0:
     resolution: {integrity: sha512-ot0WnXS9fgdkgIcePe6RHNk1WA8+muPa6cSjeR3V8K27q9BB1rTE3R1p7Hv0z1ZyAc8s6Vvv8DIyWf681MAt0w==}
     engines: {node: '>= 0.4'}
+
+  survey-core@1.12.57:
+    resolution: {integrity: sha512-wdSav0VWKdem7edRR4RBbiMtHf2U5OpcIorRXZEyWcJjSP1DSfph3jqkKzuksyY9ZFFeXURsLcK60DrZwIqi0g==}
+
+  survey-react-ui@1.12.57:
+    resolution: {integrity: sha512-NUe1igwg949diSf8y1E7GsI34Wy8TfucTmyweBPxMDfOybJnGJyv/qCwRIMRTPZhfwYkMNJpO0R9VOYlI9F4Mg==}
+    peerDependencies:
+      react: ^16.5.0 || ^17.0.1 || ^18.2.0 || ^19.0.0
+      react-dom: ^16.5.0 || ^17.0.1 || ^18.2.0 || ^19.0.0
+      survey-core: 1.12.57
 
   swagger2openapi@7.0.8:
     resolution: {integrity: sha512-upi/0ZGkYgEcLeGieoz8gT74oWHA0E7JivX7aN9mAf+Tc7BQoRBvnIGHoPDw+f9TXTW4s6kGYCZJtauP6OYp7g==}
@@ -13925,9 +13984,9 @@ snapshots:
       '@animo-id/mdoc': 0.2.38
       '@animo-id/pex': 4.1.1-alpha.0
       '@astronautlabs/jsonpath': 1.1.2
-      '@digitalcredentials/jsonld': 6.0.0(expo@54.0.25(@babel/core@7.28.5)(graphql@16.12.0)(react-native@0.82.1(@babel/core@7.28.5)(react@18.3.1))(react@18.3.1))(react-native@0.82.1(@babel/core@7.28.5)(react@18.3.1))(web-streams-polyfill@3.3.3)
-      '@digitalcredentials/jsonld-signatures': 9.4.0(expo@54.0.25(@babel/core@7.28.5)(graphql@16.12.0)(react-native@0.82.1(@babel/core@7.28.5)(react@18.3.1))(react@18.3.1))(react-native@0.82.1(@babel/core@7.28.5)(react@18.3.1))(web-streams-polyfill@3.3.3)
-      '@digitalcredentials/vc': 6.0.1(expo@54.0.25(@babel/core@7.28.5)(graphql@16.12.0)(react-native@0.82.1(@babel/core@7.28.5)(react@18.3.1))(react@18.3.1))(react-native@0.82.1(@babel/core@7.28.5)(react@18.3.1))(web-streams-polyfill@3.3.3)
+      '@digitalcredentials/jsonld': 6.0.0(web-streams-polyfill@3.3.3)
+      '@digitalcredentials/jsonld-signatures': 9.4.0(web-streams-polyfill@3.3.3)
+      '@digitalcredentials/vc': 6.0.1(web-streams-polyfill@3.3.3)
       '@multiformats/base-x': 4.0.1
       '@noble/curves': 1.9.7
       '@noble/hashes': 1.8.0
@@ -14203,6 +14262,19 @@ snapshots:
       - react-native
       - web-streams-polyfill
 
+  '@digitalcredentials/ed25519-signature-2020@3.0.2(web-streams-polyfill@3.3.3)':
+    dependencies:
+      '@digitalcredentials/base58-universal': 1.0.1
+      '@digitalcredentials/ed25519-verification-key-2020': 3.2.2
+      '@digitalcredentials/jsonld-signatures': 9.4.0(web-streams-polyfill@3.3.3)
+      ed25519-signature-2018-context: 1.1.0
+      ed25519-signature-2020-context: 1.1.0
+    transitivePeerDependencies:
+      - domexception
+      - expo
+      - react-native
+      - web-streams-polyfill
+
   '@digitalcredentials/ed25519-signature-2020@4.0.0(expo@54.0.25(@babel/core@7.28.5)(graphql@16.12.0)(react-native@0.82.1(@babel/core@7.28.5)(react@18.3.1))(react@18.3.1))(msrcrypto@1.5.8)':
     dependencies:
       '@digitalcredentials/base58-universal': 1.0.1
@@ -14265,10 +14337,35 @@ snapshots:
       - react-native
       - web-streams-polyfill
 
+  '@digitalcredentials/jsonld-signatures@9.4.0(web-streams-polyfill@3.3.3)':
+    dependencies:
+      '@digitalbazaar/security-context': 1.0.1
+      '@digitalcredentials/jsonld': 6.0.0(web-streams-polyfill@3.3.3)
+      fast-text-encoding: 1.0.6
+      isomorphic-webcrypto: 2.3.8(expo@54.0.25(@babel/core@7.28.5)(graphql@16.12.0)(react-native@0.82.1(@babel/core@7.28.5)(@types/react@18.3.27)(react@18.3.1))(react@18.3.1))(react-native@0.82.1(@babel/core@7.28.5)(@types/react@18.3.27)(react@18.3.1))
+      serialize-error: 8.1.0
+    transitivePeerDependencies:
+      - domexception
+      - expo
+      - react-native
+      - web-streams-polyfill
+
   '@digitalcredentials/jsonld@5.2.2(expo@54.0.25(@babel/core@7.28.5)(graphql@16.12.0)(react-native@0.82.1(@babel/core@7.28.5)(react@18.3.1))(react@18.3.1))(react-native@0.82.1(@babel/core@7.28.5)(react@18.3.1))(web-streams-polyfill@3.3.3)':
     dependencies:
       '@digitalcredentials/http-client': 1.2.2(web-streams-polyfill@3.3.3)
       '@digitalcredentials/rdf-canonize': 1.0.0(expo@54.0.25(@babel/core@7.28.5)(graphql@16.12.0)(react-native@0.82.1(@babel/core@7.28.5)(react@18.3.1))(react@18.3.1))(react-native@0.82.1(@babel/core@7.28.5)(react@18.3.1))
+      canonicalize: 1.0.8
+      lru-cache: 6.0.0
+    transitivePeerDependencies:
+      - domexception
+      - expo
+      - react-native
+      - web-streams-polyfill
+
+  '@digitalcredentials/jsonld@5.2.2(web-streams-polyfill@3.3.3)':
+    dependencies:
+      '@digitalcredentials/http-client': 1.2.2(web-streams-polyfill@3.3.3)
+      '@digitalcredentials/rdf-canonize': 1.0.0
       canonicalize: 1.0.8
       lru-cache: 6.0.0
     transitivePeerDependencies:
@@ -14289,9 +14386,29 @@ snapshots:
       - react-native
       - web-streams-polyfill
 
+  '@digitalcredentials/jsonld@6.0.0(web-streams-polyfill@3.3.3)':
+    dependencies:
+      '@digitalcredentials/http-client': 1.2.2(web-streams-polyfill@3.3.3)
+      '@digitalcredentials/rdf-canonize': 1.0.0
+      canonicalize: 1.0.8
+      lru-cache: 6.0.0
+    transitivePeerDependencies:
+      - domexception
+      - expo
+      - react-native
+      - web-streams-polyfill
+
   '@digitalcredentials/keypair@1.0.5': {}
 
   '@digitalcredentials/open-badges-context@2.1.0': {}
+
+  '@digitalcredentials/rdf-canonize@1.0.0':
+    dependencies:
+      fast-text-encoding: 1.0.6
+      isomorphic-webcrypto: 2.3.8(expo@54.0.25(@babel/core@7.28.5)(graphql@16.12.0)(react-native@0.82.1(@babel/core@7.28.5)(@types/react@18.3.27)(react@18.3.1))(react@18.3.1))(react-native@0.82.1(@babel/core@7.28.5)(@types/react@18.3.27)(react@18.3.1))
+    transitivePeerDependencies:
+      - expo
+      - react-native
 
   '@digitalcredentials/rdf-canonize@1.0.0(expo@54.0.25(@babel/core@7.28.5)(graphql@16.12.0)(react-native@0.82.1(@babel/core@7.28.5)(react@18.3.1))(react@18.3.1))(react-native@0.82.1(@babel/core@7.28.5)(react@18.3.1))':
     dependencies:
@@ -14313,10 +14430,33 @@ snapshots:
       - react-native
       - web-streams-polyfill
 
+  '@digitalcredentials/vc-status-list@5.0.2(web-streams-polyfill@3.3.3)':
+    dependencies:
+      '@digitalbazaar/vc-status-list-context': 3.1.1
+      '@digitalcredentials/bitstring': 2.0.1
+      '@digitalcredentials/vc': 4.2.0(web-streams-polyfill@3.3.3)
+      credentials-context: 2.0.0
+    transitivePeerDependencies:
+      - domexception
+      - expo
+      - react-native
+      - web-streams-polyfill
+
   '@digitalcredentials/vc@4.2.0(expo@54.0.25(@babel/core@7.28.5)(graphql@16.12.0)(react-native@0.82.1(@babel/core@7.28.5)(react@18.3.1))(react@18.3.1))(react-native@0.82.1(@babel/core@7.28.5)(react@18.3.1))(web-streams-polyfill@3.3.3)':
     dependencies:
       '@digitalcredentials/jsonld': 5.2.2(expo@54.0.25(@babel/core@7.28.5)(graphql@16.12.0)(react-native@0.82.1(@babel/core@7.28.5)(react@18.3.1))(react@18.3.1))(react-native@0.82.1(@babel/core@7.28.5)(react@18.3.1))(web-streams-polyfill@3.3.3)
       '@digitalcredentials/jsonld-signatures': 9.4.0(expo@54.0.25(@babel/core@7.28.5)(graphql@16.12.0)(react-native@0.82.1(@babel/core@7.28.5)(react@18.3.1))(react@18.3.1))(react-native@0.82.1(@babel/core@7.28.5)(react@18.3.1))(web-streams-polyfill@3.3.3)
+      credentials-context: 2.0.0
+    transitivePeerDependencies:
+      - domexception
+      - expo
+      - react-native
+      - web-streams-polyfill
+
+  '@digitalcredentials/vc@4.2.0(web-streams-polyfill@3.3.3)':
+    dependencies:
+      '@digitalcredentials/jsonld': 5.2.2(web-streams-polyfill@3.3.3)
+      '@digitalcredentials/jsonld-signatures': 9.4.0(web-streams-polyfill@3.3.3)
       credentials-context: 2.0.0
     transitivePeerDependencies:
       - domexception
@@ -14332,6 +14472,23 @@ snapshots:
       '@digitalcredentials/jsonld-signatures': 9.4.0(expo@54.0.25(@babel/core@7.28.5)(graphql@16.12.0)(react-native@0.82.1(@babel/core@7.28.5)(react@18.3.1))(react@18.3.1))(react-native@0.82.1(@babel/core@7.28.5)(react@18.3.1))(web-streams-polyfill@3.3.3)
       '@digitalcredentials/open-badges-context': 2.1.0
       '@digitalcredentials/vc-status-list': 5.0.2(expo@54.0.25(@babel/core@7.28.5)(graphql@16.12.0)(react-native@0.82.1(@babel/core@7.28.5)(react@18.3.1))(react@18.3.1))(react-native@0.82.1(@babel/core@7.28.5)(react@18.3.1))(web-streams-polyfill@3.3.3)
+      credentials-context: 2.0.0
+      fix-esm: 1.0.1
+    transitivePeerDependencies:
+      - domexception
+      - expo
+      - react-native
+      - supports-color
+      - web-streams-polyfill
+
+  '@digitalcredentials/vc@6.0.1(web-streams-polyfill@3.3.3)':
+    dependencies:
+      '@digitalbazaar/vc-status-list': 7.1.0(web-streams-polyfill@3.3.3)
+      '@digitalcredentials/ed25519-signature-2020': 3.0.2(web-streams-polyfill@3.3.3)
+      '@digitalcredentials/jsonld': 6.0.0(web-streams-polyfill@3.3.3)
+      '@digitalcredentials/jsonld-signatures': 9.4.0(web-streams-polyfill@3.3.3)
+      '@digitalcredentials/open-badges-context': 2.1.0
+      '@digitalcredentials/vc-status-list': 5.0.2(web-streams-polyfill@3.3.3)
       credentials-context: 2.0.0
       fix-esm: 1.0.1
     transitivePeerDependencies:
@@ -18089,6 +18246,78 @@ snapshots:
       - utf-8-validate
       - web-streams-polyfill
 
+  '@openverifiable/ove-cli@file:packages/ove-cli(@types/node@20.19.25)(expo@54.0.25(@babel/core@7.28.5)(graphql@16.12.0)(react-native@0.82.1(@babel/core@7.28.5)(react@18.3.1))(react@18.3.1))(msrcrypto@1.5.8)(pg@8.16.3)(react-native@0.82.1(@babel/core@7.28.5)(react@18.3.1))(react@18.3.1)(typescript@5.9.3)(web-streams-polyfill@3.3.3)':
+    dependencies:
+      '@openverifiable/open-verifiable-id-sdk': file:../open-verifiable-id-sdk(@types/node@20.19.25)(expo@54.0.25(@babel/core@7.28.5)(graphql@16.12.0)(react-native@0.82.1(@babel/core@7.28.5)(react@18.3.1))(react@18.3.1))(msrcrypto@1.5.8)(pg@8.16.3)(react-native@0.82.1(@babel/core@7.28.5)(react@18.3.1))(react@18.3.1)(typescript@5.9.3)(web-streams-polyfill@3.3.3)
+      '@scure/bip39': 1.6.0
+      chalk: 5.6.2
+      commander: 12.1.0
+      execa: 8.0.1
+      inquirer: 9.3.8(@types/node@20.19.25)
+      open-verifiable-id-cli: file:../open-verifiable-id-cli(@types/node@20.19.25)(expo@54.0.25(@babel/core@7.28.5)(graphql@16.12.0)(react-native@0.82.1(@babel/core@7.28.5)(react@18.3.1))(react@18.3.1))(msrcrypto@1.5.8)(pg@8.16.3)(react-native@0.82.1(@babel/core@7.28.5)(react@18.3.1))(react@18.3.1)(typescript@5.9.3)(web-streams-polyfill@3.3.3)
+      ora: 8.2.0
+    transitivePeerDependencies:
+      - '@animo-id/expo-secure-environment'
+      - '@azure/app-configuration'
+      - '@azure/cosmos'
+      - '@azure/data-tables'
+      - '@azure/identity'
+      - '@azure/keyvault-secrets'
+      - '@azure/storage-blob'
+      - '@capacitor/preferences'
+      - '@deno/kv'
+      - '@ethersproject/contracts'
+      - '@ethersproject/hash'
+      - '@ethersproject/providers'
+      - '@ethersproject/wallet'
+      - '@google-cloud/spanner'
+      - '@hyperledger/aries-askar-react-native'
+      - '@netlify/blobs'
+      - '@openwallet-foundation/askar-nodejs'
+      - '@openwallet-foundation/askar-react-native'
+      - '@planetscale/database'
+      - '@react-native-async-storage/async-storage'
+      - '@sap/hana-client'
+      - '@types/node'
+      - '@upstash/redis'
+      - '@vercel/blob'
+      - '@vercel/functions'
+      - '@vercel/kv'
+      - aws-crt
+      - aws4fetch
+      - babel-plugin-macros
+      - bufferutil
+      - db0
+      - debug
+      - domexception
+      - encoding
+      - expo
+      - expo-crypto
+      - ioredis
+      - mongodb
+      - msrcrypt
+      - msrcrypto
+      - mssql
+      - mysql2
+      - node-fetch
+      - oracledb
+      - pg
+      - pg-native
+      - pg-query-stream
+      - react
+      - react-native
+      - react-native-securerandom
+      - redis
+      - sql.js
+      - sqlite3
+      - supports-color
+      - ts-node
+      - typeorm-aurora-data-api-driver
+      - typescript
+      - uploadthing
+      - utf-8-validate
+      - web-streams-polyfill
+
   '@openwallet-foundation/askar-shared@0.4.3':
     dependencies:
       buffer: 6.0.3
@@ -19286,7 +19515,7 @@ snapshots:
     dependencies:
       '@stoplight/json': 3.21.7
       '@stoplight/path': 1.3.2
-      '@stoplight/types': 13.6.0
+      '@stoplight/types': 13.20.0
       '@types/urijs': 1.19.26
       dependency-graph: 0.11.0
       fast-memoize: 2.5.2
@@ -19461,6 +19690,10 @@ snapshots:
       react-dom: 18.3.1(react@18.3.1)
     transitivePeerDependencies:
       - '@types/react'
+
+  '@testing-library/user-event@14.6.1(@testing-library/dom@9.3.4)':
+    dependencies:
+      '@testing-library/dom': 9.3.4
 
   '@tokenizer/inflate@0.4.1':
     dependencies:
@@ -20580,6 +20813,23 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
+  '@vitest/coverage-v8@4.0.15(vitest@4.0.14(@types/node@20.19.25)(jsdom@23.2.0)(lightningcss@1.30.2)(msw@2.12.3(@types/node@20.19.25)(typescript@5.9.3))(terser@5.44.1)(tsx@4.20.6)(yaml@2.8.2))':
+    dependencies:
+      '@bcoe/v8-coverage': 1.0.2
+      '@vitest/utils': 4.0.15
+      ast-v8-to-istanbul: 0.3.8
+      istanbul-lib-coverage: 3.2.2
+      istanbul-lib-report: 3.0.1
+      istanbul-lib-source-maps: 5.0.6
+      istanbul-reports: 3.2.0
+      magicast: 0.5.1
+      obug: 2.1.1
+      std-env: 3.10.0
+      tinyrainbow: 3.0.3
+      vitest: 4.0.14(@types/node@20.19.25)(jsdom@23.2.0)(lightningcss@1.30.2)(msw@2.12.3(@types/node@20.19.25)(typescript@5.9.3))(terser@5.44.1)(tsx@4.20.6)(yaml@2.8.2)
+    transitivePeerDependencies:
+      - supports-color
+
   '@vitest/coverage-v8@4.0.15(vitest@4.0.15(@types/node@24.10.1)(jsdom@23.2.0)(lightningcss@1.30.2)(msw@2.12.3(@types/node@24.10.1)(typescript@5.9.3))(terser@5.44.1)(tsx@4.20.6)(yaml@2.8.2))':
     dependencies:
       '@bcoe/v8-coverage': 1.0.2
@@ -20621,14 +20871,14 @@ snapshots:
       chai: 6.2.1
       tinyrainbow: 3.0.3
 
-  '@vitest/mocker@4.0.14(msw@2.12.3(@types/node@20.19.25)(typescript@5.9.3))(vite@7.2.4(@types/node@24.10.1)(lightningcss@1.30.2)(terser@5.44.1)(tsx@4.20.6)(yaml@2.8.2))':
+  '@vitest/mocker@4.0.14(msw@2.12.3(@types/node@20.19.25)(typescript@5.9.3))(vite@7.2.4(@types/node@20.19.25)(lightningcss@1.30.2)(terser@5.44.1)(tsx@4.20.6)(yaml@2.8.2))':
     dependencies:
       '@vitest/spy': 4.0.14
       estree-walker: 3.0.3
       magic-string: 0.30.21
     optionalDependencies:
       msw: 2.12.3(@types/node@20.19.25)(typescript@5.9.3)
-      vite: 7.2.4(@types/node@24.10.1)(lightningcss@1.30.2)(terser@5.44.1)(tsx@4.20.6)(yaml@2.8.2)
+      vite: 7.2.4(@types/node@20.19.25)(lightningcss@1.30.2)(terser@5.44.1)(tsx@4.20.6)(yaml@2.8.2)
 
   '@vitest/mocker@4.0.14(msw@2.12.3(@types/node@24.10.1)(typescript@5.9.3))(vite@7.2.4(@types/node@24.10.1)(lightningcss@1.30.2)(terser@5.44.1)(tsx@4.20.6)(yaml@2.8.2))':
     dependencies:
@@ -23804,6 +24054,8 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
+  flake-idgen@1.4.0: {}
+
   flat-cache@4.0.1:
     dependencies:
       flatted: 3.3.3
@@ -26140,6 +26392,7 @@ snapshots:
       typescript: 5.9.3
     transitivePeerDependencies:
       - '@types/node'
+    optional: true
 
   multiaddr-to-uri@8.0.0(node-fetch@2.7.0(encoding@0.1.13)):
     dependencies:
@@ -26508,6 +26761,78 @@ snapshots:
     dependencies:
       mimic-function: 5.0.1
 
+  open-verifiable-id-cli@file:../open-verifiable-id-cli(@types/node@20.19.25)(expo@54.0.25(@babel/core@7.28.5)(graphql@16.12.0)(react-native@0.82.1(@babel/core@7.28.5)(react@18.3.1))(react@18.3.1))(msrcrypto@1.5.8)(pg@8.16.3)(react-native@0.82.1(@babel/core@7.28.5)(react@18.3.1))(react@18.3.1)(typescript@5.9.3)(web-streams-polyfill@3.3.3):
+    dependencies:
+      '@openverifiable/open-verifiable-id-sdk': file:../open-verifiable-id-sdk(@types/node@20.19.25)(expo@54.0.25(@babel/core@7.28.5)(graphql@16.12.0)(react-native@0.82.1(@babel/core@7.28.5)(react@18.3.1))(react@18.3.1))(msrcrypto@1.5.8)(pg@8.16.3)(react-native@0.82.1(@babel/core@7.28.5)(react@18.3.1))(react@18.3.1)(typescript@5.9.3)(web-streams-polyfill@3.3.3)
+      '@openverifiable/ove-cli': file:packages/ove-cli(@types/node@20.19.25)(expo@54.0.25(@babel/core@7.28.5)(graphql@16.12.0)(react-native@0.82.1(@babel/core@7.28.5)(react@18.3.1))(react@18.3.1))(msrcrypto@1.5.8)(pg@8.16.3)(react-native@0.82.1(@babel/core@7.28.5)(react@18.3.1))(react@18.3.1)(typescript@5.9.3)(web-streams-polyfill@3.3.3)
+      chalk: 5.6.2
+      commander: 12.1.0
+      execa: 8.0.1
+      inquirer: 9.3.8(@types/node@20.19.25)
+      ora: 8.2.0
+      qrcode-terminal: 0.12.0
+    transitivePeerDependencies:
+      - '@animo-id/expo-secure-environment'
+      - '@azure/app-configuration'
+      - '@azure/cosmos'
+      - '@azure/data-tables'
+      - '@azure/identity'
+      - '@azure/keyvault-secrets'
+      - '@azure/storage-blob'
+      - '@capacitor/preferences'
+      - '@deno/kv'
+      - '@ethersproject/contracts'
+      - '@ethersproject/hash'
+      - '@ethersproject/providers'
+      - '@ethersproject/wallet'
+      - '@google-cloud/spanner'
+      - '@hyperledger/aries-askar-react-native'
+      - '@netlify/blobs'
+      - '@openwallet-foundation/askar-nodejs'
+      - '@openwallet-foundation/askar-react-native'
+      - '@planetscale/database'
+      - '@react-native-async-storage/async-storage'
+      - '@sap/hana-client'
+      - '@types/node'
+      - '@upstash/redis'
+      - '@vercel/blob'
+      - '@vercel/functions'
+      - '@vercel/kv'
+      - aws-crt
+      - aws4fetch
+      - babel-plugin-macros
+      - bufferutil
+      - db0
+      - debug
+      - domexception
+      - encoding
+      - expo
+      - expo-crypto
+      - ioredis
+      - mongodb
+      - msrcrypt
+      - msrcrypto
+      - mssql
+      - mysql2
+      - node-fetch
+      - oracledb
+      - pg
+      - pg-native
+      - pg-query-stream
+      - react
+      - react-native
+      - react-native-securerandom
+      - redis
+      - sql.js
+      - sqlite3
+      - supports-color
+      - ts-node
+      - typeorm-aurora-data-api-driver
+      - typescript
+      - uploadthing
+      - utf-8-validate
+      - web-streams-polyfill
+
   open@7.4.2:
     dependencies:
       is-docker: 2.2.1
@@ -26525,7 +26850,7 @@ snapshots:
 
   openapi3-ts@4.2.2:
     dependencies:
-      yaml: 2.8.1
+      yaml: 2.8.2
 
   option@0.2.4: {}
 
@@ -27112,6 +27437,8 @@ snapshots:
 
   qrcode-terminal@0.11.0:
     optional: true
+
+  qrcode-terminal@0.12.0: {}
 
   qrcode@1.5.3:
     dependencies:
@@ -28383,6 +28710,14 @@ snapshots:
 
   supports-preserve-symlinks-flag@1.0.0: {}
 
+  survey-core@1.12.57: {}
+
+  survey-react-ui@1.12.57(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(survey-core@1.12.57):
+    dependencies:
+      react: 18.3.1
+      react-dom: 18.3.1(react@18.3.1)
+      survey-core: 1.12.57
+
   swagger2openapi@7.0.8(encoding@0.1.13):
     dependencies:
       call-me-maybe: 1.0.2
@@ -29117,7 +29452,7 @@ snapshots:
   vitest@4.0.14(@types/node@20.19.25)(jsdom@23.2.0)(lightningcss@1.30.2)(msw@2.12.3(@types/node@20.19.25)(typescript@5.9.3))(terser@5.44.1)(tsx@4.20.6)(yaml@2.8.2):
     dependencies:
       '@vitest/expect': 4.0.14
-      '@vitest/mocker': 4.0.14(msw@2.12.3(@types/node@20.19.25)(typescript@5.9.3))(vite@7.2.4(@types/node@24.10.1)(lightningcss@1.30.2)(terser@5.44.1)(tsx@4.20.6)(yaml@2.8.2))
+      '@vitest/mocker': 4.0.14(msw@2.12.3(@types/node@20.19.25)(typescript@5.9.3))(vite@7.2.4(@types/node@20.19.25)(lightningcss@1.30.2)(terser@5.44.1)(tsx@4.20.6)(yaml@2.8.2))
       '@vitest/pretty-format': 4.0.14
       '@vitest/runner': 4.0.14
       '@vitest/snapshot': 4.0.14
@@ -29505,8 +29840,7 @@ snapshots:
 
   yaml@2.8.1: {}
 
-  yaml@2.8.2:
-    optional: true
+  yaml@2.8.2: {}
 
   yargs-parser@18.1.3:
     dependencies:

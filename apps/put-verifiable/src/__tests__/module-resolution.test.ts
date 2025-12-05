@@ -27,8 +27,8 @@ describe('Module Resolution Tests', () => {
   /**
    * Test that core package exports are available
    */
-  it('should import from @open-verifiable/core', async () => {
-    const core = await import('@open-verifiable/core');
+  it('should import from @ove/studio-client', async () => {
+    const core = await import('@ove/studio-client');
     expect(core).toBeDefined();
     // Check for key exports
     expect(core.parseSnapshot || core.createSnapshotValidator).toBeDefined();

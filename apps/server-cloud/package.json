@@ -11,6 +11,7 @@
     "lint": "cross-env ESLINT_USE_FLAT_CONFIG=true eslint --config ../../eslint.config.js \"src/**/*.{ts,tsx}\""
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.940.0",
     "@credo-ts/core": "^0.5.18",
     "@fastify/cors": "^11.1.0",
     "@fastify/multipart": "^9.3.0",

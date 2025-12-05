@@ -134,15 +134,51 @@ echo -e "${BLUE}  → Running logto-init service...${NC}"
 # This ensures that Stripe/SendGrid keys are passed through
 docker compose up -d logto-init
 
-# Wait for logto-init to finish
-sleep 5
-if docker compose ps logto-init | grep -q "Exit 0"; then
-    print_success "Logto configuration completed via init container"
-else
-    # Fallback: check logs
-    echo -e "${BLUE}  → Checking logto-init status...${NC}"
-    docker compose logs logto-init | tail -n 10
-    print_warning "Check logs above to confirm success"
+# Wait for logto-init to finish with better logging
+echo -e "${BLUE}  → Waiting for logto-init to complete...${NC}"
+max_wait=120
+waited=0
+
+while [ $waited -lt $max_wait ]; do
+    # Check if the container is still running using docker compose ps
+    running_containers=$(docker compose ps -q logto-init 2>/dev/null || echo "")
+    
+    if [ -z "$running_containers" ]; then
+        # Container is not running (either finished or hasn't started)
+        # Check if it finished successfully
+        exit_code=$(docker compose ps -a logto-init --format '{{.ExitCode}}' 2>/dev/null | head -n1 || echo "")
+        
+        if [ -n "$exit_code" ]; then
+            # Container has finished
+            if [ "$exit_code" = "0" ]; then
+                print_success "Logto configuration completed successfully"
+                break
+            else
+                print_error "Logto configuration failed with exit code: $exit_code"
+                echo -e "${BLUE}  → Full logto-init logs:${NC}"
+                docker compose logs logto-init
+                exit 1
+            fi
+        else
+            # Container hasn't started yet
+            echo -e "${BLUE}    Container starting... (${waited}s / ${max_wait}s)${NC}"
+        fi
+    else
+        # Container is still running
+        echo -e "${BLUE}    Still running... (${waited}s / ${max_wait}s)${NC}"
+    fi
+    
+    sleep 2
+    waited=$((waited + 2))
+done
+
+if [ $waited -ge $max_wait ]; then
+    print_error "logto-init did not complete in time"
+    echo -e "${BLUE}  → Current status:${NC}"
+    docker compose ps logto-init
+    echo -e "${BLUE}  → Recent logs:${NC}"
+    docker compose logs logto-init | tail -n 30
+    print_warning "Check logs above to see what happened"
 fi
 echo ""
 
@@ -221,16 +257,43 @@ fi
 echo ""
 
 # Save to .env.local (always update)
-# Note: This is redundant as init-logto.sh does this, but kept for safety if manual script run
+# Extract App ID from Docker volume (the actual source of truth)
 ENV_FILE="$ENGINE_ROOT/apps/put-web/.env.local"
-# Try to read from shared volume if available
-if [ -f "$COMPOSE_DIR/logto_config/.env.logto" ]; then
-    # Extract VITE_LOGTO_APP_ID from shared config
-    APP_ID=$(grep "VITE_LOGTO_APP_ID" "$COMPOSE_DIR/logto_config/.env.logto" | cut -d= -f2)
-    if [ -n "$APP_ID" ]; then
+print_step "Extracting App ID from Logto configuration..."
+
+# Wait a moment for the volume to be fully written
+sleep 2
+
+# Read from the Docker volume directly
+# Get the compose project name (directory name or COMPOSE_PROJECT_NAME env var)
+COMPOSE_PROJECT_NAME="${COMPOSE_PROJECT_NAME:-${COMPOSE_DIR##*/}}"
+VOLUME_NAME="${COMPOSE_PROJECT_NAME}_logto_config"
+
+APP_ID=$(docker run --rm -v "$VOLUME_NAME:/shared" alpine sh -c "grep '^VITE_LOGTO_APP_ID=' /shared/.env.logto 2>/dev/null | cut -d= -f2 | tr -d '\"'" 2>/dev/null || echo "")
+
+if [ -n "$APP_ID" ] && [ "$APP_ID" != "null" ] && [ "$APP_ID" != "" ]; then
+    # Create or update .env.local with the new App ID
+    if [ -f "$ENV_FILE" ]; then
+        # Update existing file, preserving other vars
+        grep -v "^VITE_LOGTO_APP_ID=" "$ENV_FILE" > "${ENV_FILE}.tmp" 2>/dev/null || true
+        echo "VITE_LOGTO_APP_ID=$APP_ID" >> "${ENV_FILE}.tmp"
+        mv "${ENV_FILE}.tmp" "$ENV_FILE"
+    else
+        # Create new file
         echo "VITE_LOGTO_APP_ID=$APP_ID" > "$ENV_FILE"
-        print_success "App ID saved to apps/put-web/.env.local"
     fi
+    print_success "App ID saved to apps/put-web/.env.local: $APP_ID"
+    echo -e "${BLUE}  → Frontend will use App ID: $APP_ID${NC}"
+    echo ""
+    echo -e "${YELLOW}  ⚠️  IMPORTANT: Frontend App ID Reset${NC}"
+    echo -e "${YELLOW}  → If frontend is running, restart it to pick up the new App ID${NC}"
+    echo -e "${YELLOW}  → Old App IDs have been removed from Logto${NC}"
+    echo -e "${YELLOW}  → Verify in frontend .env.local: VITE_LOGTO_APP_ID=$APP_ID${NC}"
+else
+    print_warning "Could not extract App ID from Logto configuration"
+    echo -e "${BLUE}  → Check logto-init logs: docker compose logs logto-init${NC}"
+    echo -e "${BLUE}  → Or check volume: docker run --rm -v $VOLUME_NAME:/shared alpine cat /shared/.env.logto${NC}"
+    echo -e "${YELLOW}  → You may need to manually check Logto console for the App ID${NC}"
 fi
 echo ""
 

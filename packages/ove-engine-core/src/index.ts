@@ -20,6 +20,7 @@ export interface EngineConfig {
   cheqdStudioApiKey?: string;
   credoAgent?: Agent;
   pouCredentialDefinitionId?: string;
+  issuerDid?: string; // Issuer DID for VC issuance (must be did:cheqd if using StudioSigner)
 }
 
 export class Engine {
@@ -31,12 +32,16 @@ export class Engine {
   private imageProcessor = new ImageProcessor();
   private encryption: EncryptionService;
   private anonCredsIssuer?: AnonCredsPoUIssuer;
+  public issuerDid?: string; // Public so it can be set after engine initialization
 
   constructor(
     private storage: IStorageProvider,
     private db: ITrustStore,
     config?: EngineConfig
   ) {
+    this.issuerDid = config?.issuerDid;
+    console.log(`[Engine] Engine constructor - issuerDid from config: ${this.issuerDid || 'NOT SET'}`);
+    console.log(`[Engine] Engine constructor - signer will be: ${config?.cheqdStudioUrl ? 'StudioSigner' : 'LocalSigner'}`);
     this.encryption = new EncryptionService({ keyHex: config?.encryptionKey });
     
     if (config?.cheqdStudioUrl) {
@@ -110,6 +115,8 @@ export class Engine {
 
     // 4d. Store public flags in metadata for verify endpoint
     const publicFlags = flags.filter(f => f.scope === 'public');
+    // Extract flag IDs for the VC (public flags only, as per Evidence risk report requirements)
+    const publicFlagIds = publicFlags.map(f => f.flagId);
 
     // 5. Calculate Trust Points
     const trustPoints = this.trustPolicy.calculateUploadTrustPoints({
@@ -117,11 +124,30 @@ export class Engine {
       hasPerceptualHash: !!imageAnalysis.pHash
     });
 
-    // 6. Issue PoU VC
-    const vc = this.vcBuilder.createPoU(hash, mimeType, fileSize, entityId);
+    // 6. Issue PoU VC (Evidence risk report)
+    // Include public risk flags (including AI generation flags) in the signed VC
+    // Use issuerDid from config (must be did:cheqd for StudioSigner), not entityId
+    const issuerDid = this.issuerDid || entityId; // Fallback to entityId if issuerDid not configured
     
-    // Add trust points to VC
-    vc.credentialSubject.trustPoints = trustPoints;
+    console.log(`[Engine] Creating PoU VC with issuer DID: ${issuerDid}`);
+    console.log(`[Engine] Engine issuerDid configured: ${this.issuerDid || 'NOT SET'}`);
+    console.log(`[Engine] Entity ID (fallback): ${entityId}`);
+    console.log(`[Engine] Using signer type: ${this.signer.constructor.name}`);
+    
+    // Use entityId as subjectDid (the user who uploaded the file)
+    // If entityId is not a DID, it will be converted to did:key in createPoU
+    const vc = this.vcBuilder.createPoU(
+      hash, 
+      mimeType, 
+      fileSize, 
+      issuerDid,
+      trustPoints,
+      undefined, // evidenceRef
+      publicFlagIds.length > 0 ? publicFlagIds : undefined, // publicRiskFlags
+      entityId // Pass entityId as subjectDid
+    );
+    
+    console.log(`[Engine] VC created with issuer: ${vc.issuer}`);
 
     const signedVc = await this.signer.sign(vc);
     const vcHash = computeVcHash(signedVc);

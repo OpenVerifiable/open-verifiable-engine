@@ -29,11 +29,15 @@ vi.mock('chalk', () => ({
     cyan: (str: string) => str,
     yellow: (str: string) => str,
     red: (str: string) => str,
+    gray: (str: string) => str,
+    white: (str: string) => str,
   }
 }));
 vi.mock('node:fs/promises', () => ({
   default: {
-    access: vi.fn()
+    access: vi.fn(),
+    readFile: vi.fn(),
+    writeFile: vi.fn()
   }
 }));
 
@@ -246,12 +250,27 @@ describe('Connector Setup', () => {
         json: vi.fn().mockResolvedValue({}),
         text: vi.fn().mockResolvedValue('')
       };
+      const mockSieResponse = {
+        ok: true,
+        json: vi.fn().mockResolvedValue({
+          socialSignInConnectorTargets: [],
+          signInMode: 'SignInAndRegister'
+        })
+      };
+      const mockSieUpdateResponse = {
+        ok: true,
+        json: vi.fn().mockResolvedValue({})
+      };
       
       vi.mocked(global.fetch)
-        .mockResolvedValueOnce(mockTokenResponse as any)
-        .mockResolvedValueOnce(mockConnectorResponse as any)
-        .mockResolvedValueOnce(mockTokenResponse as any)
-        .mockResolvedValueOnce(mockConnectorResponse as any);
+        .mockResolvedValueOnce(mockTokenResponse as any) // Token for GitHub
+        .mockResolvedValueOnce(mockConnectorResponse as any) // POST GitHub connector
+        .mockResolvedValueOnce(mockSieResponse as any) // GET sign-in-exp
+        .mockResolvedValueOnce(mockSieUpdateResponse as any) // PATCH sign-in-exp
+        .mockResolvedValueOnce(mockTokenResponse as any) // Token for Adobe
+        .mockResolvedValueOnce(mockConnectorResponse as any) // POST Adobe connector
+        .mockResolvedValueOnce(mockSieResponse as any) // GET sign-in-exp
+        .mockResolvedValueOnce(mockSieUpdateResponse as any); // PATCH sign-in-exp
 
       const config: ConnectorConfig = { clientId: 'test', clientSecret: 'test' };
 
@@ -580,6 +599,214 @@ describe('Connector Setup', () => {
 
       // Should have configured 2 connectors
       expect(global.fetch).toHaveBeenCalledTimes(4); // 2 tokens + 2 configs
+    });
+  });
+
+  describe('setupAdobeCCAssetsWebhook', () => {
+    beforeEach(() => {
+      vi.clearAllMocks();
+    });
+
+    it('should be called when configuring Adobe connector', async () => {
+      const inquirer = await import('inquirer');
+      const { configureConnector } = await import('../commands/connector-setup.js');
+      
+      // Mock the full flow - this is a simplified test that verifies webhook setup is triggered
+      vi.mocked(inquirer.default.prompt)
+        .mockResolvedValueOnce({ useEnv: false } as any)
+        .mockResolvedValueOnce({ value: 'test-id' } as any) // ADOBE_CLIENT_ID
+        .mockResolvedValueOnce({ value: 'test-secret' } as any) // ADOBE_CLIENT_SECRET
+        .mockResolvedValueOnce({ value: 'http://localhost:3001/callback' } as any) // ADOBE_REDIRECT_URI
+        .mockResolvedValueOnce({ setupWebhook: false } as any); // Webhook setup prompt
+
+      const { execa } = await import('execa');
+      vi.mocked(execa).mockResolvedValue({
+        stdout: 'test-secret',
+        stderr: '',
+        exitCode: 0,
+      } as any);
+
+      const mockTokenResponse = {
+        ok: true,
+        json: vi.fn().mockResolvedValue({ access_token: 'test-token' })
+      };
+      const mockConnectorResponse = {
+        ok: true,
+        json: vi.fn().mockResolvedValue({}),
+        text: vi.fn().mockResolvedValue('')
+      };
+      vi.mocked(global.fetch)
+        .mockResolvedValueOnce(mockTokenResponse as any)
+        .mockResolvedValueOnce(mockConnectorResponse as any);
+
+      await configureConnector('Adobe', mockEngineRoot);
+
+      // Should have prompted for webhook setup (setupWebhook prompt)
+      const promptCalls = vi.mocked(inquirer.default.prompt).mock.calls;
+      const webhookPrompts = promptCalls.filter((call: any) => 
+        Array.isArray(call[0]) && call[0].some((q: any) => q.name === 'setupWebhook')
+      );
+      expect(webhookPrompts.length).toBeGreaterThan(0);
+    });
+
+    it('should not be called when configuring non-Adobe connectors', async () => {
+      const inquirer = await import('inquirer');
+      const { execa } = await import('execa');
+      
+      vi.mocked(inquirer.default.prompt)
+        .mockResolvedValueOnce({ useEnv: false } as any)
+        .mockResolvedValueOnce({ value: 'test-id' } as any) // GOOGLE_CLIENT_ID
+        .mockResolvedValueOnce({ value: 'test-secret' } as any); // GOOGLE_CLIENT_SECRET
+
+      vi.mocked(execa).mockResolvedValue({
+        stdout: 'test-secret',
+        stderr: '',
+        exitCode: 0,
+      } as any);
+
+      const mockTokenResponse = {
+        ok: true,
+        json: vi.fn().mockResolvedValue({ access_token: 'test-token' })
+      };
+      const mockConnectorResponse = {
+        ok: true,
+        json: vi.fn().mockResolvedValue({}),
+        text: vi.fn().mockResolvedValue('')
+      };
+      vi.mocked(global.fetch)
+        .mockResolvedValueOnce(mockTokenResponse as any)
+        .mockResolvedValueOnce(mockConnectorResponse as any);
+
+      // Configure Google (not Adobe) - should not prompt for webhook
+      const { configureConnector } = await import('../commands/connector-setup.js');
+      await configureConnector('Google', mockEngineRoot);
+
+      // Should not have prompted for webhook setup
+      const promptCalls = vi.mocked(inquirer.default.prompt).mock.calls;
+      const webhookPrompts = promptCalls.filter((call: any) => 
+        Array.isArray(call[0]) && call[0].some((q: any) => q.name === 'setupWebhook')
+      );
+      expect(webhookPrompts.length).toBe(0);
+    });
+  });
+
+  describe('Social Sign-In Enablement', () => {
+    it('should enable connector for sign-in after configuration', async () => {
+      const { execa } = await import('execa');
+      vi.mocked(execa).mockResolvedValue({
+        stdout: 'test-secret',
+        stderr: '',
+        exitCode: 0,
+      } as any);
+
+      const mockSieResponse = {
+        ok: true,
+        json: vi.fn().mockResolvedValue({
+          socialSignInConnectorTargets: [],
+          signInMode: 'SignIn'
+        })
+      };
+      const mockTokenResponse = {
+        ok: true,
+        json: vi.fn().mockResolvedValue({ access_token: 'test-token' })
+      };
+      const mockConnectorResponse = {
+        ok: true,
+        json: vi.fn().mockResolvedValue({ id: 'connector-123' }),
+        text: vi.fn().mockResolvedValue('')
+      };
+      const mockSieUpdateResponse = {
+        ok: true,
+        json: vi.fn().mockResolvedValue({})
+      };
+
+      vi.mocked(global.fetch)
+        .mockResolvedValueOnce(mockTokenResponse as any) // Get token
+        .mockResolvedValueOnce(mockConnectorResponse as any) // POST connector
+        .mockResolvedValueOnce(mockSieResponse as any) // GET sign-in-exp
+        .mockResolvedValueOnce(mockSieUpdateResponse as any); // PATCH sign-in-exp
+
+      const config: ConnectorConfig = { clientId: 'test', clientSecret: 'test' };
+      await saveConnectorConfig('GitHub', config, mockEngineRoot);
+
+      // Verify sign-in experience was updated
+      expect(global.fetch).toHaveBeenCalledWith(
+        expect.stringContaining('/sign-in-exp'),
+        expect.objectContaining({ method: 'GET' })
+      );
+      expect(global.fetch).toHaveBeenCalledWith(
+        expect.stringContaining('/sign-in-exp'),
+        expect.objectContaining({
+          method: 'PATCH',
+          body: expect.stringContaining('github')
+        })
+      );
+    });
+
+    it('should enable user registration when adding social connector', async () => {
+      const { execa } = await import('execa');
+      vi.mocked(execa).mockResolvedValue({
+        stdout: 'test-secret',
+        stderr: '',
+        exitCode: 0,
+      } as any);
+
+      const mockSieResponse = {
+        ok: true,
+        json: vi.fn().mockResolvedValue({
+          socialSignInConnectorTargets: [],
+          signInMode: 'SignIn' // Initially sign-in only
+        })
+      };
+
+      vi.mocked(global.fetch)
+        .mockResolvedValueOnce({ ok: true, json: vi.fn().mockResolvedValue({ access_token: 'test-token' }) } as any)
+        .mockResolvedValueOnce({ ok: true, json: vi.fn().mockResolvedValue({}), text: vi.fn().mockResolvedValue('') } as any)
+        .mockResolvedValueOnce(mockSieResponse as any)
+        .mockResolvedValueOnce({ ok: true, json: vi.fn().mockResolvedValue({}) } as any);
+
+      const config: ConnectorConfig = { clientId: 'test', clientSecret: 'test' };
+      await saveConnectorConfig('Google', config, mockEngineRoot);
+
+      // Verify registration was enabled
+      expect(global.fetch).toHaveBeenCalledWith(
+        expect.stringContaining('/sign-in-exp'),
+        expect.objectContaining({
+          method: 'PATCH',
+          body: expect.stringContaining('SignInAndRegister')
+        })
+      );
+    });
+
+    it('should not duplicate connector targets', async () => {
+      const { execa } = await import('execa');
+      vi.mocked(execa).mockResolvedValue({
+        stdout: 'test-secret',
+        stderr: '',
+        exitCode: 0,
+      } as any);
+
+      const mockSieResponse = {
+        ok: true,
+        json: vi.fn().mockResolvedValue({
+          socialSignInConnectorTargets: ['google'], // Already has google
+          signInMode: 'SignInAndRegister'
+        })
+      };
+
+      vi.mocked(global.fetch)
+        .mockResolvedValueOnce({ ok: true, json: vi.fn().mockResolvedValue({ access_token: 'test-token' }) } as any)
+        .mockResolvedValueOnce({ ok: true, json: vi.fn().mockResolvedValue({}), text: vi.fn().mockResolvedValue('') } as any)
+        .mockResolvedValueOnce(mockSieResponse as any);
+
+      const config: ConnectorConfig = { clientId: 'test', clientSecret: 'test' };
+      await saveConnectorConfig('Google', config, mockEngineRoot);
+
+      // Should not call PATCH since connector is already enabled
+      const patchCalls = vi.mocked(global.fetch).mock.calls.filter(
+        call => call[1]?.method === 'PATCH' && call[0].toString().includes('sign-in-exp')
+      );
+      expect(patchCalls).toHaveLength(0);
     });
   });
 });

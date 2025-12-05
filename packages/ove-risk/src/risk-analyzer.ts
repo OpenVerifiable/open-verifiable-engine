@@ -373,7 +373,11 @@ export class RiskAnalyzer {
     }
 
     // Compound Flag 4: AI Generation Detection (from C2PA digitalSourceType)
-    const aiFlags = this.detectAIGeneration(c2paInfo.actions || []);
+    // Check both current manifest actions and ingredient manifest actions (previous manifests)
+    const currentActions = c2paInfo.actions || [];
+    const ingredientActions = c2paInfo.ingredientActions || [];
+    const allActions = [...currentActions, ...ingredientActions];
+    const aiFlags = this.detectAIGeneration(allActions, ingredientActions.length > 0);
     flags.push(...aiFlags);
 
     // Device attestation checking is handled by DeviceAuthenticationAnalyzer
@@ -552,79 +556,98 @@ export class RiskAnalyzer {
   /**
    * Detect AI generation from C2PA digitalSourceType in actions.
    * Checks for trainedAlgorithmicMedia and compositeWithTrainedAlgorithmicMedia.
+   * Checks both current manifest actions and ingredient manifest actions (previous manifests).
+   * @param actions - All actions from current and ingredient manifests
+   * @param hasIngredients - Whether ingredient manifests were checked
    */
-  private detectAIGeneration(actions: Array<{ action?: string; digitalSourceType?: string; digital_source_type?: string; [key: string]: unknown }>): RiskFlag[] {
+  private detectAIGeneration(
+    actions: Array<{ action?: string; digitalSourceType?: string; digital_source_type?: string; [key: string]: unknown }>,
+    hasIngredients: boolean = false
+  ): RiskFlag[] {
     const flags: RiskFlag[] = [];
 
     if (!actions || actions.length === 0) {
       return flags;
     }
 
-    // Check first action (most relevant for creation)
-    const firstAction = actions[0];
-    const digitalSourceType = firstAction?.digitalSourceType || firstAction?.digital_source_type || '';
-    
-    // Check if it's a string or array (C2PA can have multiple types)
-    const sourceTypes = Array.isArray(digitalSourceType) 
-      ? digitalSourceType 
-      : typeof digitalSourceType === 'string' 
-        ? [digitalSourceType] 
-        : [];
+    // Check all actions (not just the first) to catch AI generation in any part of the chain
+    let foundAIGenerated = false;
+    let foundAIEdited = false;
+    let aiGeneratedSource: string | undefined;
+    let aiEditedSource: string | undefined;
 
-    // Check for AI-generated content
-    const isAIGenerated = sourceTypes.some(type => 
-      typeof type === 'string' && (
-        type.includes('trainedAlgorithmicMedia') || 
-        type === 'http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia'
-      )
-    );
-
-    // Check for AI-edited content (composite with AI)
-    const isAIEdited = sourceTypes.some(type => 
-      typeof type === 'string' && (
-        type.includes('compositeWithTrainedAlgorithmicMedia') ||
-        type === 'http://cv.iptc.org/newscodes/digitalsourcetype/compositeWithTrainedAlgorithmicMedia'
-      )
-    );
-
-    if (isAIGenerated) {
-      // Find the actual URI for trainedAlgorithmicMedia
-      const trainedUri = sourceTypes.find(type => 
-        typeof type === 'string' && type.includes('trainedAlgorithmicMedia')
-      ) || 'http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia';
+    for (const action of actions) {
+      const digitalSourceType = action?.digitalSourceType || action?.digital_source_type || '';
       
+      // Check if it's a string or array (C2PA can have multiple types)
+      const sourceTypes = Array.isArray(digitalSourceType) 
+        ? digitalSourceType 
+        : typeof digitalSourceType === 'string' 
+          ? [digitalSourceType] 
+          : [];
+
+      // Check for AI-generated content
+      const isAIGenerated = sourceTypes.some(type => 
+        typeof type === 'string' && (
+          type.includes('trainedAlgorithmicMedia') || 
+          type === 'http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia'
+        )
+      );
+
+      // Check for AI-edited content (composite with AI)
+      const isAIEdited = sourceTypes.some(type => 
+        typeof type === 'string' && (
+          type.includes('compositeWithTrainedAlgorithmicMedia') ||
+          type === 'http://cv.iptc.org/newscodes/digitalsourcetype/compositeWithTrainedAlgorithmicMedia'
+        )
+      );
+
+      if (isAIGenerated) {
+        foundAIGenerated = true;
+        // Find the actual URI for trainedAlgorithmicMedia
+        const trainedUri = sourceTypes.find(type => 
+          typeof type === 'string' && type.includes('trainedAlgorithmicMedia')
+        ) || 'http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia';
+        aiGeneratedSource = typeof trainedUri === 'string' ? trainedUri : undefined;
+      } else if (isAIEdited) {
+        foundAIEdited = true;
+        // Find the actual URI for compositeWithTrainedAlgorithmicMedia
+        const compositeUri = sourceTypes.find(type => 
+          typeof type === 'string' && type.includes('compositeWithTrainedAlgorithmicMedia')
+        ) || 'http://cv.iptc.org/newscodes/digitalsourcetype/compositeWithTrainedAlgorithmicMedia';
+        aiEditedSource = typeof compositeUri === 'string' ? compositeUri : undefined;
+      }
+    }
+
+    // Create flags based on what we found
+    if (foundAIGenerated) {
       flags.push({
         flagId: 'ai_generated_high_confidence',
         severity: 'warning',
         category: 'integrity',
         scope: 'public',
-        details: 'AI-generated content declared in C2PA manifest (digitalSourceType: trainedAlgorithmicMedia)',
+        details: 'AI-generated content declared in C2PA manifest or previous manifests (digitalSourceType: trainedAlgorithmicMedia). This flag is included in Evidence risk reports.',
         metadata: {
           isAIGenerated: true,
           confidence: 1.0, // C2PA declaration is definitive
           source: 'c2pa.digitalSourceType',
-          digitalSourceType: digitalSourceType,
-          iptcUri: typeof trainedUri === 'string' ? trainedUri : undefined
+          iptcUri: aiGeneratedSource,
+          checkedManifestChain: hasIngredients // Indicates we checked both current and ingredient manifests
         }
       });
-    } else if (isAIEdited) {
-      // Find the actual URI for compositeWithTrainedAlgorithmicMedia
-      const compositeUri = sourceTypes.find(type => 
-        typeof type === 'string' && type.includes('compositeWithTrainedAlgorithmicMedia')
-      ) || 'http://cv.iptc.org/newscodes/digitalsourcetype/compositeWithTrainedAlgorithmicMedia';
-      
+    } else if (foundAIEdited) {
       flags.push({
         flagId: 'ai_generated_moderate_confidence',
         severity: 'info',
         category: 'integrity',
         scope: 'public',
-        details: 'AI-edited content declared in C2PA manifest (digitalSourceType: compositeWithTrainedAlgorithmicMedia)',
+        details: 'AI-edited content declared in C2PA manifest or previous manifests (digitalSourceType: compositeWithTrainedAlgorithmicMedia). This flag is included in Evidence risk reports.',
         metadata: {
           isAIGenerated: true,
           confidence: 0.7, // Composite suggests partial AI use
           source: 'c2pa.digitalSourceType',
-          digitalSourceType: digitalSourceType,
-          iptcUri: typeof compositeUri === 'string' ? compositeUri : undefined
+          iptcUri: aiEditedSource,
+          checkedManifestChain: hasIngredients // Indicates we checked both current and ingredient manifests
         }
       });
     }

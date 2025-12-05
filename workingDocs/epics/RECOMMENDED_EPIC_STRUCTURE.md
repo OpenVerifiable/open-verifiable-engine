@@ -14,15 +14,15 @@
 | **2** | Patreon-Gated Vaults | 🆕 NEW | EPIC 1, EPIC 7 | Patreon OAuth, tier-based access |
 | **3** | X.402 + USDC Payment Gate | 🆕 NEW | EPIC 1 | Encrypted dossiers, payment unlock |
 | **4** | Visual Risk Rubric (ERR v1) | ✅ DONE | EPIC 1 | Basic risk flags (delivered in EPIC 1) |
-| **5** | C2PA Write & Signing | 🟡 20% | EPIC 1, EPIC 4 | Manifest builder, signing |
+| **5** | C2PA Write & Signing | 🟢 75% | EPIC 1, EPIC 4 | Builder, signer, processor, anchor all exist |
 | **6** | Creator Identity & VPC | 🆕 NEW | EPIC 0, EPIC 7 | Identity verification, VPC issuance |
 | **7** | Persona DIDs & Relationship Credentials | 🆕 NEW | EPIC 6 | VRC, VEC, witness credentials |
 | **8** | Public Verification Explorer | 🆕 NEW | EPIC 1, EPIC 4 | Asset verification viewer |
-| **9** | Platform SDK + CLI | 🟡 30% | EPIC 1, EPIC 4 | JS SDK, CLI, integration guides |
+| **9** | Platform SDK + CLI | 🟡 60% | EPIC 1, EPIC 4 | Engine SDK in @ove/engine-core, CLI exists |
 | **10** | End-to-End "Creator to AI" Pipeline | 🆕 NEW | EPIC 3, EPIC 9 | Full pipeline demo, earnings |
-| **11** | Enhanced Risk Engine (ERR v2) | 🟢 86% | EPIC 1, EPIC 4 | Multi-signal analysis, dashboard |
+| **11** | Enhanced Risk Engine (ERR v2) | 🟢 90% | EPIC 1, EPIC 4 | Multi-signal analysis, dashboard pending |
 | **12** | Developer Ecosystem & Plugins | 🟡 40% | EPIC 0 | SDK, plugin architecture |
-| **13** | Producer Vaults | 🟡 30% | EPIC 1 | Vault infrastructure, storage |
+| **13** | Producer Vaults | 🟡 55% | EPIC 1 | Storage infrastructure, registries, multi-tenant |
 
 ---
 
@@ -218,24 +218,27 @@ EPIC 3 (X.402) + EPIC 9 (Platform SDK)
 
 ---
 
-### EPIC 5: C2PA Write & Signing 🟡
-**Status**: ~20% Complete  
+### EPIC 5: C2PA Write & Signing 🟢
+**Status**: ~75% Complete  
 **Dependencies**: EPIC 1, EPIC 4
 
 **Purpose**: Allow creators to produce signed provenance manifests containing OriginVault assertions.
 
 **Deliverables**:
-- Construct C2PA manifests
-- Embed OV assertions (flags, timestamp, DID, history)
-- Manage sidecar and in-file formats
-- Interact with SSL.com test certificate
-- Local TEE-like signing model
-- Re-upload verification path
+- ✅ Construct C2PA manifests (`ManifestBuilderFactory`)
+- ✅ Embed OV assertions (CAWG Identity/Metadata, OriginVault PoU)
+- ✅ Manage sidecar and in-file formats (`AssetProcessor`)
+- ✅ Local signing model (`C2paSigner` with ES256/RS256)
+- ✅ Anchor to Cheqd (`CheqdAnchorService`)
+- ⏳ Interact with SSL.com production certificate (test certs work)
+- ⏳ TEE/HSM production signing (local keys work for development)
 
 **OVE Components**:
-- Manifest builder
-- Assertion schemas
-- Signature wrapper
+- ✅ Manifest builder (`packages/ove-c2pa/src/builder.ts`)
+- ✅ Assertion schemas (CAWG + OriginVault)
+- ✅ Signature wrapper (`packages/ove-c2pa/src/signer.ts`)
+- ✅ Asset processor (`packages/ove-c2pa/src/processor.ts`)
+- ✅ Anchor service (`packages/ove-c2pa/src/anchor.ts`)
 
 **OriginVault Components**:
 - UI: "Sign with OriginVault"
@@ -243,6 +246,8 @@ EPIC 3 (X.402) + EPIC 9 (Platform SDK)
 - Re-verification path
 
 **Stories**: See `EPIC_5_STORIES.md`
+
+**Note**: Fully functional for development. Needs production hardening (SSL.com CA, TEE/HSM).
 
 ---
 
@@ -333,27 +338,33 @@ EPIC 3 (X.402) + EPIC 9 (Platform SDK)
 ---
 
 ### EPIC 9: Platform SDK + CLI 🟡
-**Status**: ~30% Complete  
+**Status**: ~60% Complete  
 **Dependencies**: EPIC 1, EPIC 4
 
 **Purpose**: Enable platforms, developers, and apps to integrate OriginVault verification.
 
 **Deliverables**:
-- JS SDK (`@openverifiable/sdk`)
-- CLI verifier
-- REST & GraphQL examples
-- Platform integration guides (Patreon, Substack, Instagram, Adobe)
+- ✅ Engine SDK core (`@ove/engine-core` with `ingest`, `analyze`, `verify`, `getAsset`)
+- ⏳ SDK wrapper (`@openverifiable/sdk` - thin layer + auth)
+- ✅ CLI tool (`open-verifiable-id-cli` - engine management + identity)
+- ⏳ CLI verification commands (`ove verify <hash>`)
+- ⏳ REST & GraphQL examples
+- ⏳ Platform integration guides (Patreon, Substack, Instagram, Adobe)
 
 **OVE Components**:
-- SDK logic
-- Verification library
+- ✅ SDK core (`packages/ove-engine-core/`)
+- ⏳ SDK wrapper (`packages/ove-sdk/` - to be created)
+- ✅ Verification endpoints (`apps/server-cloud/src/server.ts`)
 
 **OriginVault Components**:
-- Documentation
-- Use-case examples
-- Dev sandbox environment
+- ✅ CLI (`open-verifiable-id-cli` - separate repo)
+- ⏳ Documentation
+- ⏳ Use-case examples
+- ⏳ Dev sandbox environment
 
 **Stories**: See `EPIC_9_STORIES.md`
+
+**Note**: Core SDK functionality exists in `@ove/engine-core`. Need wrapper package with authentication layer.
 
 ---
 
@@ -383,7 +394,7 @@ EPIC 3 (X.402) + EPIC 9 (Platform SDK)
 ---
 
 ### EPIC 11: Enhanced Risk Engine (ERR v2) 🟢
-**Status**: 86% Complete (6/7 stories)  
+**Status**: 90% Complete (6/7 stories)  
 **Dependencies**: EPIC 1, EPIC 4
 
 **Purpose**: Upgrade risk analysis from simple flags to a multi-signal model with graph signals, metadata anomalies, and community endorsements.
@@ -392,7 +403,7 @@ EPIC 3 (X.402) + EPIC 9 (Platform SDK)
 - ✅ EXIF/IP Mismatch Detection
 - ✅ Device Authentication & Fingerprinting
 - ✅ Velocity Checks
-- ✅ Reputation Scoring
+- ✅ History Signal Extraction (entity lifecycle)
 - ✅ Endorsement Verification
 - ✅ Deepfake Detection Integration
 - ⏳ Risk Dashboard (frontend pending)
@@ -401,7 +412,7 @@ EPIC 3 (X.402) + EPIC 9 (Platform SDK)
 
 **Stories**: See `EPIC_11_STORIES.md`
 
-**Note**: This is the advanced multi-signal risk system. Renamed from existing EPIC 4 to avoid confusion with ERR v1.
+**Note**: This is the advanced multi-signal risk system. Backend complete, only frontend dashboard remaining.
 
 ---
 
@@ -429,24 +440,31 @@ EPIC 3 (X.402) + EPIC 9 (Platform SDK)
 ---
 
 ### EPIC 13: Producer Vaults 🟡
-**Status**: ~30% Complete  
+**Status**: ~55% Complete  
 **Dependencies**: EPIC 1
 
 **Purpose**: Provide every creator with a verifiable, private, portable vault for assets and identity.
 
 **Deliverables**:
-- Vault DID creation
-- Vault metadata schema
-- Hierarchical storage layout
-- Vault Merkle tree
-- Persona-based access
-- Export/Import
+- ✅ Storage infrastructure (S3, Postgres adapters)
+- ✅ Multi-tenant database schema (RLS, tenant isolation)
+- ✅ Trust framework registry
+- ✅ User-defined registries (DLR-backed)
+- ✅ API key management (Cheqd Studio compatible)
+- ⏳ Vault DID creation service (abstraction layer)
+- ⏳ Vault metadata schema (Zod + JSON-LD)
+- ⏳ Hierarchical storage layout (vault-specific paths)
+- ⏳ Vault Merkle tree (integrity proofs)
+- ⏳ Persona-based access (fine-grained permissions)
+- ⏳ Export/Import CLI commands
 
-**Location**: `packages/ove-vault-manager/` (doesn't exist yet), `packages/ove-storage/` (exists)
+**Location**: 
+- ✅ Storage: `packages/ove-storage/`
+- ⏳ Vault Manager: `packages/ove-vault-manager/` (to be created)
 
 **Stories**: See `EPIC_13_STORIES.md`
 
-**Note**: Vault concepts exist in OriginVault but not in OVE yet. This was previously EPIC 7 but moved to EPIC 13 to make room for Persona DIDs.
+**Note**: Strong infrastructure foundation exists. Need vault-specific abstraction layer on top of storage/registry infrastructure.
 
 ---
 
@@ -456,9 +474,10 @@ EPIC 3 (X.402) + EPIC 9 (Platform SDK)
 - EPIC 0, EPIC 1, EPIC 4
 
 ### Phase 2: Core Features (In Progress)
-1. **EPIC 11** (ERR v2) - Complete dashboard (86% → 100%)
-2. **EPIC 5** (C2PA Signing) - Critical for provenance (20% → 100%)
-3. **EPIC 13** (Producer Vaults) - Needed for EPIC 2 (30% → 100%)
+1. **EPIC 11** (ERR v2) - Complete dashboard (90% → 100%)
+2. **EPIC 5** (C2PA Signing) - Production hardening (75% → 100%)
+3. **EPIC 13** (Producer Vaults) - Vault manager abstraction (55% → 100%)
+4. **EPIC 9** (Platform SDK) - SDK wrapper + auth (60% → 100%)
 
 ### Phase 3: Identity & Relationships
 4. **EPIC 6** (Creator Identity) - Foundation for trust ⭐ NEXT

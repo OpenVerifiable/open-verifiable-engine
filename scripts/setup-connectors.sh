@@ -56,15 +56,15 @@ declare -A CONNECTORS=(
 )
 
 declare -A CONNECTOR_IDS=(
-    ["Google"]="@logto/connector-google"
-    ["GitHub"]="@logto/connector-github"
-    ["Facebook"]="@logto/connector-facebook"
-    ["Discord"]="@logto/connector-discord"
-    ["Microsoft"]="@logto/connector-microsoft"
-    ["Apple"]="@logto/connector-apple"
-    ["Twitter"]="@logto/connector-twitter"
-    ["LinkedIn"]="@logto/connector-linkedin"
-    ["Patreon"]="@openverifiable/logto-connector-patreon"
+    ["Google"]="google-universal"
+    ["GitHub"]="github-universal"
+    ["Facebook"]="facebook-universal"
+    ["Discord"]="discord-universal"
+    ["Microsoft"]="microsoft-universal"
+    ["Apple"]="apple-universal"
+    ["Twitter"]="x-universal"
+    ["LinkedIn"]="linkedin-universal"
+    ["Patreon"]="patreon-universal"
 )
 
 show_connector_menu() {
@@ -86,7 +86,7 @@ show_connector_menu() {
 
 get_app_secret() {
     cd "$COMPOSE_DIR"
-    APP_SECRET=$(docker compose exec -T postgres bash -c "PGPASSWORD=password psql -A -t -U postgres -d originvault -c \"SELECT secret FROM applications WHERE id = 'm-admin';\"" 2>&1 | grep -v "attribute.*version" | tr -d ' \n\r')
+    APP_SECRET=$(docker compose exec -T postgres bash -c "PGPASSWORD=password psql -A -t -U postgres -d logto -c \"SELECT secret FROM applications WHERE id = 'bootstrapper';\"" 2>&1 | grep -v "attribute.*version" | tr -d ' \n\r')
     echo "$APP_SECRET"
 }
 
@@ -95,9 +95,9 @@ get_access_token() {
     curl -s -X POST "$LOGTO_BASE_URL/oidc/token" \
       -H "Content-Type: application/x-www-form-urlencoded" \
       -d "grant_type=client_credentials" \
-      -d "client_id=m-admin" \
+      -d "client_id=bootstrapper" \
       -d "client_secret=$APP_SECRET" \
-      -d "resource=https://admin.logto.app/api" \
+      -d "resource=https://default.logto.app/api" \
       -d "scope=all" | jq -r '.access_token'
 }
 
@@ -150,7 +150,7 @@ configure_connector_via_api() {
     
     if [ "$HTTP_CODE" = "200" ] || [ "$HTTP_CODE" = "201" ]; then
         print_success "$PROVIDER connector configured successfully!"
-        return 0 the fif
+        return 0
     else
         print_warning "Failed to configure connector (HTTP $HTTP_CODE)"
         echo "Response: $BODY"
@@ -459,7 +459,7 @@ interactive_setup() {
             read
             ;;
         "Patreon")
-            echo -e "${CYAN}Let's set up Patreon sign-in! This is for creators to connect their Patreon accounts.${NC}"
+            echo -e "${CYAN}Let's set up Patreon sign-in!${NC}"
             echo ""
             echo "We'll need to:"
             echo "  1. Create a Patreon OAuth Client"
@@ -543,12 +543,7 @@ interactive_setup() {
                 echo ""
                 print_success "Patreon sign-in is ready!"
                 echo ""
-                echo "Creators can now sign in with their Patreon accounts 🎉"
-                echo ""
-                echo -e "${CYAN}Next steps for full EPIC 2 integration:${NC}"
-                echo "  • Configure Patreon webhooks for pledge events"
-                echo "  • Set up campaign and tier fetching"
-                echo "  • Implement vault access control"
+                echo "Users can now sign in with their Patreon accounts 🎉"
             fi
             
             echo ""
