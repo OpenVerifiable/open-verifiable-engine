@@ -95,3 +95,4 @@ The upload flow will be:
 5. Nginx adds CORS headers and forwards to SeaweedFS
 6. **CORS headers present** → Browser allows the request ✅
 
+

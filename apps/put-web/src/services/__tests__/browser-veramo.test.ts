@@ -55,10 +55,10 @@ describe('BrowserDIDCommClient', () => {
     client = new BrowserDIDCommClient(baseUrl);
     
     // Mock agent methods
-    (client as any).agent = mockAgent;
-    (client as any).clientDid = 'did:key:test-client';
-    (client as any).serverDid = 'did:key:test-server';
-    (client as any).relationshipEstablished = true;
+    (client as Record<string, unknown> & { agent?: unknown; clientDid?: string; serverDid?: string; relationshipEstablished?: boolean }).agent = mockAgent;
+    (client as Record<string, unknown> & { agent?: unknown; clientDid?: string; serverDid?: string; relationshipEstablished?: boolean }).clientDid = 'did:key:test-client';
+    (client as Record<string, unknown> & { agent?: unknown; clientDid?: string; serverDid?: string; relationshipEstablished?: boolean }).serverDid = 'did:key:test-server';
+    (client as Record<string, unknown> & { agent?: unknown; clientDid?: string; serverDid?: string; relationshipEstablished?: boolean }).relationshipEstablished = true;
   });
 
   afterEach(() => {
@@ -67,25 +67,25 @@ describe('BrowserDIDCommClient', () => {
 
   describe('listMyContent', () => {
     it('should throw error if client not initialized', async () => {
-      (client as any).agent = null;
+      (client as Record<string, unknown> & { agent?: unknown }).agent = null;
       
       await expect(client.listMyContent()).rejects.toThrow('DIDComm client not initialized');
     });
 
     it('should throw error if clientDid not set', async () => {
-      (client as any).clientDid = null;
+      (client as Record<string, unknown> & { clientDid?: string | null }).clientDid = null;
       
       await expect(client.listMyContent()).rejects.toThrow('DIDComm client not initialized');
     });
 
     it('should throw error if serverDid not set', async () => {
-      (client as any).serverDid = null;
+      (client as Record<string, unknown> & { serverDid?: string | null }).serverDid = null;
       
       await expect(client.listMyContent()).rejects.toThrow('DIDComm client not initialized');
     });
 
     it('should call ensureRelationship before listing', async () => {
-      const ensureRelationshipSpy = vi.spyOn(client as any, 'ensureRelationship').mockResolvedValue(undefined);
+      const ensureRelationshipSpy = vi.spyOn(client as Record<string, unknown> & { ensureRelationship?: () => Promise<void> }, 'ensureRelationship').mockResolvedValue(undefined);
       
       mockAgent.packDIDCommMessage.mockResolvedValue({
         message: 'packed-message',
@@ -373,7 +373,7 @@ describe('BrowserDIDCommClient', () => {
           },
           timeout: 0,
         };
-        return xhr as any;
+        return xhr as XMLHttpRequest;
       });
 
       mockAgent.unpackDIDCommMessage

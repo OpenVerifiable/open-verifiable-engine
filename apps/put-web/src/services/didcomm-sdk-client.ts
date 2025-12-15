@@ -66,7 +66,7 @@ export class DIDCommSDKClient {
   /**
    * Ingest file using DIDComm (if available) or HTTP fallback
    */
-  async ingestFile(file: File, entityId: string): Promise<any> {
+  async ingestFile(file: File, entityId: string): Promise<Record<string, unknown>> {
     // If DIDComm is fully initialized, use it
     if (this.agent && this.clientDid && this.serverDid) {
       try {
@@ -83,7 +83,7 @@ export class DIDCommSDKClient {
   /**
    * Ingest file via DIDComm messaging
    */
-  private async ingestViaDIDComm(file: File, entityId: string): Promise<any> {
+  private async ingestViaDIDComm(file: File, entityId: string): Promise<Record<string, unknown>> {
     console.log('📤 Ingesting via DIDComm');
     
     // Convert file to base64 for DIDComm attachment
@@ -127,7 +127,7 @@ export class DIDCommSDKClient {
   /**
    * Ingest file via traditional HTTP
    */
-  private async ingestViaHTTP(file: File): Promise<any> {
+  private async ingestViaHTTP(file: File): Promise<Record<string, unknown>> {
     console.log('📤 Ingesting via HTTP');
     
     const formData = new FormData();

@@ -151,7 +151,7 @@ export async function registerFeedbackRoutes(
         message: 'Feedback submitted successfully'
       });
     } catch (error: unknown) {
-      fastify.log.error('Error submitting feedback:', error);
+      fastify.log.error({ err: error }, 'Error submitting feedback:');
       const message = error instanceof Error ? error.message : 'Failed to submit feedback';
       return reply.code(500).send({
         error: message,
@@ -292,7 +292,7 @@ export async function registerFeedbackRoutes(
         offset
       };
     } catch (error: unknown) {
-      fastify.log.error('Error fetching feedback:', error);
+      fastify.log.error({ err: error }, 'Error fetching feedback:');
       const message = error instanceof Error ? error.message : 'Failed to fetch feedback';
       return reply.code(500).send({
         error: message,
@@ -376,7 +376,7 @@ export async function registerFeedbackRoutes(
         updated_at: feedback.updated_at?.toISOString()
       };
     } catch (error: unknown) {
-      fastify.log.error('Error fetching feedback:', error);
+      fastify.log.error({ err: error }, 'Error fetching feedback:');
       const message = error instanceof Error ? error.message : 'Failed to fetch feedback';
       return reply.code(500).send({
         error: message,
@@ -477,7 +477,7 @@ export async function registerFeedbackRoutes(
       const isOwner = feedback.controller_user_id === request.auth.userId;
       
       // Check if user has FeedbackAdmin role
-      const userRoles = (request.auth as any).roles || [];
+      const userRoles = (request.auth as { roles?: string[] }).roles || [];
       const isFeedbackAdmin = userRoles.includes('FeedbackAdmin');
 
       // Only owner or FeedbackAdmin can update
@@ -530,7 +530,7 @@ export async function registerFeedbackRoutes(
         message: 'Feedback updated successfully'
       };
     } catch (error: unknown) {
-      fastify.log.error('Error updating feedback:', error);
+      fastify.log.error({ err: error }, 'Error updating feedback:');
       const message = error instanceof Error ? error.message : 'Failed to update feedback';
       return reply.code(500).send({
         error: message,

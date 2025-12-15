@@ -197,7 +197,7 @@ startxref
           });
           // If we get here, signing succeeded
           expect(true).toBe(true);
-        } catch (error: any) {
+        } catch (error: unknown) {
           // If Python/c2pie is not available, we should get a clear error
           if (error.message.includes('Python') || error.message.includes('c2pie')) {
             // This is expected if Python/c2pie is not available
@@ -229,7 +229,7 @@ startxref
           });
           // If we get here, signing succeeded
           expect(existsSync(outputPath)).toBe(true);
-        } catch (error: any) {
+        } catch (error: unknown) {
           // If Python/c2pie is not available, we should get a clear error
           if (error.message.includes('Python') || error.message.includes('c2pie')) {
             expect(error.message).toMatch(/Python|c2pie/i);

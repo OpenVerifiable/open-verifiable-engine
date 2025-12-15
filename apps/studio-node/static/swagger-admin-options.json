@@ -1,0 +1,45 @@
+{
+	"openapi": "3.0.0",
+	"info": {
+		"title": "OriginVault's Cheqd Studio admin API for cheqd network",
+		"version": "2.0.0",
+		"description": "Admin API which handles users subscriptions and payments",
+		"contact": {
+			"name": "OriginVault",
+			"url": "https://originvault.com",
+			"email": "support@originvault.com"
+		},
+		"license": {
+			"name": "Apache 2.0",
+      		"url": "https://github.com/originvault/cheqd-studio/blob/main/LICENSE"
+		}
+	},
+	"tags": [
+		{
+			"name": "Product"
+		},
+		{
+			"name": "Price"
+		},
+		{
+			"name": "Subscription"
+		},
+		{
+			"name": "API Key"
+		}
+	],
+	"components": {
+		"securitySchemes": {
+			"ApiKeyAuth": {
+				"type": "apiKey",
+				"name": "x-api-key",
+				"in": "header"
+			}
+		}
+	},
+	"security": [
+		{
+			"ApiKeyAuth": []
+		}
+	]
+}

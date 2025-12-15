@@ -22,7 +22,7 @@ describe('checkRole middleware', () => {
       tenantId: 'tenant-456',
       roles: ['FeedbackAdmin', 'User'],
       type: 'jwt',
-    } as any;
+    } as Partial<FastifyRequest & { auth?: { userId?: string; roles?: string[]; type?: string } }>;
 
     const middleware = checkRole('FeedbackAdmin');
     const result = await middleware(mockRequest as FastifyRequest, mockReply as FastifyReply);
@@ -50,7 +50,7 @@ describe('checkRole middleware', () => {
       tenantId: 'tenant-456',
       roles: ['User'],
       type: 'jwt',
-    } as any;
+    } as Partial<FastifyRequest & { auth?: { userId?: string; roles?: string[]; type?: string } }>;
 
     const middleware = checkRole('FeedbackAdmin');
     await middleware(mockRequest as FastifyRequest, mockReply as FastifyReply);
@@ -68,7 +68,7 @@ describe('checkRole middleware', () => {
       tenantId: 'tenant-456',
       roles: ['User'],
       type: 'jwt',
-    } as any;
+    } as Partial<FastifyRequest & { auth?: { userId?: string; roles?: string[]; type?: string } }>;
 
     const middleware = checkRole('FeedbackAdmin');
     await middleware(mockRequest as FastifyRequest, mockReply as FastifyReply);
@@ -86,7 +86,7 @@ describe('checkRole middleware', () => {
       tenantId: 'tenant-456',
       roles: ['User', 'FeedbackAdmin', 'OtherRole'],
       type: 'jwt',
-    } as any;
+    } as Partial<FastifyRequest & { auth?: { userId?: string; roles?: string[]; type?: string } }>;
 
     const middleware = checkRole('FeedbackAdmin');
     const result = await middleware(mockRequest as FastifyRequest, mockReply as FastifyReply);
@@ -102,7 +102,7 @@ describe('checkRole middleware', () => {
       tenantId: 'tenant-456',
       roles: [],
       type: 'jwt',
-    } as any;
+    } as Partial<FastifyRequest & { auth?: { userId?: string; roles?: string[]; type?: string } }>;
 
     const middleware = checkRole('FeedbackAdmin');
     await middleware(mockRequest as FastifyRequest, mockReply as FastifyReply);
@@ -119,7 +119,7 @@ describe('checkRole middleware', () => {
       userId: 'user-123',
       tenantId: 'tenant-456',
       type: 'jwt',
-    } as any;
+    } as Partial<FastifyRequest & { auth?: { userId?: string; roles?: string[]; type?: string } }>;
 
     const middleware = checkRole('FeedbackAdmin');
     await middleware(mockRequest as FastifyRequest, mockReply as FastifyReply);
@@ -135,7 +135,7 @@ describe('checkRole middleware', () => {
     mockRequest.auth = {
       userId: 'user-123',
       roles: null,
-    } as any;
+    } as Partial<FastifyRequest & { auth?: { userId?: string; roles?: string[]; type?: string } }>;
 
     const middleware = checkRole('FeedbackAdmin');
     await middleware(mockRequest as FastifyRequest, mockReply as FastifyReply);
@@ -143,4 +143,6 @@ describe('checkRole middleware', () => {
     expect(mockReply.code).toHaveBeenCalledWith(403);
   });
 });
+
+
 

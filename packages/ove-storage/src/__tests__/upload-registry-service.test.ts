@@ -5,7 +5,7 @@ import { CheqdStudioClient } from '@ove/studio-client';
 
 // Mock global fetch
 const mockFetch = vi.fn();
-global.fetch = mockFetch as any;
+global.fetch = mockFetch as typeof fetch;
 
 // Mock pg Pool
 vi.mock('pg', () => {
@@ -31,7 +31,7 @@ describe('UploadRegistryService', () => {
   let pool: Pool;
   const uploadRegistryDid = 'did:cheqd:testnet:upload-registry';
   const baseUrl = 'http://localhost:3000';
-  let pgMocks: any;
+  let pgMocks: Record<string, unknown> | undefined;
 
   beforeEach(async () => {
     studioClient = new CheqdStudioClient({
@@ -43,7 +43,8 @@ describe('UploadRegistryService', () => {
       studioClient,
       pool,
     });
-    pgMocks = (await vi.importMock<typeof import('pg')>('pg')).__mocks;
+    const pgModule = await vi.importMock<typeof import('pg')>('pg');
+    pgMocks = (pgModule as { __mocks?: Record<string, unknown> }).__mocks;
     vi.clearAllMocks();
   });
 

@@ -171,7 +171,7 @@ export async function registerDuplicateRoutes(
       };
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Failed to search duplicates';
-      fastify.log.error('Error searching duplicates:', error);
+      fastify.log.error({ err: error }, 'Error searching duplicates:');
       return reply.code(500).send({
         error: message,
         code: 'DUPLICATE_SEARCH_ERROR'

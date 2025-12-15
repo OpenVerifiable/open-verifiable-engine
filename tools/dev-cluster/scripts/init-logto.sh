@@ -1,6 +1,7 @@
 #!/bin/sh
+# Main Logto Initialization Script
+# This script orchestrates the initialization by calling modular functions
 # Don't use set -e globally - we'll handle errors explicitly
-# set -e
 
 # Track if we had any critical errors
 CRITICAL_ERROR=0
@@ -13,10 +14,28 @@ echo "  [DEBUG] Script started at: $(date)"
 echo "  [DEBUG] Working directory: $(pwd)"
 echo ""
 
-# Install jq for reliable JSON parsing
+# Install dependencies
 echo "📦 Installing dependencies..."
-apk add --no-cache jq curl > /dev/null 2>&1
+apk add --no-cache jq curl postgresql-client nodejs npm > /dev/null 2>&1
 echo "  ✅ Dependencies installed"
+
+# Source all Logto library modules
+echo "📚 Loading Logto library modules..."
+LIB_DIR="/scripts/lib"
+if [ -d "$LIB_DIR" ]; then
+  . "$LIB_DIR/logto-api-lib.sh" 2>/dev/null && echo "  ✅ Loaded logto-api-lib.sh" || echo "  ⚠️  Failed to load logto-api-lib.sh"
+  . "$LIB_DIR/logto-bootstrap-lib.sh" 2>/dev/null && echo "  ✅ Loaded logto-bootstrap-lib.sh" || echo "  ⚠️  Failed to load logto-bootstrap-lib.sh"
+  . "$LIB_DIR/logto-apps-lib.sh" 2>/dev/null && echo "  ✅ Loaded logto-apps-lib.sh" || echo "  ⚠️  Failed to load logto-apps-lib.sh"
+  . "$LIB_DIR/logto-webhooks-lib.sh" 2>/dev/null && echo "  ✅ Loaded logto-webhooks-lib.sh" || echo "  ⚠️  Failed to load logto-webhooks-lib.sh"
+  . "$LIB_DIR/logto-resources-lib.sh" 2>/dev/null && echo "  ✅ Loaded logto-resources-lib.sh" || echo "  ⚠️  Failed to load logto-resources-lib.sh"
+  . "$LIB_DIR/logto-users-lib.sh" 2>/dev/null && echo "  ✅ Loaded logto-users-lib.sh" || echo "  ⚠️  Failed to load logto-users-lib.sh"
+  . "$LIB_DIR/logto-connectors-lib.sh" 2>/dev/null && echo "  ✅ Loaded logto-connectors-lib.sh" || echo "  ⚠️  Failed to load logto-connectors-lib.sh"
+  . "$LIB_DIR/logto-config-lib.sh" 2>/dev/null && echo "  ✅ Loaded logto-config-lib.sh" || echo "  ⚠️  Failed to load logto-config-lib.sh"
+else
+  echo "  ❌ Library directory not found at $LIB_DIR"
+  echo "  💡 Libraries should be mounted at /scripts/lib"
+  CRITICAL_ERROR=1
+fi
 
 echo "🔧 Auto-configuring Logto..."
 echo ""
@@ -32,971 +51,340 @@ echo "  SENDGRID_API_KEY: ${SENDGRID_API_KEY:+***set***}${SENDGRID_API_KEY:-not 
 echo "  STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:+***set***}${STRIPE_SECRET_KEY:-not set}"
 echo ""
 
-# Wait for Logto to be fully ready
-echo "Waiting for Logto API..."
-for i in $(seq 1 90); do
-  if wget -q -O- http://logto:3001/oidc/.well-known/openid-configuration > /dev/null 2>&1; then
-    echo "✅ Logto is ready"
-    break
-  fi
-  if [ $i -eq 90 ]; then
-    echo "⚠️  Logto may not be fully ready, continuing anyway..."
-  fi
-  sleep 2
-done
-
-sleep 10  # Extra wait for full initialization
-
-# Inject a bootstrapper application into the default tenant to ensure we have access
-echo "Ensuring bootstrapper application exists..."
-echo "  [DEBUG] Checking for Management API role..."
-PGPASSWORD=password psql -h postgres -U postgres -d logto <<'SQL'
-DO $$
-DECLARE
-  role_id text;
-BEGIN
-  -- Get the management API role ID for default tenant
-  SELECT id INTO role_id FROM roles WHERE name = 'Logto Management API access' AND tenant_id = 'default';
+# Main initialization flow
+main() {
+  # Wait for Logto to be ready
+  wait_for_logto
   
-  IF role_id IS NOT NULL THEN
-    -- Create bootstrapper app if it doesn't exist
-    -- Use jsonb_build_object to properly construct JSON with empty arrays
-    INSERT INTO applications (tenant_id, id, name, secret, type, oidc_client_metadata, custom_client_metadata, custom_data, is_third_party)
-    VALUES (
-      'default', 
-      'bootstrapper', 
-      'Bootstrapper', 
-      'bootstrapper_secret', 
-      'MachineToMachine', 
-      jsonb_build_object(
-        'redirectUris', '[]'::jsonb,
-        'postLogoutRedirectUris', '[]'::jsonb
-      ),
-      '{}'::jsonb, 
-      '{}'::jsonb, 
-      false
-    )
-    ON CONFLICT (id) DO NOTHING;
+  # Ensure bootstrapper app exists and get access token
+  ensure_bootstrapper_app
+  ACCESS_TOKEN=$(get_access_token)
+  
+  if [ -z "$ACCESS_TOKEN" ]; then
+    echo "❌ CRITICAL: Could not obtain access token"
+    CRITICAL_ERROR=1
+    return 1
+  fi
+  
+  export ACCESS_TOKEN
+  
+  # Configure URLs
+  configure_urls
+  
+  # Create applications
+  SPA_APP_ID=$(create_spa_application "$FRONTEND_REDIRECT_URIS" "$FRONTEND_POST_LOGOUT_URIS")
+  
+  STUDIO_APP_RESULT=$(create_studio_m2m_application)
+  STUDIO_APP_ID=$(echo "$STUDIO_APP_RESULT" | cut -d'|' -f1)
+  STUDIO_APP_SECRET_PLAIN=$(echo "$STUDIO_APP_RESULT" | cut -d'|' -f2)
+  
+  # Create webhook
+  WEBHOOK_RESULT=$(create_webhook "http://studio-node:3004/webhooks/logto")
+  WEBHOOK_ID=$(echo "$WEBHOOK_RESULT" | cut -d'|' -f1)
+  WEBHOOK_SECRET=$(echo "$WEBHOOK_RESULT" | cut -d'|' -f2)
+  
+  # Create API resource and scopes
+  BACKEND_URL="${NGROK_BACKEND_URL:-${OVE_PUBLIC_ENDPOINT:-}}"
+  RESOURCE_ID=$(create_api_resource "$BACKEND_URL")
+  
+  if [ -n "$RESOURCE_ID" ] && [ "$RESOURCE_ID" != "null" ]; then
+    echo "  → Creating scopes for resource $RESOURCE_ID..." >&2
+    SCOPE_ID=$(create_scopes "$RESOURCE_ID")
     
-    -- Assign role if not assigned
-    INSERT INTO applications_roles (tenant_id, id, application_id, role_id)
-    VALUES ('default', 'boot_role_rel', 'bootstrapper', role_id)
-    ON CONFLICT DO NOTHING;
+    # Verify scopes were created by checking the database
+    echo "  → Verifying scopes were created..." >&2
+    CREATED_SCOPE_COUNT=$(PGPASSWORD=password psql -h postgres -U postgres -d logto -t -A -c "SELECT COUNT(*) FROM scopes WHERE resource_id = '$RESOURCE_ID';" 2>/dev/null || echo "0")
+    echo "  [DEBUG] Found $CREATED_SCOPE_COUNT scopes in database for resource $RESOURCE_ID" >&2
     
-    RAISE NOTICE 'Bootstrapper app ensured';
-  ELSE
-    RAISE NOTICE 'Could not find Management API role';
-  END IF;
-END $$;
-SQL
-
-if [ $? -eq 0 ]; then
-  echo "  ✅ Bootstrapper app creation completed"
-else
-  echo "  ⚠️  Bootstrapper app creation had errors (may already exist)"
-fi
-
-APP_ID="bootstrapper"
-APP_SECRET="bootstrapper_secret"
-ACCESS_TOKEN=""
-
-echo "Getting admin access token using bootstrapper..."
-TOKEN_RESPONSE=$(curl -s -X POST http://logto:3001/oidc/token \
-  -H "Content-Type: application/x-www-form-urlencoded" \
-  -d "grant_type=client_credentials&client_id=${APP_ID}&client_secret=${APP_SECRET}&resource=https://default.logto.app/api&scope=all")
-
-ACCESS_TOKEN=$(echo "$TOKEN_RESPONSE" | jq -r '.access_token // empty')
-
-if [ -z "$ACCESS_TOKEN" ]; then
-  echo "⚠️  Could not get access token from bootstrapper"
-  echo "  [DEBUG] Token response: $TOKEN_RESPONSE"
-  echo "  [DEBUG] Attempted with APP_ID=$APP_ID, APP_SECRET=$APP_SECRET"
-  CRITICAL_ERROR=1
-  # Don't exit here - continue and let the script handle it at the end
-fi
-
-echo "✅ Access token obtained"
-echo "  [DEBUG] Access token length: ${#ACCESS_TOKEN} characters"
-
-# Helper function to make API calls with logging
-logto_api() {
-  local method=$1
-  local endpoint=$2
-  local data=$3
-  
-  echo "  [API] $method $endpoint" >&2
-  
-  if [ -n "$data" ]; then
-    response=$(curl -s -w "\n%{http_code}" -X "$method" "http://logto:3001/api$endpoint" \
-      -H "Authorization: Bearer $ACCESS_TOKEN" \
-      -H "Content-Type: application/json" \
-      -d "$data")
-  else
-    response=$(curl -s -w "\n%{http_code}" -X "$method" "http://logto:3001/api$endpoint" \
-      -H "Authorization: Bearer $ACCESS_TOKEN" \
-      -H "Content-Type: application/json")
-  fi
-  
-  http_code=$(echo "$response" | tail -n1 || echo "000")
-  body=$(echo "$response" | sed '$d' || echo "")
-  
-  echo "  [API] Response: HTTP $http_code" >&2
-  if [ "$http_code" -ge 400 ]; then
-    echo "  [API] ❌ Error body: $body" >&2
-  elif [ "$http_code" -ge 200 ] && [ "$http_code" -lt 300 ]; then
-    echo "  [API] ✅ Success" >&2
-  fi
-  
-  # Log response body for debugging (truncate if too long)
-  body_len=${#body}
-  if [ "$body_len" -lt 500 ]; then
-    echo "  [API] Response body: $body" >&2 || true
-  else
-    # Use parameter expansion to truncate safely
-    truncated_body=$(echo "$body" | head -c 200) || truncated_body="${body%??????????????????????????????????????????????????????????????????????????????????????????????????}"
-    echo "  [API] Response body: ${truncated_body}... (truncated)" >&2 || true
-  fi
-  
-  echo "$body"
-}
-
-# Determine frontend URL (ngrok or localhost)
-FRONTEND_URL="${NGROK_FRONTEND_URL:-${VITE_PUBLIC_URL:-}}"
-
-# If NGROK_FRONTEND_DOMAIN is set, construct URL from it
-if [ -z "$FRONTEND_URL" ] && [ -n "$NGROK_FRONTEND_DOMAIN" ]; then
-  # Construct URL from domain (add https:// if not present)
-  if [[ "$NGROK_FRONTEND_DOMAIN" =~ ^https?:// ]]; then
-    FRONTEND_URL="$NGROK_FRONTEND_DOMAIN"
-  else
-    FRONTEND_URL="https://$NGROK_FRONTEND_DOMAIN"
-  fi
-fi
-
-if [ -z "$FRONTEND_URL" ]; then
-  # Fallback to localhost URLs
-  FRONTEND_REDIRECT_URIS='["http://localhost:5173/auth/callback", "http://put.localhost/auth/callback"]'
-  FRONTEND_POST_LOGOUT_URIS='["http://localhost:5173", "http://put.localhost"]'
-else
-  # Include both ngrok URL and localhost URLs for flexibility
-  FRONTEND_REDIRECT_URIS="[\"$FRONTEND_URL/auth/callback\", \"http://localhost:5173/auth/callback\", \"http://put.localhost/auth/callback\"]"
-  FRONTEND_POST_LOGOUT_URIS="[\"$FRONTEND_URL\", \"http://localhost:5173\", \"http://put.localhost\"]"
-  echo "✅ Using ngrok frontend URL: $FRONTEND_URL (localhost URLs also included)"
-fi
-
-# 1. Create SPA application (for Frontend)
-echo "Creating SPA application..."
-echo "  [DEBUG] Redirect URIs: $FRONTEND_REDIRECT_URIS"
-
-# Check for existing apps with same name first
-EXISTING_APPS=$(logto_api GET "/applications")
-EXISTING_APP_IDS=$(echo "$EXISTING_APPS" | jq -r '.[] | select(.name == "Open Verifiable PUT") | .id' | grep -v "^null$" | grep -v "^$" | tr '\n' ' ')
-
-if [ -n "$EXISTING_APP_IDS" ]; then
-  echo "  ℹ️  Found existing app(s) with same name"
-  FIRST_APP=true
-  for app_id in $EXISTING_APP_IDS; do
-    if [ -n "$app_id" ] && [ "$app_id" != "null" ]; then
-      if [ "$FIRST_APP" = "true" ]; then
-        # Keep the first one and update it
-        echo "    - Keeping and updating App ID: $app_id"
-        echo "  → Updating redirect URIs to include ngrok URLs..."
-        
-        # Update the existing app's redirect URIs
-        UPDATE_RESPONSE=$(logto_api PATCH "/applications/$app_id" "{
-          \"oidcClientMetadata\": {
-            \"redirectUris\": $FRONTEND_REDIRECT_URIS,
-            \"postLogoutRedirectUris\": $FRONTEND_POST_LOGOUT_URIS
-          }
-        }")
-        
-        if echo "$UPDATE_RESPONSE" | jq -e '.id' > /dev/null 2>&1; then
-          echo "  ✅ Updated existing app redirect URIs"
-          SPA_APP_ID="$app_id"
-          echo "  [DEBUG] Updated app response: $UPDATE_RESPONSE"
-        else
-          echo "  ⚠️  Failed to update existing app, will create new one"
-          echo "  [DEBUG] Update response: $UPDATE_RESPONSE"
-        fi
-        FIRST_APP=false
-      else
-        # Delete duplicate apps
-        echo "    - Deleting duplicate App ID: $app_id"
-        DELETE_RESPONSE=$(logto_api DELETE "/applications/$app_id" "" 2>&1)
-        # DELETE typically returns 204 No Content (empty body) on success
-        if [ -z "$DELETE_RESPONSE" ] || echo "$DELETE_RESPONSE" | grep -q "204\|200"; then
-          echo "  ✅ Deleted duplicate app"
-        else
-          echo "  ⚠️  Delete response: $DELETE_RESPONSE"
-          echo "  💡 App may have been deleted or doesn't exist"
-        fi
-      fi
-    fi
-  done
-fi
-
-# Create new app if we don't have one
-if [ -z "$SPA_APP_ID" ] || [ "$SPA_APP_ID" = "null" ]; then
-  SPA_APP_RESPONSE=$(logto_api POST "/applications" "{
-    \"name\": \"Open Verifiable PUT\",
-    \"type\": \"SPA\",
-    \"oidcClientMetadata\": {
-      \"redirectUris\": $FRONTEND_REDIRECT_URIS,
-      \"postLogoutRedirectUris\": $FRONTEND_POST_LOGOUT_URIS
-    }
-  }")
-
-  SPA_APP_ID=$(echo "$SPA_APP_RESPONSE" | jq -r '.id // empty')
-  if [ -n "$SPA_APP_ID" ] && [ "$SPA_APP_ID" != "null" ]; then
-    echo "  ✅ SPA App created with ID: $SPA_APP_ID"
-    echo "  [DEBUG] Full response: $SPA_APP_RESPONSE"
-  else
-    echo "  ⚠️  Failed to create SPA app"
-    echo "  [DEBUG] Response: $SPA_APP_RESPONSE"
-  fi
-fi
-
-# 2. Create Machine-to-Machine application (for Cheqd Studio)
-echo "Creating Cheqd Studio M2M application..."
-STUDIO_APP_RESPONSE=$(logto_api POST "/applications" '{
-  "name": "Cheqd Studio Service",
-  "type": "MachineToMachine",
-  "oidcClientMetadata": {
-    "redirectUris": [],
-    "postLogoutRedirectUris": []
-  }
-}')
-
-STUDIO_APP_ID=$(echo "$STUDIO_APP_RESPONSE" | jq -r '.id // empty')
-if [ -n "$STUDIO_APP_ID" ] && [ "$STUDIO_APP_ID" != "null" ]; then
-  echo "  ✅ Studio M2M App created with ID: $STUDIO_APP_ID"
-  echo "  [DEBUG] Full response: $STUDIO_APP_RESPONSE"
-else
-  echo "  ⚠️  Failed to create Studio M2M app"
-  echo "  [DEBUG] Response: $STUDIO_APP_RESPONSE"
-fi
-
-# Force-set a known secret for Studio because API returns hashed/internal secret
-STUDIO_APP_SECRET_PLAIN="cheqd_studio_secret_$(date +%s)"
-if [ -n "$STUDIO_APP_ID" ]; then
-  echo "Force-setting secret for Studio App ($STUDIO_APP_ID)..."
-  PGPASSWORD=password psql -h postgres -U postgres -d logto -c "UPDATE applications SET secret = '$STUDIO_APP_SECRET_PLAIN' WHERE id = '$STUDIO_APP_ID';" > /dev/null
-fi
-
-# 3. Create Webhook for Studio Bootstrap
-# Determine Studio URL (ngrok or internal)
-STUDIO_URL="${NGROK_STUDIO_URL:-${CHEQD_STUDIO_URL:-}}"
-if [ -z "$STUDIO_URL" ]; then
-  # Fallback to internal Docker network URL
-  STUDIO_WEBHOOK_URL="http://studio:3000/account/bootstrap"
-else
-  # Use ngrok URL
-  STUDIO_WEBHOOK_URL="$STUDIO_URL/account/bootstrap"
-  echo "✅ Using ngrok Studio URL: $STUDIO_URL"
-fi
-
-echo "Creating Studio Webhook..."
-echo "  [DEBUG] Webhook URL: $STUDIO_WEBHOOK_URL"
-WEBHOOK_RESPONSE=$(logto_api POST "/hooks" "{
-  \"name\": \"Studio Bootstrap\",
-  \"events\": [\"PostRegister\"],
-  \"config\": {
-    \"url\": \"$STUDIO_WEBHOOK_URL\",
-    \"headers\": {},
-    \"retries\": 3
-  }
-}")
-
-WEBHOOK_SECRET=$(echo "$WEBHOOK_RESPONSE" | jq -r '.signingKey // .secret // empty')
-WEBHOOK_ID=$(echo "$WEBHOOK_RESPONSE" | jq -r '.id // empty')
-if [ -n "$WEBHOOK_ID" ] && [ "$WEBHOOK_ID" != "null" ]; then
-  echo "  ✅ Webhook created with ID: $WEBHOOK_ID"
-  if [ -n "$WEBHOOK_SECRET" ] && [ "$WEBHOOK_SECRET" != "null" ]; then
-    echo "  ✅ Webhook signing key obtained"
-  else
-    echo "  ⚠️  Webhook created but no signing key returned"
-  fi
-  echo "  [DEBUG] Full response: $WEBHOOK_RESPONSE"
-else
-  echo "  ⚠️  Failed to create webhook"
-  echo "  [DEBUG] Response: $WEBHOOK_RESPONSE"
-fi
-
-# 4. Create API Resource for Studio
-# Determine backend/Studio API URL (ngrok or localhost)
-BACKEND_URL="${NGROK_BACKEND_URL:-${OVE_PUBLIC_ENDPOINT:-}}"
-if [ -z "$BACKEND_URL" ]; then
-  # Fallback to localhost
-  RESOURCE_INDICATOR="http://localhost:3000"
-else
-  # Use ngrok URL
-  RESOURCE_INDICATOR="$BACKEND_URL"
-  echo "✅ Using ngrok backend URL: $BACKEND_URL"
-fi
-
-echo "Creating Studio API Resource..."
-RESOURCE_ID=""
-RESOURCE_RESPONSE=$(logto_api POST "/resources" "{
-  \"name\": \"Cheqd Studio API\",
-  \"indicator\": \"$RESOURCE_INDICATOR\",
-  \"accessTokenTtl\": 3600
-}")
-
-RESOURCE_ID=$(echo "$RESOURCE_RESPONSE" | jq -r '.id // empty')
-
-# If creation failed, find existing
-if [ -z "$RESOURCE_ID" ]; then
-  echo "  [DEBUG] Resource creation returned empty ID, checking if it already exists..."
-  echo "  [DEBUG] Resource response: $RESOURCE_RESPONSE"
-  RESOURCES_LIST=$(logto_api GET "/resources")
-  RESOURCE_ID=$(echo "$RESOURCES_LIST" | jq -r ".[] | select(.indicator == \"$RESOURCE_INDICATOR\") | .id")
-  if [ -n "$RESOURCE_ID" ]; then
-    echo "  ✅ Found existing resource with ID: $RESOURCE_ID"
-  fi
-fi
-
-if [ -n "$RESOURCE_ID" ]; then
-  echo "✅ Studio API Resource ID: $RESOURCE_ID"
-  echo "  [DEBUG] Resource indicator: $RESOURCE_INDICATOR"
-  
-  # 4.1 Create 'all' scope
-  echo "Ensuring 'all' scope exists..."
-  SCOPE_RESPONSE=$(logto_api POST "/resources/$RESOURCE_ID/scopes" '{
-    "name": "all",
-    "description": "Full access to Cheqd Studio"
-  }')
-  
-  SCOPE_ID=$(echo "$SCOPE_RESPONSE" | jq -r '.id // empty')
-  
-  if [ -z "$SCOPE_ID" ]; then
-    echo "  [DEBUG] Scope creation returned empty ID, checking if it already exists..."
-    SCOPES_LIST=$(logto_api GET "/resources/$RESOURCE_ID/scopes")
-    SCOPE_ID=$(echo "$SCOPES_LIST" | jq -r '.[] | select(.name == "all") | .id')
-    if [ -n "$SCOPE_ID" ]; then
-      echo "  ✅ Found existing scope with ID: $SCOPE_ID"
-    else
-      echo "  ⚠️  Could not find or create 'all' scope"
-    fi
-  else
-    echo "  ✅ Scope created with ID: $SCOPE_ID"
-  fi
-  
-  # 4.2 Create Role
-  echo "Ensuring Studio Access Role exists..."
-  ROLE_RESPONSE=$(logto_api POST "/roles" '{
-    "name": "Cheqd Studio Access",
-    "description": "Access to Cheqd Studio API",
-    "type": "MachineToMachine"
-  }')
-  
-  ROLE_ID=$(echo "$ROLE_RESPONSE" | jq -r '.id // empty')
-  
-  # If creation failed, find existing role by name
-  if [ -z "$ROLE_ID" ]; then
-    echo "  [DEBUG] Role creation returned empty ID, checking if it already exists..."
-    echo "  [DEBUG] Role response: $ROLE_RESPONSE"
-    # Note: Roles listing usually needs paging, but for init usually few roles. 
-    # Logto roles are tenant specific.
-    ROLES_LIST=$(logto_api GET "/roles")
-    ROLE_ID=$(echo "$ROLES_LIST" | jq -r '.[] | select(.name == "Cheqd Studio Access") | .id')
-    if [ -n "$ROLE_ID" ]; then
-      echo "  ✅ Found existing role with ID: $ROLE_ID"
-    else
-      echo "  ⚠️  Could not find or create 'Cheqd Studio Access' role"
-    fi
-  else
-    echo "  ✅ Role created with ID: $ROLE_ID"
-  fi
-  
-  if [ -n "$ROLE_ID" ]; then
-    echo "✅ Role ID: $ROLE_ID"
-    
-    # 4.3 Assign Scope to Role
-    if [ -n "$SCOPE_ID" ]; then
-      echo "Assigning scope ($SCOPE_ID) to role ($ROLE_ID)..."
-      # POST /api/roles/:id/scopes
-      RESPONSE=$(logto_api POST "/roles/$ROLE_ID/scopes" "{\"scopeIds\": [\"$SCOPE_ID\"]}")
-      if echo "$RESPONSE" | jq -e '.' > /dev/null 2>&1; then
-        echo "  ✅ Scope assigned to role"
-      else
-        echo "  ⚠️  Scope assignment response: $RESPONSE"
-      fi
-    else
-      echo "  ⚠️  No scope ID available to assign"
+    if [ "$CREATED_SCOPE_COUNT" -lt 30 ]; then
+      echo "  ⚠️  WARNING: Only $CREATED_SCOPE_COUNT scopes found, expected 50+. Scopes may not have been created properly." >&2
     fi
     
-    # 4.4 Assign Role to Studio App
-    if [ -n "$STUDIO_APP_ID" ]; then
-      echo "Assigning role ($ROLE_ID) to Studio App ($STUDIO_APP_ID)..."
-      # PUT /api/applications/:applicationId/roles
-      
-      # We need to include the Management API role as well so Studio can fetch resources
-      # Find Management API role ID
-      MAPI_ROLE_ID=$(echo "$ROLES_LIST" | jq -r '.[] | select(.name == "Logto Management API access") | .id')
-      
-      ROLE_IDS="[\"$ROLE_ID\"]"
-      if [ -n "$MAPI_ROLE_ID" ]; then
-        echo "  [DEBUG] Also assigning Management API role ($MAPI_ROLE_ID)..."
-        ROLE_IDS="[\"$ROLE_ID\", \"$MAPI_ROLE_ID\"]"
-      fi
-      
-      echo "  [DEBUG] Assigning roles: $ROLE_IDS"
-      RESPONSE=$(logto_api PUT "/applications/$STUDIO_APP_ID/roles" "{\"roleIds\": $ROLE_IDS}")
-      if echo "$RESPONSE" | jq -e '.' > /dev/null 2>&1; then
-        echo "  ✅ Roles assigned to Studio App"
-      else
-        echo "  ⚠️  Role assignment response: $RESPONSE"
-      fi
-    else
-      echo "  ⚠️  No Studio App ID available to assign roles"
-    fi
-  fi
-else
-  echo "⚠️  Studio API Resource configuration failed"
-fi
-
-# 5. Create Admin User (to bootstrap Studio account via webhook)
-echo "Creating Admin User..."
-ADMIN_USERNAME="${LOGTO_ADMIN_USERNAME:-admin}"
-ADMIN_PASSWORD="${LOGTO_ADMIN_PASSWORD:-admin123}"
-
-# Check if user already exists
-echo "  [DEBUG] Checking for existing user: $ADMIN_USERNAME"
-USERS_LIST=$(logto_api GET "/users?search=$ADMIN_USERNAME")
-echo "  [DEBUG] Users search result: $USERS_LIST"
-EXISTING_ID=$(echo "$USERS_LIST" | jq -r '.[] | select(.username == "'"$ADMIN_USERNAME"'") | .id // empty')
-
-if [ -n "$EXISTING_ID" ] && [ "$EXISTING_ID" != "null" ]; then
-  echo "✅ Found existing Admin User: $EXISTING_ID"
-  ADMIN_USER_ID="$EXISTING_ID"
-else
-  # Create user via Management API
-  # Note: This triggers the PostRegister webhook which bootstraps the account in Cheqd Studio
-  echo "  [DEBUG] Creating new admin user..."
-  ADMIN_USER_RESPONSE=$(logto_api POST "/users" '{
-    "username": "'"$ADMIN_USERNAME"'",
-    "primaryEmail": "admin@originvault.io",
-    "password": "'"$ADMIN_PASSWORD"'",
-    "name": "System Admin"
-  }')
-
-  ADMIN_USER_ID=$(echo "$ADMIN_USER_RESPONSE" | jq -r '.id // empty')
-
-  if [ -z "$ADMIN_USER_ID" ] || [ "$ADMIN_USER_ID" = "null" ]; then
-    echo "⚠️  Admin user creation failed"
-    echo "  [DEBUG] Response: $ADMIN_USER_RESPONSE"
-    ADMIN_USER_ID=""
-  else
-    echo "✅ Admin User created: $ADMIN_USER_ID"
-    echo "  [DEBUG] Full response: $ADMIN_USER_RESPONSE"
-  fi
-fi
-
-# 5.1 Set up admin privileges (add to organization, assign roles, update sign-in mode)
-if [ -n "$ADMIN_USER_ID" ] && [ "$ADMIN_USER_ID" != "null" ]; then
-  echo "Setting up admin privileges..."
-  
-  # Add user to default organization
-  echo "  → Adding user to organization..."
-  ORG_RESPONSE=$(logto_api POST "/organizations/t-default/users" "{\"userIds\": [\"$ADMIN_USER_ID\"]}")
-  if echo "$ORG_RESPONSE" | jq -e '.id' > /dev/null 2>&1 || echo "$ORG_RESPONSE" | grep -q "already exists"; then
-    echo "  ✅ User added to organization"
-  else
-    echo "  ⚠️  Organization assignment response: $ORG_RESPONSE"
+    ROLE_ID=$(create_studio_access_role "$RESOURCE_ID" "$STUDIO_APP_ID" "")
+    
+    # IMPORTANT: Since create_scopes runs in a subshell, exports don't propagate
+    # Re-export scope variables (they're defined in create_scopes but lost in subshell)
+    TESTNET_SCOPES_NAMES="create:did:testnet list:did:testnet update:did:testnet deactivate:did:testnet import:did:testnet export:did:testnet issue:credential:testnet list:credential:testnet revoke:credential:testnet suspend:credential:testnet reinstate:credential:testnet update:credential:testnet create-encrypted:credential-status:testnet create-unencrypted:credential-status:testnet publish:credential-status:testnet update-encrypted:credential-status:testnet update-unencrypted:credential-status:testnet list:credential-status:testnet create:resource:testnet list:resource:testnet issue-accreditation:trust-registry:testnet verify-accreditation:trust-registry:testnet revoke-accreditation:trust-registry:testnet suspend-accreditation:trust-registry:testnet reinstate-accreditation:trust-registry:testnet list-accreditation:trust-registry:testnet list:event:testnet list:providers:testnet configure:providers:testnet delete:providers:testnet"
+    MAINNET_SCOPES_NAMES="create:did:mainnet list:did:mainnet update:did:mainnet deactivate:did:mainnet import:did:mainnet export:did:mainnet issue:credential:mainnet list:credential:mainnet revoke:credential:mainnet suspend:credential:mainnet reinstate:credential:mainnet update:credential:mainnet create-encrypted:credential-status:mainnet create-unencrypted:credential-status:mainnet publish:credential-status:mainnet update-encrypted:credential-status:mainnet update-unencrypted:credential-status:mainnet list:credential-status:mainnet create:resource:mainnet list:resource:mainnet issue-accreditation:trust-registry:mainnet verify-accreditation:trust-registry:mainnet revoke-accreditation:trust-registry:mainnet suspend-accreditation:trust-registry:mainnet reinstate-accreditation:trust-registry:mainnet list-accreditation:trust-registry:mainnet list:event:mainnet list:providers:mainnet configure:providers:mainnet delete:providers:mainnet"
+    COMMON_SCOPES_NAMES="check:credential-status verify:presentation create:presentation create:key import:key read:key list:key read:account create:account admin:swagger"
+    export TESTNET_SCOPES_NAMES MAINNET_SCOPES_NAMES COMMON_SCOPES_NAMES
+    echo "  ✅ Scope variables defined and exported" >&2
   fi
   
-  # Assign organization admin role
-  echo "  → Assigning organization admin role..."
-  ORG_ROLE_RESPONSE=$(logto_api POST "/organizations/t-default/users/roles" "{
-    \"userIds\": [\"$ADMIN_USER_ID\"],
-    \"organizationRoleIds\": [\"admin\"]
-  }")
-  if echo "$ORG_ROLE_RESPONSE" | jq -e '.' > /dev/null 2>&1; then
-    echo "  ✅ Organization admin role assigned"
-  else
-    echo "  ⚠️  Organization role assignment response: $ORG_ROLE_RESPONSE"
-  fi
+  # Create admin user and setup privileges
+  ADMIN_USER_ID=$(create_admin_user "${LOGTO_ADMIN_USERNAME:-admin}" "${LOGTO_ADMIN_PASSWORD:-admin123}")
   
-  # Get all user roles and assign them
-  echo "  → Getting user roles..."
-  USER_ROLES=$(logto_api GET "/roles?type=User")
-  ROLE_IDS=$(echo "$USER_ROLES" | jq -r '[.[] | .id]')
-  
-  if [ -n "$ROLE_IDS" ] && [ "$ROLE_IDS" != "null" ] && [ "$ROLE_IDS" != "[]" ]; then
-    echo "  → Assigning user roles..."
-    USER_ROLE_RESPONSE=$(logto_api POST "/users/$ADMIN_USER_ID/roles" "{\"roleIds\": $ROLE_IDS}")
-    if echo "$USER_ROLE_RESPONSE" | jq -e '.' > /dev/null 2>&1; then
-      echo "  ✅ User roles assigned"
-    else
-      echo "  ⚠️  User role assignment response: $USER_ROLE_RESPONSE"
-    fi
-  fi
-  
-  # Update sign-in mode to SignIn (allows login)
-  echo "  → Updating sign-in mode..."
-  echo "  [DEBUG] PATCH /sign-in-exp payload: {\"signInMode\": \"SignIn\"}"
-  SIGNIN_RESPONSE=$(logto_api PATCH "/sign-in-exp" "{
-    \"signInMode\": \"SignIn\"
-  }")
-  if echo "$SIGNIN_RESPONSE" | jq -e '.' > /dev/null 2>&1; then
-    echo "  ✅ Sign-in mode updated"
-    echo "  [DEBUG] Response: $SIGNIN_RESPONSE"
-  else
-    echo "  ⚠️  Sign-in mode update failed"
-    echo "  [DEBUG] Response: $SIGNIN_RESPONSE"
-  fi
-  
-  echo "✅ Admin privileges configured"
-  echo "   Webhook should have triggered Studio bootstrap."
-fi
-
-# 5.2 Create required user roles (Portal, Testnet, Mainnet)
-echo "Creating required user roles..."
-ROLES_LIST=$(logto_api GET "/roles?type=User")
-
-# Create Portal/Default Role (for general users)
-echo "  → Creating Portal role..."
-DEFAULT_ROLE_RESPONSE=$(logto_api POST "/roles" '{
-  "name": "Portal",
-  "description": "Default role for portal users",
-  "type": "User"
-}')
-
-DEFAULT_ROLE_ID=$(echo "$DEFAULT_ROLE_RESPONSE" | jq -r '.id // empty')
-
-# If creation failed, find existing role by name
-if [ -z "$DEFAULT_ROLE_ID" ] || [ "$DEFAULT_ROLE_ID" = "null" ]; then
-  echo "  [DEBUG] Role creation returned empty ID, checking if it already exists..."
-  DEFAULT_ROLE_ID=$(echo "$ROLES_LIST" | jq -r '.[] | select(.name == "Portal") | .id')
-  if [ -n "$DEFAULT_ROLE_ID" ] && [ "$DEFAULT_ROLE_ID" != "null" ]; then
-    echo "  ✅ Found existing Portal role with ID: $DEFAULT_ROLE_ID"
-  else
-    echo "  ⚠️  Could not find or create Portal role"
-  fi
-else
-  echo "  ✅ Portal role created with ID: $DEFAULT_ROLE_ID"
-fi
-
-# Create Testnet Role (for testnet users)
-echo "  → Creating Testnet role..."
-TESTNET_ROLE_RESPONSE=$(logto_api POST "/roles" '{
-  "name": "Testnet",
-  "description": "Role for testnet users",
-  "type": "User"
-}')
-
-TESTNET_ROLE_ID=$(echo "$TESTNET_ROLE_RESPONSE" | jq -r '.id // empty')
-
-if [ -z "$TESTNET_ROLE_ID" ] || [ "$TESTNET_ROLE_ID" = "null" ]; then
-  echo "  [DEBUG] Role creation returned empty ID, checking if it already exists..."
-  TESTNET_ROLE_ID=$(echo "$ROLES_LIST" | jq -r '.[] | select(.name == "Testnet") | .id')
-  if [ -n "$TESTNET_ROLE_ID" ] && [ "$TESTNET_ROLE_ID" != "null" ]; then
-    echo "  ✅ Found existing Testnet role with ID: $TESTNET_ROLE_ID"
-  else
-    echo "  ⚠️  Could not find or create Testnet role"
-  fi
-else
-  echo "  ✅ Testnet role created with ID: $TESTNET_ROLE_ID"
-fi
-
-# Create Mainnet Role (for mainnet users)
-echo "  → Creating Mainnet role..."
-MAINNET_ROLE_RESPONSE=$(logto_api POST "/roles" '{
-  "name": "Mainnet",
-  "description": "Role for mainnet users",
-  "type": "User"
-}')
-
-MAINNET_ROLE_ID=$(echo "$MAINNET_ROLE_RESPONSE" | jq -r '.id // empty')
-
-if [ -z "$MAINNET_ROLE_ID" ] || [ "$MAINNET_ROLE_ID" = "null" ]; then
-  echo "  [DEBUG] Role creation returned empty ID, checking if it already exists..."
-  MAINNET_ROLE_ID=$(echo "$ROLES_LIST" | jq -r '.[] | select(.name == "Mainnet") | .id')
-  if [ -n "$MAINNET_ROLE_ID" ] && [ "$MAINNET_ROLE_ID" != "null" ]; then
-    echo "  ✅ Found existing Mainnet role with ID: $MAINNET_ROLE_ID"
-  else
-    echo "  ⚠️  Could not find or create Mainnet role"
-  fi
-else
-  echo "  ✅ Mainnet role created with ID: $MAINNET_ROLE_ID"
-fi
-
-# Save role IDs to /shared/.env.logto
-if [ -n "$DEFAULT_ROLE_ID" ] && [ "$DEFAULT_ROLE_ID" != "null" ]; then
-  echo "LOGTO_DEFAULT_ROLE_ID=$DEFAULT_ROLE_ID" >> /shared/.env.logto
-  echo "  [DEBUG] Wrote: LOGTO_DEFAULT_ROLE_ID=$DEFAULT_ROLE_ID"
-fi
-
-if [ -n "$TESTNET_ROLE_ID" ] && [ "$TESTNET_ROLE_ID" != "null" ]; then
-  echo "LOGTO_TESTNET_ROLE_ID=$TESTNET_ROLE_ID" >> /shared/.env.logto
-  echo "  [DEBUG] Wrote: LOGTO_TESTNET_ROLE_ID=$TESTNET_ROLE_ID"
-fi
-
-if [ -n "$MAINNET_ROLE_ID" ] && [ "$MAINNET_ROLE_ID" != "null" ]; then
-  echo "LOGTO_MAINNET_ROLE_ID=$MAINNET_ROLE_ID" >> /shared/.env.logto
-  echo "  [DEBUG] Wrote: LOGTO_MAINNET_ROLE_ID=$MAINNET_ROLE_ID"
-fi
-
-# Create FeedbackAdmin Role (for feedback management)
-echo "  → Creating FeedbackAdmin role..."
-FEEDBACK_ADMIN_ROLE_RESPONSE=$(logto_api POST "/roles" '{
-  "name": "FeedbackAdmin",
-  "description": "Role for feedback system administrators",
-  "type": "User"
-}')
-
-FEEDBACK_ADMIN_ROLE_ID=$(echo "$FEEDBACK_ADMIN_ROLE_RESPONSE" | jq -r '.id // empty')
-
-if [ -z "$FEEDBACK_ADMIN_ROLE_ID" ] || [ "$FEEDBACK_ADMIN_ROLE_ID" = "null" ]; then
-  echo "  [DEBUG] Role creation returned empty ID, checking if it already exists..."
-  FEEDBACK_ADMIN_ROLE_ID=$(echo "$ROLES_LIST" | jq -r '.[] | select(.name == "FeedbackAdmin") | .id')
-  if [ -n "$FEEDBACK_ADMIN_ROLE_ID" ] && [ "$FEEDBACK_ADMIN_ROLE_ID" != "null" ]; then
-    echo "  ✅ Found existing FeedbackAdmin role with ID: $FEEDBACK_ADMIN_ROLE_ID"
-  else
-    echo "  ⚠️  Could not find or create FeedbackAdmin role"
-  fi
-else
-  echo "  ✅ FeedbackAdmin role created with ID: $FEEDBACK_ADMIN_ROLE_ID"
-fi
-
-# Save FeedbackAdmin role ID to /shared/.env.logto
-if [ -n "$FEEDBACK_ADMIN_ROLE_ID" ] && [ "$FEEDBACK_ADMIN_ROLE_ID" != "null" ]; then
-  echo "LOGTO_FEEDBACK_ADMIN_ROLE_ID=$FEEDBACK_ADMIN_ROLE_ID" >> /shared/.env.logto
-  echo "  [DEBUG] Wrote: LOGTO_FEEDBACK_ADMIN_ROLE_ID=$FEEDBACK_ADMIN_ROLE_ID"
-  
-  # Assign FeedbackAdmin role to initial admin user if it exists
   if [ -n "$ADMIN_USER_ID" ] && [ "$ADMIN_USER_ID" != "null" ]; then
-    echo "  → Assigning FeedbackAdmin role to admin user..."
-    FEEDBACK_ROLE_RESPONSE=$(logto_api POST "/users/$ADMIN_USER_ID/roles" "{\"roleIds\": [\"$FEEDBACK_ADMIN_ROLE_ID\"]}")
-    if echo "$FEEDBACK_ROLE_RESPONSE" | jq -e '.' > /dev/null 2>&1; then
-      echo "  ✅ FeedbackAdmin role assigned to admin user"
-    else
-      echo "  ⚠️  FeedbackAdmin role assignment response: $FEEDBACK_ROLE_RESPONSE"
-    fi
+    setup_admin_privileges "$ADMIN_USER_ID"
   fi
-fi
-
-echo "✅ User roles created and saved to /shared/.env.logto"
-
-# 5.3 Configure email connector for verification codes
-echo "Configuring email connector for verification codes..."
-echo "  → Checking for existing email connector..."
-CONNECTORS=$(logto_api GET "/connectors")
-EMAIL_CONNECTOR_EXISTS=$(echo "$CONNECTORS" | jq -r '[.[] | select(.type == "Email")] | length')
-
-if [ "$EMAIL_CONNECTOR_EXISTS" -eq 0 ]; then
-  # Check if SendGrid API key is provided
-  if [ -n "$SENDGRID_API_KEY" ]; then
-    echo "  → Creating SendGrid email connector..."
+  
+  # Create user roles (function exports role IDs as environment variables)
+  # Pass ADMIN_USER_ID so FeedbackAdmin role can be assigned
+  export ADMIN_USER_ID  # Make available to create_user_roles
+  DEFAULT_ROLE_ID=$(create_user_roles)
+  
+  # IMPORTANT: Since create_user_roles runs in a subshell, exports don't propagate
+  # Read role IDs from the file that was written, or re-export them
+  if [ -f /shared/.env.logto ]; then
+    # Source the file to get the role IDs
+    . /shared/.env.logto
+    echo "  [DEBUG] Read role IDs from /shared/.env.logto:" >&2
+    echo "    DEFAULT_ROLE_ID: ${LOGTO_DEFAULT_ROLE_ID:-EMPTY}" >&2
+    echo "    TESTNET_ROLE_ID: ${LOGTO_TESTNET_ROLE_ID:-EMPTY}" >&2
+    echo "    MAINNET_ROLE_ID: ${LOGTO_MAINNET_ROLE_ID:-EMPTY}" >&2
     
-    # Check if SendGrid connector already exists (by checking connector IDs)
-    EXISTING_SENDGRID=$(echo "$CONNECTORS" | jq -r '.[] | select(.connectorId == "sendgrid-email-service") | .id // empty')
-    
-    if [ -n "$EXISTING_SENDGRID" ] && [ "$EXISTING_SENDGRID" != "null" ]; then
-      echo "  ✅ SendGrid email connector already exists (ID: $EXISTING_SENDGRID)"
+    # Export with the expected variable names
+    if [ -n "$LOGTO_DEFAULT_ROLE_ID" ]; then
+      DEFAULT_ROLE_ID="$LOGTO_DEFAULT_ROLE_ID"
+      export DEFAULT_ROLE_ID
+    fi
+    if [ -n "$LOGTO_TESTNET_ROLE_ID" ]; then
+      TESTNET_ROLE_ID="$LOGTO_TESTNET_ROLE_ID"
+      export TESTNET_ROLE_ID
+    fi
+    if [ -n "$LOGTO_MAINNET_ROLE_ID" ]; then
+      MAINNET_ROLE_ID="$LOGTO_MAINNET_ROLE_ID"
+      export MAINNET_ROLE_ID
+    fi
+    if [ -n "$LOGTO_FEEDBACK_ADMIN_ROLE_ID" ]; then
+      FEEDBACK_ADMIN_ROLE_ID="$LOGTO_FEEDBACK_ADMIN_ROLE_ID"
+      export FEEDBACK_ADMIN_ROLE_ID
+    fi
+  else
+    echo "  ⚠️  WARNING: /shared/.env.logto not found, role IDs may be missing" >&2
+  fi
+  
+  # Assign scopes to user roles
+  if [ -n "$RESOURCE_ID" ] && [ "$RESOURCE_ID" != "null" ]; then
+    echo "  → Assigning scopes to user roles (Portal, Testnet, Mainnet)..."
+    if assign_scopes_to_user_roles "$RESOURCE_ID" "$DEFAULT_ROLE_ID" "$TESTNET_ROLE_ID" "$MAINNET_ROLE_ID"; then
+      echo "  ✅ Scope assignment function completed"
+      
+      # Verify scopes were actually assigned before proceeding
+      echo "  → Verifying scope assignments..." >&2
+      SCOPE_VERIFICATION_FAILED=0
+      
+      if [ -n "$TESTNET_ROLE_ID" ] && [ "$TESTNET_ROLE_ID" != "null" ]; then
+        TESTNET_SCOPE_COUNT=$(PGPASSWORD=password psql -h postgres -U postgres -d logto -t -A -c "SELECT COUNT(*) FROM roles_scopes WHERE role_id = '$TESTNET_ROLE_ID';" 2>/dev/null || echo "0")
+        if [ -z "$TESTNET_SCOPE_COUNT" ] || [ "$TESTNET_SCOPE_COUNT" = "0" ]; then
+          echo "  ⚠️  WARNING: Testnet role has no scopes assigned!" >&2
+          SCOPE_VERIFICATION_FAILED=1
+        else
+          echo "  ✅ Testnet role has $TESTNET_SCOPE_COUNT scopes assigned" >&2
+        fi
+      fi
+      
+      if [ -n "$MAINNET_ROLE_ID" ] && [ "$MAINNET_ROLE_ID" != "null" ]; then
+        MAINNET_SCOPE_COUNT=$(PGPASSWORD=password psql -h postgres -U postgres -d logto -t -A -c "SELECT COUNT(*) FROM roles_scopes WHERE role_id = '$MAINNET_ROLE_ID';" 2>/dev/null || echo "0")
+        if [ -z "$MAINNET_SCOPE_COUNT" ] || [ "$MAINNET_SCOPE_COUNT" = "0" ]; then
+          echo "  ⚠️  WARNING: Mainnet role has no scopes assigned!" >&2
+          SCOPE_VERIFICATION_FAILED=1
+        else
+          echo "  ✅ Mainnet role has $MAINNET_SCOPE_COUNT scopes assigned" >&2
+        fi
+      fi
+      
+      if [ "$SCOPE_VERIFICATION_FAILED" -eq 1 ]; then
+        echo "  ❌ CRITICAL: Some roles are missing scopes. Attempting emergency fix via DB..." >&2
+        
+        # Force re-assignment of all scopes via DB
+        ALL_RESOURCE_SCOPES=$(logto_api GET "/resources/$RESOURCE_ID/scopes" 2>/dev/null)
+        
+        # Re-assign Testnet scopes
+        if [ -n "$TESTNET_ROLE_ID" ] && [ "$TESTNET_ROLE_ID" != "null" ] && [ -n "$TESTNET_SCOPES_NAMES" ]; then
+          echo "  → Re-assigning Testnet scopes via DB..." >&2
+          for scope_name in $TESTNET_SCOPES_NAMES; do
+            scope_id=$(echo "$ALL_RESOURCE_SCOPES" | jq -r ".[] | select(.name == \"$scope_name\") | .id" 2>/dev/null)
+            if [ -n "$scope_id" ] && [ "$scope_id" != "null" ]; then
+              EXISTS=$(PGPASSWORD=password psql -h postgres -U postgres -d logto -t -A -c "SELECT 1 FROM roles_scopes WHERE role_id = '$TESTNET_ROLE_ID' AND scope_id = '$scope_id';" 2>/dev/null)
+              if [ -z "$EXISTS" ]; then
+                REL_ID=$(cat /dev/urandom 2>/dev/null | tr -dc 'a-zA-Z0-9' | fold -w 21 | head -n 1 || echo "$(date +%s)$(head -c 16 /dev/urandom 2>/dev/null | base64 | tr -d '=')")
+                PGPASSWORD=password psql -h postgres -U postgres -d logto -c "INSERT INTO roles_scopes (tenant_id, id, role_id, scope_id) VALUES ('default', '$REL_ID', '$TESTNET_ROLE_ID', '$scope_id') ON CONFLICT DO NOTHING;" > /dev/null 2>&1
+              fi
+            fi
+          done
+          echo "  ✅ Testnet scopes re-assigned via DB" >&2
+        fi
+        
+        # Re-assign Mainnet scopes
+        if [ -n "$MAINNET_ROLE_ID" ] && [ "$MAINNET_ROLE_ID" != "null" ] && [ -n "$MAINNET_SCOPES_NAMES" ]; then
+          echo "  → Re-assigning Mainnet scopes via DB..." >&2
+          for scope_name in $MAINNET_SCOPES_NAMES; do
+            scope_id=$(echo "$ALL_RESOURCE_SCOPES" | jq -r ".[] | select(.name == \"$scope_name\") | .id" 2>/dev/null)
+            if [ -n "$scope_id" ] && [ "$scope_id" != "null" ]; then
+              EXISTS=$(PGPASSWORD=password psql -h postgres -U postgres -d logto -t -A -c "SELECT 1 FROM roles_scopes WHERE role_id = '$MAINNET_ROLE_ID' AND scope_id = '$scope_id';" 2>/dev/null)
+              if [ -z "$EXISTS" ]; then
+                REL_ID=$(cat /dev/urandom 2>/dev/null | tr -dc 'a-zA-Z0-9' | fold -w 21 | head -n 1 || echo "$(date +%s)$(head -c 16 /dev/urandom 2>/dev/null | base64 | tr -d '=')")
+                PGPASSWORD=password psql -h postgres -U postgres -d logto -c "INSERT INTO roles_scopes (tenant_id, id, role_id, scope_id) VALUES ('default', '$REL_ID', '$MAINNET_ROLE_ID', '$scope_id') ON CONFLICT DO NOTHING;" > /dev/null 2>&1
+              fi
+            fi
+          done
+          echo "  ✅ Mainnet scopes re-assigned via DB" >&2
+        fi
+      fi
     else
-    # Get fromEmail from environment or use a default
-    FROM_EMAIL="${SENDGRID_FROM_EMAIL:-noreply@originvault.io}"
-    ENGINE_NAME="${OVE_ENGINE_NAME:-Open Verifiable Engine}"
-    FROM_NAME="${SENDGRID_FROM_NAME:-$ENGINE_NAME}"
+      echo "  ❌ CRITICAL: Scope assignment failed!" >&2
+      echo "  → Attempting emergency scope assignment via DB..." >&2
       
-      # Create SendGrid email connector
-      EMAIL_CONNECTOR_RESPONSE=$(logto_api POST "/connectors" "{
-          \"connectorId\": \"sendgrid-email-service\",
-          \"config\": {
-            \"apiKey\": \"$SENDGRID_API_KEY\",
-            \"fromEmail\": \"$FROM_EMAIL\",
-            \"fromName\": \"$FROM_NAME\",
-            \"templates\": [
-              {
-                \"usageType\": \"SignIn\",
-                \"type\": \"text/plain\",
-                \"subject\": \"$ENGINE_NAME - Sign-In Verification Code\",
-                \"content\": \"Your sign-in verification code is {{code}}. This code will remain active for 10 minutes.\"
-              },
-              {
-                \"usageType\": \"Register\",
-                \"type\": \"text/plain\",
-                \"subject\": \"$ENGINE_NAME - Registration Verification Code\",
-                \"content\": \"Your sign-up verification code is {{code}}. This code will remain active for 10 minutes.\"
-              },
-              {
-                \"usageType\": \"ForgotPassword\",
-                \"type\": \"text/plain\",
-                \"subject\": \"$ENGINE_NAME - Password Reset Verification Code\",
-                \"content\": \"Your password reset verification code is {{code}}. This code will remain active for 10 minutes.\"
-              },
-              {
-                \"usageType\": \"Generic\",
-                \"type\": \"text/plain\",
-                \"subject\": \"$ENGINE_NAME - Verification Code\",
-                \"content\": \"Your verification code is {{code}}. This code will remain active for 10 minutes.\"
-              },
-              {
-                \"usageType\": \"MfaVerification\",
-                \"type\": \"text/plain\",
-                \"subject\": \"$ENGINE_NAME - MFA Verification Code\",
-                \"content\": \"Your MFA verification code is {{code}}. This code will remain active for 10 minutes.\"
-              }
-            ]
-          }
-      }")
+      # Emergency fallback - assign scopes directly via DB
+      ALL_RESOURCE_SCOPES=$(logto_api GET "/resources/$RESOURCE_ID/scopes" 2>/dev/null)
       
-      EMAIL_CONNECTOR_ID=$(echo "$EMAIL_CONNECTOR_RESPONSE" | jq -r '.id // empty')
-      if [ -n "$EMAIL_CONNECTOR_ID" ] && [ "$EMAIL_CONNECTOR_ID" != "null" ]; then
-        echo "  ✅ SendGrid email connector created successfully"
-        echo "     From Email: $FROM_EMAIL"
-        echo "     From Name: $FROM_NAME"
-      else
-        echo "  ⚠️  Failed to create SendGrid email connector"
-        echo "  Response: $EMAIL_CONNECTOR_RESPONSE"
-        echo ""
-        echo "  💡 Please verify:"
-        echo "     - SendGrid API key is valid"
-        echo "     - From email address is verified in SendGrid"
-        echo "     - You can configure it manually at: http://localhost:3002/console/connectors/passwordless"
+      if [ -n "$TESTNET_ROLE_ID" ] && [ "$TESTNET_ROLE_ID" != "null" ] && [ -n "$TESTNET_SCOPES_NAMES" ]; then
+        echo "  → Emergency: Assigning Testnet scopes via DB..." >&2
+        for scope_name in $TESTNET_SCOPES_NAMES; do
+          scope_id=$(echo "$ALL_RESOURCE_SCOPES" | jq -r ".[] | select(.name == \"$scope_name\") | .id" 2>/dev/null)
+          if [ -n "$scope_id" ] && [ "$scope_id" != "null" ]; then
+            REL_ID=$(cat /dev/urandom 2>/dev/null | tr -dc 'a-zA-Z0-9' | fold -w 21 | head -n 1 || echo "$(date +%s)$(head -c 16 /dev/urandom 2>/dev/null | base64 | tr -d '=')")
+            PGPASSWORD=password psql -h postgres -U postgres -d logto -c "INSERT INTO roles_scopes (tenant_id, id, role_id, scope_id) VALUES ('default', '$REL_ID', '$TESTNET_ROLE_ID', '$scope_id') ON CONFLICT DO NOTHING;" > /dev/null 2>&1
+          fi
+        done
+      fi
+      
+      if [ -n "$MAINNET_ROLE_ID" ] && [ "$MAINNET_ROLE_ID" != "null" ] && [ -n "$MAINNET_SCOPES_NAMES" ]; then
+        echo "  → Emergency: Assigning Mainnet scopes via DB..." >&2
+        for scope_name in $MAINNET_SCOPES_NAMES; do
+          scope_id=$(echo "$ALL_RESOURCE_SCOPES" | jq -r ".[] | select(.name == \"$scope_name\") | .id" 2>/dev/null)
+          if [ -n "$scope_id" ] && [ "$scope_id" != "null" ]; then
+            REL_ID=$(cat /dev/urandom 2>/dev/null | tr -dc 'a-zA-Z0-9' | fold -w 21 | head -n 1 || echo "$(date +%s)$(head -c 16 /dev/urandom 2>/dev/null | base64 | tr -d '=')")
+            PGPASSWORD=password psql -h postgres -U postgres -d logto -c "INSERT INTO roles_scopes (tenant_id, id, role_id, scope_id) VALUES ('default', '$REL_ID', '$MAINNET_ROLE_ID', '$scope_id') ON CONFLICT DO NOTHING;" > /dev/null 2>&1
+          fi
+        done
       fi
     fi
-  else
-    echo "  ⚠️  No SendGrid API key provided (SENDGRID_API_KEY not set)"
-    echo ""
-    echo "  📝 To enable verification codes, provide SENDGRID_API_KEY during ove init"
-    echo "     Or configure an email connector manually:"
-    echo "     http://localhost:3002/console/connectors/passwordless"
-    echo ""
-    echo "  💡 Alternative: Use password for now, passkeys will still be mandatory MFA"
-  fi
-else
-  echo "  ✅ Email connector already exists"
-fi
-
-# 5.3 Configure sign-in experience: Disable passwords, enable passkeys, require MFA
-echo "Configuring sign-in experience (passkeys + MFA, verification codes instead of passwords)..."
-echo "  → Getting current sign-in experience settings..."
-CURRENT_SIGNIN_EXP=$(logto_api GET "/sign-in-exp")
-
-if [ -n "$CURRENT_SIGNIN_EXP" ] && echo "$CURRENT_SIGNIN_EXP" | jq -e '.' > /dev/null 2>&1; then
-  echo "  → Updating to use verification codes and passkeys..."
-  
-  # Build the update payload - use verification codes as primary, passkeys as mandatory MFA
-  # Note: Logto requires at least ONE primary authentication factor (password OR verification code)
-  # We use verification codes (via email connector) as primary, then passkeys as mandatory MFA
-  # Also enable dark mode by default (must include all color fields)
-  SIGNIN_EXP_PAYLOAD=$(cat <<EOF
-{
-  "color": {
-    "primaryColor": "#6139F6",
-    "darkPrimaryColor": "#8768F8",
-    "isDarkModeEnabled": true
-  },
-  "signIn": {
-    "methods": [
-      {
-        "identifier": "username",
-        "password": false,
-        "verificationCode": true,
-        "isPasswordPrimary": false
-      },
-      {
-        "identifier": "email",
-        "password": false,
-        "verificationCode": true,
-        "isPasswordPrimary": false
-      }
-    ]
-  },
-  "signUp": {
-    "identifiers": ["email"],
-    "password": false,
-    "verify": true
-  },
-  "mfa": {
-    "factors": ["WebAuthn", "Totp"],
-    "policy": "Mandatory",
-    "organizationRequiredMfaPolicy": "NoPrompt"
-  }
-}
-EOF
-)
-  
-  SIGNIN_EXP_UPDATE=$(logto_api PATCH "/sign-in-exp" "$SIGNIN_EXP_PAYLOAD")
-  
-  if echo "$SIGNIN_EXP_UPDATE" | jq -e '.id' > /dev/null 2>&1; then
-    echo "  ✅ Sign-in experience configured:"
-    echo "     - Dark mode enabled by default"
-    echo "     - Passwords disabled for sign-in and sign-up"
-    echo "     - Verification codes enabled (via email connector)"
-    echo "     - Passkeys (WebAuthn) enabled as mandatory MFA method"
-    echo "     - TOTP enabled as backup MFA method"
-    echo "     - MFA policy: Mandatory (required for all users)"
-    echo ""
-    echo "  📝 Authentication flow:"
-    echo "     1. User enters username or email"
-    echo "     2. User receives verification code (check /tmp/logto_mock_email_record.txt in container)"
-    echo "     3. User enters verification code"
-    echo "     4. User MUST use passkey (WebAuthn) - mandatory MFA"
-    echo "     5. TOTP available as backup if passkey unavailable"
-    echo ""
-    echo "  🔐 Result: Passkeys are effectively the primary authentication method"
-    echo "  💡 To view verification codes:"
-    echo "     docker exec dev-cluster-logto-1 cat /tmp/logto_mock_email_record.txt"
-  else
-    ERROR_CODE=$(echo "$SIGNIN_EXP_UPDATE" | jq -r '.code // empty')
-    if [ "$ERROR_CODE" = "sign_in_experiences.enabled_connector_not_found" ]; then
-      echo "  ⚠️  Email connector not found - cannot use verification codes yet"
-      echo ""
-      echo "  📝 To complete setup:"
-      echo "     1. Configure an email connector at: http://localhost:3002/console/connectors/passwordless"
-      echo "     2. Then update sign-in experience at: http://localhost:3002/console/experience/sign-in-and-register"
-      echo "        - Disable passwords"
-      echo "        - Enable verification codes"
-      echo "        - Enable WebAuthn and TOTP in MFA"
-      echo "        - Set MFA policy to Mandatory"
-      echo ""
-      echo "  💡 For now, password is enabled (required by Logto)"
-      echo "     But passkeys are still mandatory MFA after password entry"
-    else
-      echo "  ⚠️  Sign-in experience update failed"
-      echo "  Response: $SIGNIN_EXP_UPDATE"
-      echo ""
-      echo "  💡 You can configure this manually in the admin console:"
-      echo "     http://localhost:3002/console/experience/sign-in-and-register"
+    
+    # Update Admin User with these roles (Portal, Testnet, Mainnet)
+    if [ -n "$ADMIN_USER_ID" ] && [ "$ADMIN_USER_ID" != "null" ]; then
+      echo "  → Updating Admin User roles (Portal, Testnet, Mainnet)..."
+      ADMIN_ROLES_ARRAY="["
+      [ -n "$DEFAULT_ROLE_ID" ] && [ "$DEFAULT_ROLE_ID" != "null" ] && ADMIN_ROLES_ARRAY="$ADMIN_ROLES_ARRAY\"$DEFAULT_ROLE_ID\","
+      [ -n "$TESTNET_ROLE_ID" ] && [ "$TESTNET_ROLE_ID" != "null" ] && ADMIN_ROLES_ARRAY="$ADMIN_ROLES_ARRAY\"$TESTNET_ROLE_ID\","
+      [ -n "$MAINNET_ROLE_ID" ] && [ "$MAINNET_ROLE_ID" != "null" ] && ADMIN_ROLES_ARRAY="$ADMIN_ROLES_ARRAY\"$MAINNET_ROLE_ID\","
+      # Remove trailing comma
+      ADMIN_ROLES_ARRAY="${ADMIN_ROLES_ARRAY%,}]"
+      
+      if [ "$ADMIN_ROLES_ARRAY" != "[]" ]; then
+        echo "  [DEBUG] Assigning roles: $ADMIN_ROLES_ARRAY" >&2
+        # Assign roles to admin user via API
+        USER_ROLE_UPDATE=$(logto_api POST "/users/$ADMIN_USER_ID/roles" "{\"roleIds\": $ADMIN_ROLES_ARRAY}" 2>&1)
+        USER_ROLE_EXIT=$?
+        
+        # Check response - API might return "Created" text instead of JSON
+        if [ $USER_ROLE_EXIT -eq 0 ] && (echo "$USER_ROLE_UPDATE" | grep -qi "created\|success" || echo "$USER_ROLE_UPDATE" | jq -e '.' > /dev/null 2>&1); then
+          echo "  ✅ Assigned Portal/Testnet/Mainnet roles to Admin User"
+        else
+          echo "  ⚠️  Role assignment API call may have failed, verifying and fixing via DB..." >&2
+          echo "  [DEBUG] API Response: $USER_ROLE_UPDATE" >&2
+          
+          # Verify via DB and assign missing roles directly
+          for ROLE_ID in $DEFAULT_ROLE_ID $TESTNET_ROLE_ID $MAINNET_ROLE_ID; do
+            if [ -n "$ROLE_ID" ] && [ "$ROLE_ID" != "null" ]; then
+              EXISTS=$(PGPASSWORD=password psql -h postgres -U postgres -d logto -t -A -c "SELECT 1 FROM users_roles WHERE user_id = '$ADMIN_USER_ID' AND role_id = '$ROLE_ID';" 2>/dev/null)
+              if [ -z "$EXISTS" ]; then
+                echo "  → Assigning missing role $ROLE_ID directly via DB..." >&2
+                REL_ID=$(cat /dev/urandom 2>/dev/null | tr -dc 'a-zA-Z0-9' | fold -w 21 | head -n 1 || echo "$(date +%s)$(head -c 16 /dev/urandom 2>/dev/null | base64 | tr -d '=')")
+                PGPASSWORD=password psql -h postgres -U postgres -d logto -c "INSERT INTO users_roles (tenant_id, id, user_id, role_id) VALUES ('default', '$REL_ID', '$ADMIN_USER_ID', '$ROLE_ID') ON CONFLICT DO NOTHING;" > /dev/null 2>&1
+                if [ $? -eq 0 ]; then
+                  echo "  ✅ Role $ROLE_ID assigned via DB" >&2
+                else
+                  echo "  ⚠️  Failed to assign role $ROLE_ID via DB" >&2
+                fi
+              else
+                echo "  ✅ Role $ROLE_ID already assigned" >&2
+              fi
+            fi
+          done
+          
+          # Final verification
+          USER_ROLES_COUNT=$(PGPASSWORD=password psql -h postgres -U postgres -d logto -t -A -c "SELECT COUNT(*) FROM users_roles WHERE user_id = '$ADMIN_USER_ID';" 2>/dev/null)
+          if [ -n "$USER_ROLES_COUNT" ] && [ "$USER_ROLES_COUNT" -ge 3 ]; then
+            echo "  ✅ User has $USER_ROLES_COUNT roles assigned (verified via DB)"
+          else
+            echo "  ⚠️  User may not have all required roles (has $USER_ROLES_COUNT, expected at least 3)"
+          fi
+        fi
+      else
+        echo "  ⚠️  No role IDs available to assign to admin user" >&2
+        echo "  [DEBUG] DEFAULT_ROLE_ID: ${DEFAULT_ROLE_ID:-EMPTY}" >&2
+        echo "  [DEBUG] TESTNET_ROLE_ID: ${TESTNET_ROLE_ID:-EMPTY}" >&2
+        echo "  [DEBUG] MAINNET_ROLE_ID: ${MAINNET_ROLE_ID:-EMPTY}" >&2
+      fi
+    fi
+    
+    # Assign FeedbackAdmin role to admin user if it exists
+    if [ -n "$FEEDBACK_ADMIN_ROLE_ID" ] && [ "$FEEDBACK_ADMIN_ROLE_ID" != "null" ] && [ -n "$ADMIN_USER_ID" ] && [ "$ADMIN_USER_ID" != "null" ]; then
+      echo "  → Assigning FeedbackAdmin role to admin user..."
+      FEEDBACK_ROLE_RESPONSE=$(logto_api POST "/users/$ADMIN_USER_ID/roles" "{\"roleIds\": [\"$FEEDBACK_ADMIN_ROLE_ID\"]}")
+      if echo "$FEEDBACK_ROLE_RESPONSE" | jq -e '.' > /dev/null 2>&1; then
+        echo "  ✅ FeedbackAdmin role assigned to admin user"
+      else
+        echo "  ⚠️  FeedbackAdmin role assignment response: $FEEDBACK_ROLE_RESPONSE"
+      fi
     fi
   fi
-else
-  echo "  ⚠️  Could not fetch current sign-in experience settings"
-  echo "  💡 You can configure this manually in the admin console:"
-  echo "     http://localhost:3002/console/experience/sign-in-and-register"
-fi
-
-if [ -n "$SPA_APP_ID" ] && [ "$SPA_APP_ID" != "null" ]; then
-  echo "✅ SPA Application created with ID: $SPA_APP_ID"
-  echo "  [DEBUG] Saving to /shared/.env.logto"
   
-  # Save to shared volume for frontend to access
-  echo "VITE_LOGTO_APP_ID=$SPA_APP_ID" > /shared/.env.logto
-  echo "  [DEBUG] Wrote: VITE_LOGTO_APP_ID=$SPA_APP_ID"
+  # Configure connectors and sign-in experience
+  configure_email_connector
+  configure_sign_in_experience
+  configure_user_profile_fields
+  configure_account_center
   
-  if [ -n "$STUDIO_APP_ID" ] && [ "$STUDIO_APP_ID" != "null" ]; then
-    echo "✅ Studio M2M Application created with ID: $STUDIO_APP_ID"
-    
-    STUDIO_SECRET="$STUDIO_APP_SECRET_PLAIN"
-      
-    # Export variables for Studio
-    echo "LOGTO_STUDIO_APP_ID=$STUDIO_APP_ID" >> /shared/.env.logto
-    echo "LOGTO_STUDIO_APP_SECRET=$STUDIO_SECRET" >> /shared/.env.logto
-    # Studio expects these specific variable names
-    echo "LOGTO_APP_ID=$STUDIO_APP_ID" >> /shared/.env.logto
-    echo "LOGTO_APP_SECRET=$STUDIO_SECRET" >> /shared/.env.logto
-    echo "LOGTO_M2M_APP_ID=$STUDIO_APP_ID" >> /shared/.env.logto
-    echo "LOGTO_M2M_APP_SECRET=$STUDIO_SECRET" >> /shared/.env.logto
-  fi
-
-  if [ -n "$WEBHOOK_SECRET" ] && [ "$WEBHOOK_SECRET" != "null" ]; then
-    echo "✅ Studio Webhook created"
-    echo "LOGTO_WEBHOOK_SECRET=$WEBHOOK_SECRET" >> /shared/.env.logto
-    echo "  [DEBUG] Wrote: LOGTO_WEBHOOK_SECRET=$WEBHOOK_SECRET"
-  else
-    echo "⚠️  Webhook creation failed or no secret returned"
-    echo "  [DEBUG] WEBHOOK_ID=$WEBHOOK_ID, WEBHOOK_SECRET=$WEBHOOK_SECRET"
-  fi
-
-  # Pass through Stripe & SendGrid variables if they exist
-  if [ -n "$STRIPE_SECRET_KEY" ]; then
-    echo "STRIPE_SECRET_KEY=$STRIPE_SECRET_KEY" >> /shared/.env.logto
-    echo "STRIPE_ENABLED=true" >> /shared/.env.logto
-  fi
-  if [ -n "$STRIPE_WEBHOOK_SECRET" ]; then
-    echo "STRIPE_WEBHOOK_SECRET=$STRIPE_WEBHOOK_SECRET" >> /shared/.env.logto
-  fi
-  if [ -n "$SENDGRID_API_KEY" ]; then
-    echo "SENDGRID_API_KEY=$SENDGRID_API_KEY" >> /shared/.env.logto
-  fi
-
-  echo "LOGTO_ADMIN_USERNAME=${LOGTO_ADMIN_USERNAME:-admin}" >> /shared/.env.logto
+  # Import test issuer DID directly into Veramo database
+  # Note: This may run before Studio migrations, so the function will gracefully skip
+  # if tables don't exist. The import will be retried in reset-and-provision.sh after migrations.
+  import_test_issuer_did_to_veramo "originvault"
   
-  # Save ngrok URLs if they were used
-  if [ -n "$FRONTEND_URL" ]; then
-    echo "NGROK_FRONTEND_URL=$FRONTEND_URL" >> /shared/.env.logto
-  fi
-  if [ -n "$STUDIO_URL" ]; then
-    echo "NGROK_STUDIO_URL=$STUDIO_URL" >> /shared/.env.logto
-  fi
-  if [ -n "$BACKEND_URL" ]; then
-    echo "NGROK_BACKEND_URL=$BACKEND_URL" >> /shared/.env.logto
-  fi
+  # Save configuration
+  save_configuration "$SPA_APP_ID" "$STUDIO_APP_ID" "$STUDIO_APP_SECRET_PLAIN" "$WEBHOOK_SECRET" "$DEFAULT_ROLE_ID" "$TESTNET_ROLE_ID" "$MAINNET_ROLE_ID" "$FEEDBACK_ADMIN_ROLE_ID"
   
+  # Print summary
+  print_summary
+}
+
+# Print initialization summary
+print_summary() {
   echo ""
   echo "╔══════════════════════════════════════════════════════════════╗"
-  echo "║          ✅ LOGTO FULLY AUTO-CONFIGURED! ✅                  ║"
+  echo "║              📊 INITIALIZATION SUMMARY                      ║"
   echo "╚══════════════════════════════════════════════════════════════╝"
   echo ""
-  echo "Frontend App ID: $SPA_APP_ID"
-  echo "Studio App ID: $STUDIO_APP_ID"
-  echo "Configuration saved to /shared/.env.logto"
-  echo ""
-  if [ -n "$FRONTEND_URL" ] || [ -n "$STUDIO_URL" ] || [ -n "$BACKEND_URL" ]; then
-    echo "🌐 Ngrok URLs configured:"
-    [ -n "$FRONTEND_URL" ] && echo "   Frontend: $FRONTEND_URL"
-    [ -n "$STUDIO_URL" ] && echo "   Studio: $STUDIO_URL"
-    [ -n "$BACKEND_URL" ] && echo "   Backend: $BACKEND_URL"
-    echo ""
+  echo "Applications Created:"
+  if [ -n "$SPA_APP_ID" ] && [ "$SPA_APP_ID" != "null" ]; then
+    echo "  ✅ SPA App: $SPA_APP_ID"
+  else
+    echo "  ❌ SPA App: FAILED"
   fi
-  echo "Frontend will automatically use this App ID!"
-else
-  echo "⚠️  Could not create application"
-  echo "Response: $SPA_APP_RESPONSE"
+  if [ -n "$STUDIO_APP_ID" ] && [ "$STUDIO_APP_ID" != "null" ]; then
+    echo "  ✅ Studio M2M App: $STUDIO_APP_ID"
+  else
+    echo "  ❌ Studio M2M App: FAILED"
+  fi
+  echo "  ✅ Bootstrapper App: bootstrapper"
   echo ""
-  echo "This may be normal on first run."
-  echo "Logto requires initial admin account creation at http://localhost:3002"
+  echo "Webhook:"
+  if [ -n "$WEBHOOK_ID" ] && [ "$WEBHOOK_ID" != "null" ]; then
+    echo "  ✅ Webhook ID: $WEBHOOK_ID"
+    echo "  ✅ Webhook URL: http://studio-node:3004/webhooks/logto"
+  else
+    echo "  ❌ Webhook: FAILED"
+  fi
   echo ""
-  echo "After creating admin account, restart to auto-create app:"
-  echo "  docker compose restart logto-init"
-fi
-
-echo ""
-echo "╔══════════════════════════════════════════════════════════════╗"
-echo "║              📊 INITIALIZATION SUMMARY                      ║"
-echo "╚══════════════════════════════════════════════════════════════╝"
-echo ""
-echo "Applications Created:"
-if [ -n "$SPA_APP_ID" ] && [ "$SPA_APP_ID" != "null" ]; then
-  echo "  ✅ SPA App: $SPA_APP_ID"
-else
-  echo "  ❌ SPA App: FAILED"
-fi
-if [ -n "$STUDIO_APP_ID" ] && [ "$STUDIO_APP_ID" != "null" ]; then
-  echo "  ✅ Studio M2M App: $STUDIO_APP_ID"
-else
-  echo "  ❌ Studio M2M App: FAILED"
-fi
-echo "  ✅ Bootstrapper App: bootstrapper"
-echo ""
-echo "Webhook:"
-if [ -n "$WEBHOOK_ID" ] && [ "$WEBHOOK_ID" != "null" ]; then
-  echo "  ✅ Webhook ID: $WEBHOOK_ID"
-  echo "  ✅ Webhook URL: $STUDIO_WEBHOOK_URL"
-else
-  echo "  ❌ Webhook: FAILED"
-fi
-echo ""
-echo "Admin User:"
-if [ -n "$ADMIN_USER_ID" ] && [ "$ADMIN_USER_ID" != "null" ]; then
-  echo "  ✅ User ID: $ADMIN_USER_ID"
-  echo "  ✅ Username: ${LOGTO_ADMIN_USERNAME:-admin}"
-else
-  echo "  ❌ Admin User: FAILED"
-fi
-echo ""
-echo "Configuration File:"
-if [ -f "/shared/.env.logto" ]; then
-  echo "  ✅ /shared/.env.logto created"
-  echo "  [DEBUG] Contents:"
-  cat /shared/.env.logto | sed 's/^/    /' || true
-else
-  echo "  ❌ /shared/.env.logto: NOT CREATED"
-fi
-echo ""
+  echo "Admin User:"
+  if [ -n "$ADMIN_USER_ID" ] && [ "$ADMIN_USER_ID" != "null" ]; then
+    echo "  ✅ User ID: $ADMIN_USER_ID"
+    echo "  ✅ Username: ${LOGTO_ADMIN_USERNAME:-admin}"
+  else
+    echo "  ❌ Admin User: FAILED"
+  fi
+  echo ""
+  echo "Configuration File:"
+  if [ -f "/shared/.env.logto" ]; then
+    echo "  ✅ /shared/.env.logto created"
+    echo "  [DEBUG] Contents:"
+    cat /shared/.env.logto | sed 's/^/    /' || true
+  else
+    echo "  ❌ /shared/.env.logto: NOT CREATED"
+  fi
+  echo ""
   echo "╔══════════════════════════════════════════════════════════════╗"
   echo "║              ✅ INITIALIZATION COMPLETE                      ║"
   echo "╚══════════════════════════════════════════════════════════════╝"
@@ -1036,16 +424,16 @@ echo ""
   
   echo "  [DEBUG] Script completed at: $(date)"
   echo ""
+}
+
+# Run main function
+main "$@"
 
 # Exit with appropriate code based on critical errors
-# Use explicit exit code to ensure script completes successfully
-# Reset any error state before exiting
-true
 if [ "${CRITICAL_ERROR:-0}" -eq 1 ]; then
   echo "  ⚠️  Script completed with critical errors"
-  exec false
+  exit 1
 else
   echo "  ✅ Script completed successfully"
-  # Explicitly exit with success code using exec to replace shell
-  exec true
+  exit 0
 fi

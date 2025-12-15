@@ -7,7 +7,8 @@ const poolEndSpy = vi.fn();
 
 // Mock the SDK adapter directly to avoid cross-workspace module resolution issues
 // This is more reliable than trying to mock @aws-sdk/client-s3 which resolves from SDK's node_modules
-vi.mock('../../../../../open-verifiable-id-sdk/src/core/storage/adapters/adapter-s3.js', () => {
+// @ts-expect-error - S3StorageAdapter is not exported from SDK main entry, but exists in dist
+vi.mock('@openverifiable/open-verifiable-id-sdk/dist/core/storage/adapters/adapter-s3.js', () => {
   const s3SendSpy = vi.fn();
   
   class MockS3StorageAdapter {
@@ -61,8 +62,9 @@ describe('S3Adapter', () => {
 
   beforeEach(async () => {
     // Get the spy from the mocked module
-    const mockedModule = await import('../../../../../open-verifiable-id-sdk/src/core/storage/adapters/adapter-s3.js');
-    s3SendSpy = (mockedModule as any).__s3SendSpy;
+    // @ts-expect-error - S3StorageAdapter is not exported from SDK main entry, but exists in dist
+    const mockedModule = await import('@openverifiable/open-verifiable-id-sdk/dist/core/storage/adapters/adapter-s3.js');
+    s3SendSpy = (mockedModule as Record<string, unknown> & { __s3SendSpy?: ReturnType<typeof vi.fn> }).__s3SendSpy;
     s3SendSpy.mockClear();
   });
 

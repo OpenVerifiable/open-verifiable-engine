@@ -81,17 +81,17 @@ export class OCAOverlayEngine {
    * Apply overlays to transform schema and UI based on user context
    */
   applyOverlays(
-    baseSchema: any,
+    baseSchema: Record<string, unknown>,
     bundle: OCABundle,
     context: UserContext
   ): OverlayResult {
-    const cacheKey = this.getCacheKey(baseSchema.$id || 'unknown', context);
+    const cacheKey = this.getCacheKey((baseSchema.$id as string | undefined) || 'unknown', context);
     
     if (this.config.cache && this.appliedOverlayCache.has(cacheKey)) {
       return this.appliedOverlayCache.get(cacheKey)!;
     }
 
-    let uiSchema: any = {};
+    let uiSchema: Record<string, unknown> = {};
     let branding: CredentialBranding | null = null;
     let transformedSchema = { ...baseSchema };
     let hiddenFields: string[] = [];
@@ -112,13 +112,14 @@ export class OCAOverlayEngine {
           uiSchema = this.applyFormatOverlay(uiSchema, overlay);
           break;
         
-        case "spec/overlays/conditional/1.0":
+        case "spec/overlays/conditional/1.0": {
           const conditional = this.applyConditionalOverlay(transformedSchema, overlay, context);
           transformedSchema = conditional.schema;
           uiSchema = { ...uiSchema, ...conditional.uiSchema };
           hiddenFields = [...hiddenFields, ...conditional.hiddenFields];
           requiredFields = [...requiredFields, ...conditional.requiredFields];
           break;
+        }
         
         case "spec/overlays/credential_branding/1.0":
           branding = overlay.credential_branding || null;
@@ -144,7 +145,7 @@ export class OCAOverlayEngine {
   /**
    * Apply label overlay with context-aware transformations
    */
-  private applyLabelOverlay(uiSchema: any, overlay: Overlay, context: UserContext): any {
+  private applyLabelOverlay(uiSchema: Record<string, unknown>, overlay: Overlay, context: UserContext): Record<string, unknown> {
     if (!overlay.attribute_labels) return uiSchema;
 
     const newUiSchema = { ...uiSchema };
@@ -155,7 +156,7 @@ export class OCAOverlayEngine {
       if (!newUiSchema[attribute]) {
         newUiSchema[attribute] = {};
       }
-      newUiSchema[attribute]['ui:title'] = contextualLabel;
+      (newUiSchema[attribute] as Record<string, unknown>)['ui:title'] = contextualLabel;
     }
 
     return newUiSchema;
@@ -164,7 +165,7 @@ export class OCAOverlayEngine {
   /**
    * Apply information overlay for help text and descriptions
    */
-  private applyInformationOverlay(uiSchema: any, overlay: Overlay): any {
+  private applyInformationOverlay(uiSchema: Record<string, unknown>, overlay: Overlay): Record<string, unknown> {
     if (!overlay.attribute_information) return uiSchema;
 
     const newUiSchema = { ...uiSchema };
@@ -173,7 +174,7 @@ export class OCAOverlayEngine {
       if (!newUiSchema[attribute]) {
         newUiSchema[attribute] = {};
       }
-      newUiSchema[attribute]['ui:description'] = info;
+      (newUiSchema[attribute] as Record<string, unknown>)['ui:description'] = info;
     }
 
     return newUiSchema;
@@ -182,7 +183,7 @@ export class OCAOverlayEngine {
   /**
    * Apply format overlay for field formatting
    */
-  private applyFormatOverlay(uiSchema: any, overlay: Overlay): any {
+  private applyFormatOverlay(uiSchema: Record<string, unknown>, overlay: Overlay): Record<string, unknown> {
     if (!overlay.attribute_formats) return uiSchema;
 
     const newUiSchema = { ...uiSchema };
@@ -191,7 +192,7 @@ export class OCAOverlayEngine {
       if (!newUiSchema[attribute]) {
         newUiSchema[attribute] = {};
       }
-      newUiSchema[attribute]['ui:format'] = format;
+      (newUiSchema[attribute] as Record<string, unknown>)['ui:format'] = format;
     }
 
     return newUiSchema;
@@ -201,21 +202,21 @@ export class OCAOverlayEngine {
    * Apply conditional overlay for context-based field visibility
    */
   private applyConditionalOverlay(
-    schema: any,
+    schema: Record<string, unknown>,
     overlay: Overlay,
     context: UserContext
-  ): { schema: any; uiSchema: any; hiddenFields: string[]; requiredFields: string[] } {
+  ): { schema: Record<string, unknown>; uiSchema: Record<string, unknown>; hiddenFields: string[]; requiredFields: string[] } {
     if (!overlay.conditional_overlay) {
       return { schema, uiSchema: {}, hiddenFields: [], requiredFields: [] };
     }
 
     const newSchema = { ...schema };
-    const conditionalUiSchema: any = {};
-    let hiddenFields: string[] = [];
-    let requiredFields: string[] = [];
+    const conditionalUiSchema: Record<string, unknown> = {};
+    const hiddenFields: string[] = [];
+    const requiredFields: string[] = [];
 
     for (const condition of overlay.conditional_overlay) {
-      if (this.shouldApplyCondition(condition, context)) {
+      if (this.shouldApplyCondition(condition as Record<string, unknown> & { condition?: string }, context)) {
         // Hide attributes for this context
         for (const hiddenAttr of condition.hidden_attributes) {
           conditionalUiSchema[hiddenAttr] = { 'ui:widget': 'hidden' };
@@ -308,7 +309,10 @@ export class OCAOverlayEngine {
   /**
    * Check if condition should be applied for current context
    */
-  private shouldApplyCondition(condition: any, context: UserContext): boolean {
+  private shouldApplyCondition(condition: Record<string, unknown> & { condition?: string }, context: UserContext): boolean {
+    if (!condition.condition) {
+      return false;
+    }
     const conditionStr = condition.condition.toLowerCase();
     return conditionStr.includes(context.role);
   }
@@ -318,7 +322,7 @@ export class OCAOverlayEngine {
    */
   private getGitHubOverlayUrl(schemaId: string): string {
     // Extract schema name from schema ID
-    const match = schemaId.match(/\/([^\/]+)\/schema\.json$/);
+    const match = schemaId.match(/\/([^/]+)\/schema\.json$/);
     const schemaName = match?.[1] || 'unknown';
     
     return `https://raw.githubusercontent.com/decentralized-identity/credential-schemas/main/community-schemas/OriginVault/draft-schemas/${schemaName}/oca-bundle.json`;
@@ -343,7 +347,7 @@ export class OCAOverlayEngine {
       
       // Validate conditional overlays don't expose sensitive data
       if (overlay.type === 'spec/overlays/conditional/1.0') {
-        this.validateConditionalOverlay(overlay, errors);
+        this.validateConditionalOverlay(overlay as Record<string, unknown> & { conditional_overlay?: Array<Record<string, unknown> & { condition?: string }> }, errors);
       }
     }
     
@@ -356,14 +360,14 @@ export class OCAOverlayEngine {
   /**
    * Validate conditional overlay security
    */
-  private validateConditionalOverlay(overlay: any, errors: string[]): void {
+  private validateConditionalOverlay(overlay: Record<string, unknown> & { conditional_overlay?: Array<Record<string, unknown> & { condition?: string }> }, errors: string[]): void {
     // Ensure institutional contexts cannot hide required compliance fields
     const institutionalConditions = overlay.conditional_overlay?.filter(
-      (cond: any) => cond.condition.includes('institution')
+      (cond: Record<string, unknown> & { condition?: string }) => cond.condition?.includes('institution')
     );
     
     for (const condition of institutionalConditions || []) {
-      const hiddenFields = condition.hidden_attributes || [];
+      const hiddenFields = (condition.hidden_attributes as string[] | undefined) || [];
       const complianceFields = ['regulatory_info', 'compliance_metadata', 'audit_trail'];
       
       const hiddenComplianceFields = hiddenFields.filter(

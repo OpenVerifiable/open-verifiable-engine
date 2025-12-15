@@ -113,7 +113,7 @@ export async function createClientDID(): Promise<string> {
 /**
  * Sign data with a DID
  */
-export async function signWithDID(did: string, data: any): Promise<string> {
+export async function signWithDID(did: string, data: Record<string, unknown>): Promise<string> {
   const agent = await getBrowserAgent();
   
   // Get the key for this DID
@@ -196,7 +196,7 @@ export class BrowserDIDCommClient {
               services: [],
             });
             console.log('✅ Server DID imported into agent');
-          } catch (importError: any) {
+          } catch (importError: unknown) {
             // If DID already exists, that's fine
             if (importError.message?.includes('UNIQUE') || importError.message?.includes('already')) {
               console.log('✅ Server DID already imported');
@@ -254,13 +254,24 @@ export class BrowserDIDCommClient {
     await this.initializingPromise;
   }
 
-  async ingestFile(file: File, entityId: string): Promise<any> {
+  async ingestFile(file: File, entityId: string, userId?: string | null): Promise<Record<string, unknown>> {
     if (!this.agent || !this.clientDid || !this.serverDid) {
       throw new Error('DIDComm client not initialized');
     }
 
     // Ensure relationship is established
     await this.ensureRelationship();
+
+    // Prepare headers with optional user ID
+    // Backend will use this to fetch customer ID from Logto Management API
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/didcomm-encrypted+json',
+    };
+    if (userId) {
+      // Send user ID as a custom header - backend will use it to fetch customer ID from Logto
+      headers['X-User-Id'] = userId;
+      console.log(`[BrowserDIDComm] Sending user ID in header: ${userId}`);
+    }
 
     // Step 1: Request presigned URL via DIDComm
     const presignMessage = {
@@ -284,19 +295,31 @@ export class BrowserDIDCommClient {
 
     const presignResponse = await fetch(`${this.baseUrl}/didcomm`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/didcomm-encrypted+json',
-      },
+      headers,
       body: JSON.stringify({ message: packedPresignMessage.message }),
     });
 
     const presignResponseBody = await this.readResponseBody(presignResponse, 'DIDComm presign failed');
+    
+    console.log('📥 [Presign Response - Ingest] Full response body:', JSON.stringify(presignResponseBody, null, 2));
     
     if (presignResponseBody.status === 'error') {
       throw new Error(presignResponseBody.error || 'Failed to get presigned URL');
     }
 
     const { uploadUrl, objectKey } = presignResponseBody;
+    
+    if (!uploadUrl || !objectKey) {
+      console.error('❌ [Presign Response - Ingest] Missing required fields:', { 
+        uploadUrl: uploadUrl || 'MISSING', 
+        objectKey: objectKey || 'MISSING', 
+        responseBody: presignResponseBody,
+        responseKeys: Object.keys(presignResponseBody || {})
+      });
+      throw new Error(`Presign response incomplete: missing ${!uploadUrl ? 'uploadUrl' : ''} ${!objectKey ? 'objectKey' : ''}`);
+    }
+    
+    console.log('✅ [Presign Response - Ingest] Got uploadUrl and objectKey:', { uploadUrl, objectKey });
 
     // Step 2: Upload file directly to S3 using presigned URL
     const uploadXhr = new XMLHttpRequest();
@@ -341,9 +364,7 @@ export class BrowserDIDCommClient {
 
     const response = await fetch(`${this.baseUrl}/didcomm`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/didcomm-encrypted+json',
-      },
+      headers,
       body: JSON.stringify({ message: packedIngestMessage.message }),
     });
 
@@ -359,7 +380,7 @@ export class BrowserDIDCommClient {
   /**
    * Verify a hash via DIDComm
    */
-  async verifyHash(hash: string): Promise<any> {
+  async verifyHash(hash: string): Promise<Record<string, unknown>> {
     if (!this.agent || !this.clientDid || !this.serverDid) {
       throw new Error('DIDComm client not initialized');
     }
@@ -433,13 +454,21 @@ export class BrowserDIDCommClient {
   /**
    * Verify a file via DIDComm (uploads file to S3, checks if exists, analyzes if not)
    */
-  async verifyFile(file: File): Promise<any> {
+  async verifyFile(file: File, userId?: string | null): Promise<Record<string, unknown>> {
     if (!this.agent || !this.clientDid || !this.serverDid) {
       throw new Error('DIDComm client not initialized');
     }
 
     // Ensure relationship is established
     await this.ensureRelationship();
+
+    // Prepare headers with optional user ID
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/didcomm-encrypted+json',
+    };
+    if (userId) {
+      headers['X-User-Id'] = userId;
+    }
 
     // Step 1: Request presigned URL via DIDComm
     const presignMessage = {
@@ -463,19 +492,31 @@ export class BrowserDIDCommClient {
 
     const presignResponse = await fetch(`${this.baseUrl}/didcomm`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/didcomm-encrypted+json',
-      },
+      headers,
       body: JSON.stringify({ message: packedPresignMessage.message }),
     });
 
     const presignResponseBody = await this.readResponseBody(presignResponse, 'DIDComm presign failed');
+    
+    console.log('📥 [Presign Response - Verify] Full response body:', JSON.stringify(presignResponseBody, null, 2));
     
     if (presignResponseBody.status === 'error') {
       throw new Error(presignResponseBody.error || 'Failed to get presigned URL');
     }
 
     const { uploadUrl, objectKey } = presignResponseBody;
+    
+    if (!uploadUrl || !objectKey) {
+      console.error('❌ [Presign Response - Verify] Missing required fields:', { 
+        uploadUrl: uploadUrl || 'MISSING', 
+        objectKey: objectKey || 'MISSING', 
+        responseBody: presignResponseBody,
+        responseKeys: Object.keys(presignResponseBody || {})
+      });
+      throw new Error(`Presign response incomplete: missing ${!uploadUrl ? 'uploadUrl' : ''} ${!objectKey ? 'objectKey' : ''}`);
+    }
+    
+    console.log('✅ [Presign Response - Verify] Got uploadUrl and objectKey:', { uploadUrl, objectKey });
 
     // Step 2: Upload file directly to S3
     const uploadResponse = await fetch(uploadUrl, {
@@ -595,7 +636,7 @@ export class BrowserDIDCommClient {
 
     if (!response.ok) {
       // Read response body once
-      let errorData: any = {};
+      let errorData: Record<string, unknown> = {};
       try {
         const text = await response.text();
         errorData = text ? JSON.parse(text) : {};
@@ -664,7 +705,7 @@ export class BrowserDIDCommClient {
   /**
    * List user's uploaded content via DIDComm
    */
-  async listMyContent(limit: number = 50, offset: number = 0): Promise<any> {
+  async listMyContent(limit: number = 50, offset: number = 0): Promise<Record<string, unknown>> {
     if (!this.agent || !this.clientDid || !this.serverDid) {
       throw new Error('DIDComm client not initialized');
     }
@@ -728,7 +769,7 @@ export class BrowserDIDCommClient {
     return typeof contentType === 'string' && contentType.toLowerCase().includes('application/didcomm-encrypted+json');
   }
 
-  private async readResponseBody(response: Response, context: string): Promise<any> {
+  private async readResponseBody(response: Response, context: string): Promise<Record<string, unknown>> {
     if (this.isDidCommResponse(response)) {
       return this.unpackDidCommEnvelope(response, context);
     }
@@ -746,12 +787,12 @@ export class BrowserDIDCommClient {
     }
   }
 
-  private async unpackDidCommEnvelope(response: Response, context: string): Promise<any> {
+  private async unpackDidCommEnvelope(response: Response, context: string): Promise<Record<string, unknown>> {
     if (!this.agent) {
       throw new Error('DIDComm client not initialized');
     }
 
-    let payload: { message?: string | any };
+    let payload: { message?: string | Record<string, unknown> };
 
     try {
       payload = await response.json();
@@ -797,7 +838,7 @@ export class BrowserDIDCommClient {
       
       // Veramo's unpackDIDCommMessage returns different structures depending on version
       // Try to handle both possible structures
-      let messageBody: any;
+      let messageBody: Record<string, unknown> | undefined;
       
       if (unpacked.message?.body) {
         // Standard structure: { message: { type, body, ... } }

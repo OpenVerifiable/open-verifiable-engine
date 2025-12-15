@@ -78,11 +78,8 @@ export class RegistrationRegistryService implements IRegistrationRegistryService
     const { storageUri } = await this.objectStorage.storeEnvelope(
       entityId,
       envelope.id,
-      { ...envelope, storage_uri: '' } // Will be set by storage service
+      envelope
     );
-
-    // Update envelope with storage URI
-    envelope.storage_uri = storageUri;
 
     // Create DLR on Registration Registry DID
     const dlrData = {

@@ -62,7 +62,8 @@ export class UploadRegistryService implements IUploadRegistryService {
         'https://w3id.org/security/suites/ed25519-2020/v1',
       ],
       types: ['VerifiableCredential', 'ProofOfUploadCredential'],
-    }, this.customerId);
+      customerId: this.customerId,
+    });
 
     // Create DLR on Upload Registry DID
     const dlrData = {
@@ -214,7 +215,7 @@ export class UploadRegistryService implements IUploadRegistryService {
   /**
    * Map database row to UploadProofIndexEntry
    */
-  private mapRowToUploadProof(row: any): UploadProofIndexEntry {
+  private mapRowToUploadProof(row: Record<string, unknown>): UploadProofIndexEntry {
     return {
       id: row.id,
       entity_id: row.entity_id,

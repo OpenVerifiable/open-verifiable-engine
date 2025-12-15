@@ -74,7 +74,11 @@ export async function registerTrustFrameworkRoutes(
     const registry = dbAdapter.getTrustFrameworkRegistry();
 
     try {
-      const result = await registry.registerFramework(framework);
+      const frameworkWithDefaults = {
+        ...framework,
+        policyRules: framework.policyRules || {}
+      };
+      const result = await registry.registerFramework(frameworkWithDefaults);
       return reply.code(201).send(result);
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Failed to register framework';
@@ -185,7 +189,7 @@ export async function registerTrustFrameworkRoutes(
     };
 
     const registry = dbAdapter.getTrustFrameworkRegistry();
-    const result = await registry.validateAgainstFramework(tenantId, credentials as any);
+    const result = await registry.validateAgainstFramework(tenantId, credentials as Array<Record<string, unknown>>);
 
     return result;
   });

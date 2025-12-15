@@ -31,7 +31,6 @@ describe('Home page bundle via schema-driven VC', () => {
     const valid = validate(content);
     if (!valid) {
       // Print first error to help debug
-      // eslint-disable-next-line no-console
       console.error(validate.errors?.[0]);
     }
     expect(valid).toBe(true);

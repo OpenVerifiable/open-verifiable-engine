@@ -37,6 +37,9 @@ describe('SeaweedFS S3 Integration', () => {
     expect(secretKey).toBeTruthy();
 
     // Initialize S3 client
+    if (!accessKey || !secretKey) {
+      throw new Error('S3 credentials not available');
+    }
     s3Client = new S3Client({
       endpoint,
       region: 'us-east-1',

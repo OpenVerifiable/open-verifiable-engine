@@ -1,6 +1,29 @@
 import type { FastifyInstance } from 'fastify';
 import type { PostgresAdapter } from '@ove/storage';
 import { unifiedAuth } from '../middleware/unified-auth.js';
+import { existsSync, readFileSync } from 'fs';
+
+/**
+ * Normalize Logto endpoint URL for local vs Docker environments
+ * If running locally (not in Docker), replace 'logto:' with 'localhost:'
+ */
+function normalizeLogtoEndpoint(endpoint: string): string {
+  if (!endpoint) return endpoint;
+  
+  // Check if we're running in Docker by checking for /.dockerenv or /proc/self/cgroup
+  const isInDocker = existsSync('/.dockerenv') || 
+                    (existsSync('/proc/self/cgroup') && 
+                     readFileSync('/proc/self/cgroup', 'utf-8').includes('docker'));
+  
+  // If not in Docker and endpoint contains 'logto:' (Docker service name), replace with 'localhost:'
+  if (!isInDocker && endpoint.includes('logto:')) {
+    const normalized = endpoint.replace(/logto:/g, 'localhost:');
+    console.log(`[IdentityRoutes] Normalized Logto endpoint from ${endpoint} to ${normalized} (running locally)`);
+    return normalized;
+  }
+  
+  return endpoint;
+}
 
 export async function registerIdentityRoutes(
   fastify: FastifyInstance,
@@ -8,7 +31,9 @@ export async function registerIdentityRoutes(
   logtoIssuer?: string
 ) {
   // Get Logto Management API URL and M2M token from environment
-  const logtoManagementUrl = process.env.LOGTO_ENDPOINT || process.env.LOGTO_API_URL || 'http://localhost:3001';
+  let logtoManagementUrl = process.env.LOGTO_ENDPOINT || process.env.LOGTO_API_URL || 'http://localhost:3001';
+  // Normalize endpoint for local vs Docker environments
+  logtoManagementUrl = normalizeLogtoEndpoint(logtoManagementUrl);
   const logtoM2MToken = process.env.LOGTO_M2M_TOKEN || process.env.LOGTO_ADMIN_SECRET || '';
 
   // Get API key service for unifiedAuth
@@ -98,25 +123,30 @@ export async function registerIdentityRoutes(
         });
       }
 
-      const user = await userResponse.json();
+      const user = await userResponse.json() as Record<string, unknown>;
 
       // Transform Logto identities to CAWG format
-      const verifiedIdentities = Object.entries(user.identities || {}).map(([key, identity]: [string, any]) => ({
-        type: 'cawg.social_media' as const,
-        name: identity.details?.name,
-        address: identity.details?.rawData?.address || identity.details?.email,
-        verifiedAt: new Date().toISOString(),
-        provider: {
-          id: key,
-          name: key.charAt(0).toUpperCase() + key.slice(1),
-          type: 'OAuthProvider'
-        },
-        username: identity.details?.rawData?.username,
-        method: 'OAuth'
-      }));
+      const verifiedIdentities = Object.entries((user.identities as Record<string, unknown>) || {}).map(([key, identity]: [string, unknown]) => {
+        const id = identity as Record<string, unknown>;
+        const details = id.details as Record<string, unknown> | undefined;
+        const rawData = details?.rawData as Record<string, unknown> | undefined;
+        return {
+          type: 'cawg.social_media' as const,
+          name: details?.name as string | undefined,
+          address: (rawData?.address || details?.email) as string | undefined,
+          verifiedAt: new Date().toISOString(),
+          provider: {
+            id: key,
+            name: key.charAt(0).toUpperCase() + key.slice(1),
+            type: 'OAuthProvider'
+          },
+          username: rawData?.username as string | undefined,
+          method: 'OAuth'
+        };
+      });
 
       return { verifiedIdentities };
-    } catch (error: any) {
+    } catch (error: unknown) {
       fastify.log.error('Error fetching verified identities:', error);
       return reply.status(500).send({ 
         error: `Failed to fetch verified identities: ${error.message}` 

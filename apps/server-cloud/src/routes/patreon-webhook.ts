@@ -63,7 +63,7 @@ async function handlePledgeCreate(
   event: PatreonWebhookEvent,
   fastify: FastifyInstance
 ): Promise<void> {
-  fastify.log.info('Processing pledge:create event', { eventId: event.data.id });
+  fastify.log.info({ eventId: event.data.id }, 'Processing pledge:create event');
   
   // TODO: Implement pledge creation logic
   // - Extract patron user ID
@@ -82,7 +82,7 @@ async function handlePledgeUpdate(
   event: PatreonWebhookEvent,
   fastify: FastifyInstance
 ): Promise<void> {
-  fastify.log.info('Processing pledge:update event', { eventId: event.data.id });
+  fastify.log.info({ eventId: event.data.id }, 'Processing pledge:update event');
   
   // TODO: Implement pledge update logic
   // - Check if tier changed
@@ -99,7 +99,7 @@ async function handlePledgeDelete(
   event: PatreonWebhookEvent,
   fastify: FastifyInstance
 ): Promise<void> {
-  fastify.log.info('Processing pledge:delete event', { eventId: event.data.id });
+  fastify.log.info({ eventId: event.data.id }, 'Processing pledge:delete event');
   
   // TODO: Implement pledge deletion logic
   // - Revoke access permissions
@@ -163,7 +163,7 @@ export async function registerPatreonWebhookRoutes(
         await handlePledgeDelete(event, fastify);
         break;
       default:
-        fastify.log.info('Unhandled webhook event type', { eventType });
+        fastify.log.info({ eventType }, 'Unhandled webhook event type');
     }
 
     // Always return 200 to acknowledge receipt
@@ -172,6 +172,8 @@ export async function registerPatreonWebhookRoutes(
 
   fastify.log.info('✅ Patreon webhook routes registered at POST /api/patreon/webhook');
 }
+
+
 
 
 

@@ -14,6 +14,18 @@ export default defineConfig({
         // Inline the SDK adapter so mocks can intercept its dependencies
         /open-verifiable-id-sdk/
       ]
+    },
+    coverage: {
+      provider: 'v8',
+      reporter: ['text', 'json', 'html'],
+      include: ['src/**/*.ts'],
+      exclude: ['src/**/*.test.ts', 'src/**/__tests__/**'],
+      thresholds: {
+        statements: 80,
+        branches: 75,
+        functions: 80,
+        lines: 80
+      }
     }
   },
   resolve: {

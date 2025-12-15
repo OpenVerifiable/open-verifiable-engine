@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import Fastify, { FastifyInstance } from 'fastify';
 import { registerDIDCommRoutes } from '../routes/didcomm.js';
-import type { Agent } from '@credo-ts/core';
+import type { Agent } from '@credo-ts/core/build/index.js';
 import { CredoConnectionManager } from '@openverifiable/open-verifiable-id-sdk';
 import type { Engine } from '@ove/engine-core';
 
@@ -69,7 +69,7 @@ describe('DIDComm Buffer Handling', () => {
     
     // Verify receiveMessage was called with a Buffer
     expect(mockCredoAgent.receiveMessage).toHaveBeenCalledTimes(1);
-    const arg = (mockCredoAgent.receiveMessage as any).mock.calls[0][0];
+    const arg = (mockCredoAgent.receiveMessage as { mock?: { calls: Array<Array<unknown>> } }).mock?.calls[0]?.[0];
     expect(Buffer.isBuffer(arg)).toBe(true);
     expect(arg.toString()).toBe(bufferPayload.toString());
   });
@@ -102,7 +102,7 @@ describe('DIDComm Buffer Handling', () => {
 
     // Verify receiveMessage was called with a String (Credo handles parsing)
     expect(mockCredoAgent.receiveMessage).toHaveBeenCalledTimes(1);
-    const arg = (mockCredoAgent.receiveMessage as any).mock.calls[0][0];
+    const arg = (mockCredoAgent.receiveMessage as { mock?: { calls: Array<Array<unknown>> } }).mock?.calls[0]?.[0];
     expect(typeof arg).toBe('string');
     expect(Buffer.isBuffer(arg)).toBe(false);
     expect(JSON.parse(arg)).toEqual(jsonPayload);
@@ -127,7 +127,7 @@ describe('DIDComm Buffer Handling', () => {
 
     // Verify receiveMessage was called with a String
     expect(mockCredoAgent.receiveMessage).toHaveBeenCalledTimes(1);
-    const arg = (mockCredoAgent.receiveMessage as any).mock.calls[0][0];
+    const arg = (mockCredoAgent.receiveMessage as { mock?: { calls: Array<Array<unknown>> } }).mock?.calls[0]?.[0];
     expect(typeof arg).toBe('string');
     expect(JSON.parse(arg)).toEqual(jsonPayload);
   });

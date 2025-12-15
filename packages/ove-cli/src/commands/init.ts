@@ -1,9 +1,9 @@
-// Re-export base init from open-verifiable-id-cli
-export { runInit as runInitBase, validateInitConfig, type InitOptions, type InitResult } from 'open-verifiable-id-cli/dist/src/commands/init.js';
+// Re-export base init from @openverifiable/open-verifiable-id-cli
+export { runInit as runInitBase, validateInitConfig, type InitOptions, type InitResult } from '@openverifiable/open-verifiable-id-cli/dist/src/commands/init.js';
 
 import type { OVEConfig } from '../config.js';
 import { setupPythonDependencies } from './python-setup.js';
-import { runInitBase, type InitOptions, type InitResult } from 'open-verifiable-id-cli/dist/src/commands/init.js';
+import { runInit as runInitBase, type InitOptions, type InitResult } from '@openverifiable/open-verifiable-id-cli/dist/src/commands/init.js';
 import chalk from 'chalk';
 import {
   loadSharedVariables,
@@ -15,6 +15,7 @@ import {
 } from '../utils/env-manager.js';
 import { SHARED_VARIABLES } from '../config/service-env-mappings.js';
 import { generateCookieSecret } from '../utils/crypto-transformers.js';
+import { syncVaultVariables } from '../utils/vault-sync.js';
 
 /**
  * Engine-specific init that wraps base init and adds engine features
@@ -24,7 +25,31 @@ export async function runInit(
   engineRoot: string,
   options: InitOptions = {}
 ): Promise<InitResult> {
-  // First run the base init from id-cli
+  // Engine-specific provisioning using ProvisioningOrchestrator
+  // This runs FIRST before base init, because base init expects services to be provisioned
+  // This is allowed here because ove-cli is the engine wrapper layer
+  try {
+    console.log(chalk.cyan('\n🏗️  Running engine provisioning (TypeScript)...\n'));
+    
+    // Import dev-cluster tooling (allowed in engine wrapper)
+    const { join } = await import('path');
+    const orchestratorPath = join(engineRoot, 'tools/dev-cluster/dist/reset-and-provision.js');
+    const { ProvisioningOrchestrator } = await import(orchestratorPath);
+    const orchestrator = new ProvisioningOrchestrator();
+    await orchestrator.run();
+    
+    console.log(chalk.green('\n✓ Engine provisioning completed\n'));
+  } catch (error: any) {
+    // If TypeScript provisioning fails, log error but continue
+    // Base init might still work if services are already running
+    console.warn(chalk.yellow('⚠️  TypeScript provisioning failed:'), error.message || error);
+    if (error.stack && process.env.DEBUG_OVE_INIT === 'true') {
+      console.warn(chalk.gray('   Stack trace:'), error.stack);
+    }
+    console.warn(chalk.gray('   Continuing with base init...\n'));
+  }
+  
+  // Now run the base init from id-cli (this handles connector setup, etc.)
   const baseResult = await runInitBase(config, engineRoot, options);
   
   if (!baseResult.success) {
@@ -73,10 +98,36 @@ export async function runInit(
           }
         }
         
-        // Generate cookie secret if missing
+        // Generate cookie secret if missing (for Studio session management)
         if (!sharedValues.get('COOKIE_SECRET')) {
           const cookieSecret = generateCookieSecret(32);
           sharedValues.set('COOKIE_SECRET', cookieSecret);
+          console.log(chalk.gray('   Generated COOKIE_SECRET for Studio'));
+        }
+        
+        // Apply fallback logic for Studio domain before deriving URLs
+        if (!sharedValues.get('NGROK_STUDIO_DOMAIN')) {
+          // Try to extract domain from CHEQD_STUDIO_URL
+          const studioUrl = sharedValues.get('CHEQD_STUDIO_URL');
+          if (studioUrl) {
+            try {
+              const url = new URL(studioUrl.startsWith('http') ? studioUrl : `https://${studioUrl}`);
+              const domain = url.hostname;
+              console.log(chalk.gray(`   Extracted Studio domain from CHEQD_STUDIO_URL: ${domain}`));
+              sharedValues.set('NGROK_STUDIO_DOMAIN', domain);
+            } catch (_e) {
+              console.log(chalk.yellow(`   ⚠️  Could not parse CHEQD_STUDIO_URL: ${studioUrl}`));
+            }
+          }
+          
+          // If still not set, use NGROK_DOMAIN as fallback
+          if (!sharedValues.get('NGROK_STUDIO_DOMAIN') && sharedValues.get('NGROK_DOMAIN')) {
+            const mainDomain = sharedValues.get('NGROK_DOMAIN');
+            if (mainDomain) {
+              console.log(chalk.gray(`   Using main domain for Studio: ${mainDomain}`));
+              sharedValues.set('NGROK_STUDIO_DOMAIN', mainDomain);
+            }
+          }
         }
         
         // Derive ngrok URLs from domain configuration
@@ -84,6 +135,29 @@ export async function runInit(
         for (const [key, value] of derivedUrls.entries()) {
           sharedValues.set(key, value);
         }
+        
+        // Auto-configure Studio with sensible defaults
+        if (!sharedValues.has('DATABASE_URL') || !sharedValues.get('DATABASE_URL')) {
+          sharedValues.set('DATABASE_URL', 'postgres://postgres:password@postgres:5432/originvault');
+          console.log(chalk.gray(`   Set default DATABASE_URL for dev-cluster`));
+        }
+        
+        // Derive dependent values
+        sharedValues.set('ENABLE_EXTERNAL_DB', 'true');
+        sharedValues.set('ENABLE_AUTHENTICATION', 'true');
+        
+        // Set CORS origins
+        const frontendDomain = sharedValues.get('NGROK_FRONTEND_DOMAIN') || '';
+        const corsOrigins = frontendDomain 
+          ? `http://localhost:5173,http://put.localhost,https://${frontendDomain}`
+          : 'http://localhost:5173,http://put.localhost';
+        sharedValues.set('CORS_ALLOWED_ORIGINS', corsOrigins);
+        
+        // Set Studio base URL
+        const studioUrl = sharedValues.get('CHEQD_STUDIO_URL') || 'http://localhost:3003';
+        sharedValues.set('APPLICATION_BASE_URL', studioUrl);
+        
+        console.log(chalk.gray(`   Configured Studio with authentication enabled`));
         
         // Merge with user-provided values from config
         if (config.stripeSecretKey) {
@@ -117,6 +191,22 @@ export async function runInit(
           console.log(chalk.yellow('⚠️  Some services failed to update:'));
           for (const error of syncResult.errors) {
             console.log(chalk.yellow(`   ${error.service}: ${error.error}`));
+          }
+        }
+        
+        // Sync S3 credentials from Vault (Garage-generated)
+        console.log('');
+        console.log(chalk.bold('🔐 Syncing S3 credentials from Vault...'));
+        const vaultSyncResult = await syncVaultVariables(engineRoot, { verbose: true });
+        
+        if (vaultSyncResult.updated.length > 0) {
+          console.log(chalk.green(`✓ Synced S3 credentials: ${vaultSyncResult.updated.join(', ')}`));
+        }
+        
+        if (vaultSyncResult.errors.length > 0) {
+          console.log(chalk.yellow('⚠️  Some Vault variables failed to sync:'));
+          for (const error of vaultSyncResult.errors) {
+            console.log(chalk.yellow(`   ${error}`));
           }
         }
         

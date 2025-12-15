@@ -1,4 +1,4 @@
-import type { VeramoAgent } from '@veramo/core';
+import type { TAgent } from '@veramo/core';
 import type { W3CVerifiableCredential } from '@veramo/core';
 import { createHash } from 'crypto';
 import type { Pool } from 'pg';
@@ -31,7 +31,7 @@ export interface CredentialAuditOptions {
 
 export class CredentialAuditService {
   constructor(
-    private agent: VeramoAgent & {
+    private agent: TAgent<Record<string, unknown>> & {
       cheqdCreateResource?: (args: {
         collectionId: string;
         resourceName: string;
@@ -43,6 +43,7 @@ export class CredentialAuditService {
       cheqdGetResource?: (args: {
         collectionId: string;
         resourceName: string;
+        resourceId?: string;
       }) => Promise<{ data: string }>;
     },
     private pool?: Pool // Optional: for caching pointers only
@@ -63,13 +64,17 @@ export class CredentialAuditService {
    * - Any PII
    */
   private computeAuditHash(credential: W3CVerifiableCredential): string {
+    // W3CVerifiableCredential can be a string or object
+    const cred = typeof credential === 'string' ? JSON.parse(credential) : credential;
+    
+    const credObj = cred as Record<string, unknown>;
     const auditData = {
-      id: credential.id,
-      issuer: typeof credential.issuer === 'string' 
-        ? credential.issuer 
-        : credential.issuer?.id,
-      issuanceDate: credential.issuanceDate,
-      type: credential.type,
+      id: credObj.id,
+      issuer: typeof credObj.issuer === 'string' 
+        ? credObj.issuer 
+        : (credObj.issuer as Record<string, unknown>)?.id,
+      issuanceDate: credObj.issuanceDate,
+      type: credObj.type,
       // Explicitly exclude credentialSubject for privacy
     };
     
@@ -100,10 +105,14 @@ export class CredentialAuditService {
     const auditHash = this.computeAuditHash(credential);
     const collectionId = this.getCollectionId(issuerDid);
 
+    // W3CVerifiableCredential can be a string or object
+    const cred = typeof credential === 'string' ? JSON.parse(credential) : credential;
+
     // Privacy-preserving audit record (minimal data)
+    const credObj = cred as Record<string, unknown>;
     const auditRecord: AuditRecord = {
       credentialHash: auditHash,
-      issuedAt: credential.issuanceDate || new Date().toISOString(),
+      issuedAt: (typeof credObj.issuanceDate === 'string' ? credObj.issuanceDate : undefined) || new Date().toISOString(),
       status: 'active',
     };
 
@@ -123,7 +132,7 @@ export class CredentialAuditService {
       data: JSON.stringify(resourceData),
       kms,
       issuerDid,
-    });
+    }) as { resourceId: string };
 
     // Store ONLY pointer in DB (not duplicate data)
     if (this.pool) {
@@ -341,6 +350,8 @@ export class CredentialAuditService {
     `, [status, auditHash, issuerDid]);
   }
 }
+
+
 
 
 

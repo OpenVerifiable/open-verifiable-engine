@@ -1,12 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { setupConnectionListeners, handleBasicMessage, sendWelcomeAndMenu } from '../services/autonomous-agent';
-import { BasicMessageEventTypes } from '@credo-ts/core';
+import { setupConnectionListeners, handleBasicMessage, sendWelcomeAndMenu } from '../services/autonomous-agent.js';
+import { BasicMessageEventTypes } from '@credo-ts/core/build/index.js';
 
 describe('Autonomous Agent Service', () => {
-  let mockAgent: any;
-  let mockConnectionService: any;
-  let mockEngine: any;
-  let mockFastify: any;
+  let mockAgent: Record<string, unknown>;
+  let mockConnectionService: Record<string, unknown>;
+  let mockEngine: Record<string, unknown>;
+  let mockFastify: Record<string, unknown>;
 
   beforeEach(() => {
     mockAgent = {
@@ -53,7 +53,8 @@ describe('Autonomous Agent Service', () => {
     it('should link metadata when outOfBandId is present', async () => {
       setupConnectionListeners(mockAgent, mockConnectionService, mockEngine, mockFastify);
       
-      const handler = mockAgent.events.on.mock.calls.find((call: any[]) => call[0] === 'DIDExchangeStateChanged')[1];
+      const calls = (mockAgent.events as { on?: { mock?: { calls: Array<Array<unknown>> } } }).on?.mock?.calls || [];
+      const handler = calls.find((call: Array<unknown>) => call[0] === 'DIDExchangeStateChanged')?.[1] as ((event: Record<string, unknown>) => Promise<void>) | undefined;
       
       // Mock OOB resolution
       const oobId = 'oob-123';
@@ -133,6 +134,8 @@ describe('Autonomous Agent Service', () => {
     });
   });
 });
+
+
 
 
 

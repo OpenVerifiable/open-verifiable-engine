@@ -31,7 +31,7 @@ describe('Signing Routes', () => {
     app = Fastify();
     
     // Register swagger
-    await app.register(await import('@fastify/swagger'), {
+    await app.register((await import('@fastify/swagger')).default, {
       openapi: {
         info: {
           title: 'Test API',
@@ -73,7 +73,7 @@ describe('Signing Routes', () => {
     it('should return 503 when signer is not available', async () => {
       // Mock C2paSigner.create to return undefined (no certs)
       const { C2paSigner } = await import('@ove/c2pa');
-      vi.mocked(C2paSigner.create).mockResolvedValueOnce(undefined as any);
+      vi.mocked(C2paSigner.create).mockResolvedValueOnce(undefined);
 
       await registerSigningRoutes(
         app,
@@ -101,7 +101,7 @@ describe('Signing Routes', () => {
     it('should return 400 when assetHash is missing', async () => {
       const { C2paSigner } = await import('@ove/c2pa');
       const mockSigner = { getAlgorithm: vi.fn() };
-      vi.mocked(C2paSigner.create).mockResolvedValueOnce(mockSigner as any);
+      vi.mocked(C2paSigner.create).mockResolvedValueOnce(mockSigner as Record<string, unknown>);
 
       await registerSigningRoutes(
         app,
@@ -128,8 +128,8 @@ describe('Signing Routes', () => {
     it('should return 404 when asset is not found', async () => {
       const { C2paSigner } = await import('@ove/c2pa');
       const mockSigner = { getAlgorithm: vi.fn() };
-      vi.mocked(C2paSigner.create).mockResolvedValueOnce(mockSigner as any);
-      vi.mocked(mockEngine.getAsset).mockResolvedValueOnce(undefined);
+      vi.mocked(C2paSigner.create).mockResolvedValueOnce(mockSigner as Record<string, unknown>);
+      vi.mocked(mockEngine.getAsset!).mockResolvedValueOnce(null);
 
       await registerSigningRoutes(
         app,
@@ -157,16 +157,16 @@ describe('Signing Routes', () => {
     it('should sign asset without identity assertion when not authenticated', async () => {
       const { C2paSigner, AssetProcessor } = await import('@ove/c2pa');
       const mockSigner = { getAlgorithm: vi.fn() };
-      vi.mocked(C2paSigner.create).mockResolvedValueOnce(mockSigner as any);
+      vi.mocked(C2paSigner.create).mockResolvedValueOnce(mockSigner as Record<string, unknown>);
 
       const testAsset = Buffer.from('test image data');
-      vi.mocked(mockEngine.getAsset).mockResolvedValueOnce(testAsset);
+      vi.mocked(mockEngine.getAsset!).mockResolvedValueOnce(testAsset);
 
       const mockSignResult = {
         assetHash: 'test-hash',
         signedAsset: Buffer.from('signed asset data'),
       };
-      vi.mocked(AssetProcessor.signAsset).mockResolvedValueOnce(mockSignResult as any);
+      vi.mocked(AssetProcessor.signAsset).mockResolvedValueOnce(mockSignResult as Record<string, unknown>);
 
       await registerSigningRoutes(
         app,
@@ -208,10 +208,10 @@ describe('Signing Routes', () => {
     it('should fetch verified identities and include identity assertion when authenticated', async () => {
       const { C2paSigner, AssetProcessor } = await import('@ove/c2pa');
       const mockSigner = { getAlgorithm: vi.fn() };
-      vi.mocked(C2paSigner.create).mockResolvedValueOnce(mockSigner as any);
+      vi.mocked(C2paSigner.create).mockResolvedValueOnce(mockSigner as Record<string, unknown>);
 
       const testAsset = Buffer.from('test image data');
-      vi.mocked(mockEngine.getAsset).mockResolvedValueOnce(testAsset);
+      vi.mocked(mockEngine.getAsset!).mockResolvedValueOnce(testAsset);
 
       // Mock verified identities response
       const mockVerifiedIdentities = [
@@ -239,7 +239,7 @@ describe('Signing Routes', () => {
         assetHash: 'test-hash',
         signedAsset: Buffer.from('signed asset data'),
       };
-      vi.mocked(AssetProcessor.signAsset).mockResolvedValueOnce(mockSignResult as any);
+      vi.mocked(AssetProcessor.signAsset).mockResolvedValueOnce(mockSignResult as Record<string, unknown>);
 
       await registerSigningRoutes(
         app,
@@ -285,16 +285,16 @@ describe('Signing Routes', () => {
     it('should handle training-mining preferences', async () => {
       const { C2paSigner, AssetProcessor } = await import('@ove/c2pa');
       const mockSigner = { getAlgorithm: vi.fn() };
-      vi.mocked(C2paSigner.create).mockResolvedValueOnce(mockSigner as any);
+      vi.mocked(C2paSigner.create).mockResolvedValueOnce(mockSigner as Record<string, unknown>);
 
       const testAsset = Buffer.from('test image data');
-      vi.mocked(mockEngine.getAsset).mockResolvedValueOnce(testAsset);
+      vi.mocked(mockEngine.getAsset!).mockResolvedValueOnce(testAsset);
 
       const mockSignResult = {
         assetHash: 'test-hash',
         signedAsset: Buffer.from('signed asset data'),
       };
-      vi.mocked(AssetProcessor.signAsset).mockResolvedValueOnce(mockSignResult as any);
+      vi.mocked(AssetProcessor.signAsset).mockResolvedValueOnce(mockSignResult as Record<string, unknown>);
 
       await registerSigningRoutes(
         app,
@@ -338,10 +338,10 @@ describe('Signing Routes', () => {
     it('should handle errors during signing gracefully', async () => {
       const { C2paSigner, AssetProcessor } = await import('@ove/c2pa');
       const mockSigner = { getAlgorithm: vi.fn() };
-      vi.mocked(C2paSigner.create).mockResolvedValueOnce(mockSigner as any);
+      vi.mocked(C2paSigner.create).mockResolvedValueOnce(mockSigner as Record<string, unknown>);
 
       const testAsset = Buffer.from('test image data');
-      vi.mocked(mockEngine.getAsset).mockResolvedValueOnce(testAsset);
+      vi.mocked(mockEngine.getAsset!).mockResolvedValueOnce(testAsset);
 
       vi.mocked(AssetProcessor.signAsset).mockRejectedValueOnce(
         new Error('Signing failed')
@@ -374,10 +374,10 @@ describe('Signing Routes', () => {
     it('should continue without identity assertion if fetching identities fails', async () => {
       const { C2paSigner, AssetProcessor } = await import('@ove/c2pa');
       const mockSigner = { getAlgorithm: vi.fn() };
-      vi.mocked(C2paSigner.create).mockResolvedValueOnce(mockSigner as any);
+      vi.mocked(C2paSigner.create).mockResolvedValueOnce(mockSigner as Record<string, unknown>);
 
       const testAsset = Buffer.from('test image data');
-      vi.mocked(mockEngine.getAsset).mockResolvedValueOnce(testAsset);
+      vi.mocked(mockEngine.getAsset!).mockResolvedValueOnce(testAsset);
 
       // Mock fetch to fail
       vi.mocked(global.fetch).mockRejectedValueOnce(new Error('Network error'));
@@ -386,7 +386,7 @@ describe('Signing Routes', () => {
         assetHash: 'test-hash',
         signedAsset: Buffer.from('signed asset data'),
       };
-      vi.mocked(AssetProcessor.signAsset).mockResolvedValueOnce(mockSignResult as any);
+      vi.mocked(AssetProcessor.signAsset).mockResolvedValueOnce(mockSignResult as Record<string, unknown>);
 
       await registerSigningRoutes(
         app,
@@ -423,4 +423,6 @@ describe('Signing Routes', () => {
     });
   });
 });
+
+
 

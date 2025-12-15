@@ -9,7 +9,6 @@ import type { FastifyInstance } from 'fastify';
 // 4. Verify cross-tenant isolation
 
 describe('Tenant Isolation E2E', () => {
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   let app: FastifyInstance;
 
   beforeEach(() => {

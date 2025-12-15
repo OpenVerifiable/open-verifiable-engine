@@ -4,7 +4,7 @@
  * Enables Bifold wallet users to connect and receive Proof of Upload credentials
  */
 import type { FastifyInstance } from 'fastify';
-import type { Agent } from '@credo-ts/core';
+import type { Agent } from '@credo-ts/core/build/index.js';
 import { CredoConnectionManager } from '@openverifiable/open-verifiable-id-sdk';
 import type { Engine } from '@ove/engine-core';
 
@@ -33,8 +33,8 @@ export async function registerConnectRoutes(
   const connectionService = providedConnectionService || new CredoConnectionManager(credoAgent);
   
   // Debug: Log agent identity and modules at route registration time
-  const agentModules = (credoAgent as any).modules;
-  const agentId = (credoAgent as any).config?.label || 'unknown';
+  const agentModules = (credoAgent as Record<string, unknown> & { modules?: Record<string, unknown> }).modules;
+  const agentId = (credoAgent as Record<string, unknown> & { config?: { label?: string } }).config?.label || 'unknown';
   fastify.log.info(`🔍 [Connect Routes] Agent ID: ${agentId}`);
   fastify.log.info(`🔍 [Connect Routes] Available modules: ${agentModules ? Object.keys(agentModules).join(', ') : 'none'}`);
   fastify.log.info(`🔍 [Connect Routes] ConnectionService instance: ${providedConnectionService ? 'provided (shared)' : 'new (isolated)'}`);
@@ -147,7 +147,7 @@ export async function registerConnectRoutes(
           return { invitation };
         } catch (e: unknown) {
           const errorMsg = e instanceof Error ? e.message : String(e);
-          fastify.log.warn('Failed to decode oob parameter:', errorMsg);
+          fastify.log.warn({ errorMsg }, 'Failed to decode oob parameter:');
           // Fall through to ID lookup
         }
       }
@@ -182,7 +182,7 @@ export async function registerConnectRoutes(
         fastify.log.info(`Serialized invitation length: ${serialized.length}`);
       } catch (e: unknown) {
         const errorMsg = e instanceof Error ? e.message : String(e);
-        fastify.log.error('Failed to serialize invitation:', errorMsg);
+        fastify.log.error({ errorMsg }, 'Failed to serialize invitation:');
         reply.code(500);
         return { error: 'Failed to serialize invitation' };
       }
@@ -191,7 +191,7 @@ export async function registerConnectRoutes(
     } catch (error: unknown) {
       const errorMessage = error instanceof Error ? error.message : 'Failed to get invitation';
       const errorDetails = error instanceof Error ? error.stack : String(error);
-      fastify.log.error('Failed to get invitation:', errorDetails);
+      fastify.log.error({ errorDetails }, 'Failed to get invitation:');
       reply.code(500);
       return { error: errorMessage };
     }

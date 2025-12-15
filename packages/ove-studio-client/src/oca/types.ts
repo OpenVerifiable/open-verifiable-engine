@@ -65,9 +65,9 @@ export interface UserContext {
 
 // Overlay application result
 export interface OverlayResult {
-  uiSchema: any;
+  uiSchema: Record<string, unknown>;
   branding: CredentialBranding | null;
-  transformedSchema: any;
+  transformedSchema: Record<string, unknown>;
   hiddenFields: string[];
   requiredFields: string[];
 }

@@ -1,4 +1,4 @@
-import type { VeramoAgent } from '@veramo/core';
+import type { TAgent } from '@veramo/core';
 import type { W3CVerifiableCredential } from '@veramo/core';
 import type {
   ICheqdCreateStatusList2021Args,
@@ -29,7 +29,7 @@ export interface CredentialStatus {
  */
 export class StatusListManager {
   constructor(
-    private agent: VeramoAgent & {
+    private agent: TAgent<Record<string, unknown>> & {
       cheqdCreateStatusList2021?: (args: ICheqdCreateStatusList2021Args) => Promise<StatusListResult>;
       cheqdRevokeBulkCredentialsWithStatusList?: (args: ICheqdRevokeBulkCredentialsWithStatusListArgs) => Promise<Record<string, unknown>>;
       cheqdSuspendBulkCredentialsWithStatusList?: (args: ICheqdSuspendBulkCredentialsWithStatusListArgs) => Promise<Record<string, unknown>>;
@@ -106,7 +106,7 @@ export class StatusListManager {
       resourceVersion: '1.0',
       encrypted: true,
       symmetricKey,
-    } satisfies ICheqdCreateStatusList2021Args);
+    } as ICheqdCreateStatusList2021Args);
 
     return {
       resourceId: result.resourceId,
@@ -133,11 +133,10 @@ export class StatusListManager {
     const [kms] = await (this.agent.keyManagerGetKeyManagementSystems?.() || Promise.resolve(['local']));
 
     await this.agent.cheqdRevokeBulkCredentialsWithStatusList({
-      kms,
       issuerDid,
       statusListName,
       statusListIndices: indices,
-    } satisfies ICheqdRevokeBulkCredentialsWithStatusListArgs);
+    } as ICheqdRevokeBulkCredentialsWithStatusListArgs);
   }
 
   /**
@@ -155,11 +154,10 @@ export class StatusListManager {
     const [kms] = await (this.agent.keyManagerGetKeyManagementSystems?.() || Promise.resolve(['local']));
 
     await this.agent.cheqdSuspendBulkCredentialsWithStatusList({
-      kms,
       issuerDid,
       statusListName,
       statusListIndices: indices,
-    } satisfies ICheqdSuspendBulkCredentialsWithStatusListArgs);
+    } as ICheqdSuspendBulkCredentialsWithStatusListArgs);
   }
 
   /**
@@ -177,11 +175,10 @@ export class StatusListManager {
     const [kms] = await (this.agent.keyManagerGetKeyManagementSystems?.() || Promise.resolve(['local']));
 
     await this.agent.cheqdUnsuspendBulkCredentialsWithStatusList({
-      kms,
       issuerDid,
       statusListName,
       statusListIndices: indices,
-    } satisfies ICheqdUnsuspendBulkCredentialsWithStatusListArgs);
+    } as ICheqdUnsuspendBulkCredentialsWithStatusListArgs);
   }
 
   /**
@@ -192,7 +189,9 @@ export class StatusListManager {
    */
   async checkStatus(credential: W3CVerifiableCredential): Promise<CredentialStatus> {
     // Extract status information from credential
-    const credentialStatus = credential.credentialStatus;
+    // W3CVerifiableCredential can be a string or object, handle both
+    const cred = typeof credential === 'string' ? JSON.parse(credential) : credential;
+    const credentialStatus = (cred as Record<string, unknown>).credentialStatus;
 
     if (!credentialStatus) {
       return {
@@ -203,9 +202,10 @@ export class StatusListManager {
     }
 
     // Extract issuer DID and status list name from credential status
-    const issuerDid = typeof credential.issuer === 'string' 
-      ? credential.issuer 
-      : credential.issuer?.id;
+    const issuer = (cred as Record<string, unknown>).issuer;
+    const issuerDid = typeof issuer === 'string' 
+      ? issuer 
+      : issuer?.id;
 
     if (!issuerDid) {
       throw new Error('Credential issuer DID not found');
@@ -222,6 +222,7 @@ export class StatusListManager {
     }
 
     const statusListIndex = parseInt(credentialStatus.statusListIndex as string, 10);
+    const statusPurpose = credentialStatus.statusPurpose || 'revocation';
 
     if (!this.agent.cheqdCheckCredentialStatus) {
       throw new Error('Cheqd status check plugin not available in Veramo agent');
@@ -232,9 +233,10 @@ export class StatusListManager {
         issuerDid,
         statusListName,
         statusListIndex,
+        statusPurpose,
       },
       fetchList: true,
-    } satisfies ICheqdCheckCredentialStatusWithStatusListArgs);
+    } as ICheqdCheckCredentialStatusWithStatusListArgs);
 
     return {
       revoked: result.revoked || false,
@@ -260,11 +262,10 @@ export class StatusListManager {
     const [kms] = await (this.agent.keyManagerGetKeyManagementSystems?.() || Promise.resolve(['local']));
 
     const result = await this.agent.cheqdBroadcastStatusList2021({
-      kms,
       issuerDid,
       statusListName,
       statusPurpose: purpose,
-    } satisfies ICheqdBroadcastStatusListArgs);
+    } as unknown as ICheqdBroadcastStatusListArgs);
 
     return {
       transactionHash: result.transactionHash || '',

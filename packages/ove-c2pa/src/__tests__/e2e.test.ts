@@ -115,6 +115,9 @@ describe('Minimal C2PA signing workflow', () => {
       buffer: result.signedAsset,
       mimeType: fixtureMime,
     });
+    if (!reader) {
+      throw new Error('Failed to create reader');
+    }
     const manifest = reader.getActive() as {
       assertions?: Array<{ label: string }>;
     };

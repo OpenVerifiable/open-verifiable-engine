@@ -90,6 +90,7 @@ describe('Config Management', () => {
       };
       
       saveConfig(configPath, testConfig);
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
       const fileContent = require('fs').readFileSync(configPath, 'utf-8');
       
       expect(fileContent).toContain('  "adminUsername"');

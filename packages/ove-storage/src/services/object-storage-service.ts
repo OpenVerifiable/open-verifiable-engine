@@ -4,7 +4,7 @@ import { Readable } from 'stream';
 
 /**
  * Object Storage Service
- * Handles storage and retrieval of full OVE envelopes in object storage (MinIO/S3)
+ * Handles storage and retrieval of full OVE envelopes in object storage (S3-compatible)
  * 
  * Bucket structure:
  *   ove-envelopes/

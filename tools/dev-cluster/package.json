@@ -1,0 +1,38 @@
+{
+  "name": "dev-cluster",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "type": "module",
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsx src/reset-and-provision.ts",
+    "reset-and-provision": "npm run build && node dist/reset-and-provision.js",
+    "reset-and-provision:dev": "tsx src/reset-and-provision.ts",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:ui": "vitest --ui",
+    "test:integration": "vitest run test/*.test.ts",
+    "test:e2e": "vitest run test/api-key-e2e.test.ts",
+    "test:e2e:watch": "vitest test/api-key-e2e.test.ts",
+    "pretest": "npm run build"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.946.0",
+    "@aws-sdk/s3-request-presigner": "^3.946.0",
+    "bcrypt": "^5.1.1",
+    "chalk": "^5.3.0",
+    "execa": "^8.0.1"
+  },
+  "devDependencies": {
+    "@types/bcrypt": "^5.0.2",
+    "@types/node": "^20.11.0",
+    "typescript": "^5.3.3",
+    "vitest": "^1.2.0",
+    "@vitest/ui": "^1.2.0",
+    "tsx": "^4.7.0"
+  }
+}

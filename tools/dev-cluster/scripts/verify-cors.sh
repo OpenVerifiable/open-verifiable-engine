@@ -1,13 +1,13 @@
 #!/bin/sh
-# Verify CORS configuration for SeaweedFS S3
+# Verify CORS configuration for Garage S3
 # This script tests CORS headers both directly and through ngrok
 
 set -e
 
-S3_ENDPOINT="${OVE_S3_ENDPOINT:-http://localhost:8333}"
+S3_ENDPOINT="${OVE_S3_ENDPOINT:-http://localhost:3900}"
 BUCKET="${OVE_S3_BUCKET:-uploads}"
 
-echo "🔍 Testing CORS configuration for SeaweedFS S3"
+echo "🔍 Testing CORS configuration for Garage S3"
 echo "   Endpoint: ${S3_ENDPOINT}"
 echo "   Bucket: ${BUCKET}"
 echo ""
@@ -46,11 +46,12 @@ fi
 echo ""
 echo "💡 Next steps:"
 echo "   1. If CORS headers are missing, verify:"
-echo "      - SeaweedFS S3 service has -allowedOrigins=* flag"
-echo "      - s3-cors-config service ran successfully"
-echo "      - Bucket CORS was configured via S3 API"
+echo "      - Garage service is running: docker compose ps garage"
+echo "      - garage-init service completed successfully"
+echo "      - Bucket CORS was configured via S3 API (S3Adapter.init() or AWS CLI)"
 echo "   2. If testing through ngrok and CORS fails:"
-echo "      - Test directly on localhost:8333 first"
+echo "      - Test directly on localhost:3900 first"
 echo "      - If localhost works but ngrok doesn't, ngrok may be stripping headers"
-echo "      - Consider using ngrok paid plan or proxy through backend"
+echo "      - Consider using ngrok paid plan responseHeaders feature"
+
 

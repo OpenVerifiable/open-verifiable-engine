@@ -90,24 +90,37 @@ export class CheqdStudioClient {
    */
   async getHeaders(customerId?: string): Promise<StudioHeaders> {
     const customerIdToUse = customerId || this.config.customerId || '';
+    console.log(`[StudioClient] getHeaders called with customerId: ${customerId || 'undefined'}`);
+    console.log(`[StudioClient] Using customerId: ${customerIdToUse || 'EMPTY (will cause 401 if Studio requires auth)'}`);
+    console.log(`[StudioClient] Config customerId: ${this.config.customerId || 'NOT SET'}`);
     
-    const headers: StudioHeaders = {
-      json: {
-        'Content-Type': 'application/json',
-        'customer-id': customerIdToUse, // Always include, even if empty
-      },
-      form: {
-        'Content-Type': 'application/x-www-form-urlencoded',
-        'customer-id': customerIdToUse, // Always include, even if empty
-      }
-    };
-
-    // Add Bearer token if available
+    // Get Bearer token first (to determine if we should send customer-id)
     let accessToken: string | undefined;
     if (this.config.accessToken) {
       accessToken = this.config.accessToken;
     } else if (this.config.getAccessToken) {
       accessToken = await this.config.getAccessToken();
+    }
+    
+    const headers: StudioHeaders = {
+      json: {
+        'Content-Type': 'application/json',
+      },
+      form: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+      }
+    };
+    
+    // WORKAROUND: Studio staging image has a bug where it passes customer-id value (UUID) 
+    // as the token to M2MCredsTokenUserInfoFetcher instead of the Bearer token.
+    // Only include customer-id header if we don't have a Bearer token (to avoid the bug).
+    if (!accessToken && customerIdToUse) {
+      headers.json['customer-id'] = customerIdToUse;
+      headers.form['customer-id'] = customerIdToUse;
+      console.log(`[StudioClient] Including customer-id header (no Bearer token): ${customerIdToUse}`);
+    } else if (accessToken) {
+      // Don't send customer-id when using Bearer token due to Studio auth guard bug
+      console.log(`[StudioClient] Using Bearer token auth (not sending customer-id to avoid Studio bug)`);
     }
 
     if (accessToken) {
@@ -115,8 +128,13 @@ export class CheqdStudioClient {
       headers.form['Authorization'] = `Bearer ${accessToken}`;
     }
 
-    // Add API key if configured (legacy support)
-    if (this.config.apiKey) {
+    // Add API key if configured - Studio expects it in Authorization header
+    // Only use API key if we don't have an access token (API key is fallback)
+    if (this.config.apiKey && !accessToken) {
+      // Studio's APITokenUserInfoFetcher expects Bearer token format
+      headers.json['Authorization'] = `Bearer ${this.config.apiKey}`;
+      headers.form['Authorization'] = `Bearer ${this.config.apiKey}`;
+      // Also keep x-api-key for backward compatibility
       headers.json['x-api-key'] = this.config.apiKey;
       headers.form['x-api-key'] = this.config.apiKey;
     }
@@ -188,8 +206,12 @@ export class CheqdStudioClient {
     console.log(`[StudioClient] issuerDid type: ${typeof options.issuerDid}`);
     console.log(`[StudioClient] issuerDid length: ${options.issuerDid?.length || 0}`);
     console.log(`[StudioClient] subjectDid: ${options.subjectDid}`);
+    console.log(`[StudioClient] customerId from options: ${options.customerId || 'NOT PROVIDED'}`);
+    console.log(`[StudioClient] customerId type: ${typeof options.customerId}`);
     
     const headers = await this.getHeaders(options.customerId);
+    console.log(`[StudioClient] Headers customer-id: ${headers.json['customer-id'] || 'NOT SET'}`);
+    console.log(`[StudioClient] Headers keys: ${Object.keys(headers.json).join(', ')}`);
     
     const payload = {
       issuerDid: options.issuerDid,
@@ -263,7 +285,7 @@ export class CheqdStudioClient {
       }
 
       // Studio returns { resource: LinkedResourceMetadataResolutionResult } structure
-      const result = await response.json() as { resource: any };
+      const result = await response.json() as { resource: Record<string, unknown> };
       
       // Map Studio resource response to AnchorProofResult
       // The resource object contains metadata from DID resolution
@@ -276,8 +298,8 @@ export class CheqdStudioClient {
       const resource = result.resource;
       
       // The resource URI is the full DLR ID (e.g., did:cheqd:testnet:collectionId/resourceId)
-      const dlrId = resource.resourceURI || resource.resourceId;
-      if (!dlrId) {
+      const dlrId = (resource.resourceURI || resource.resourceId) as string | undefined;
+      if (!dlrId || typeof dlrId !== 'string') {
         throw new Error(`Invalid anchor response: missing resourceURI or resourceId. Got: ${JSON.stringify(result)}`);
       }
 
@@ -285,7 +307,7 @@ export class CheqdStudioClient {
       // It would be in the blockchain transaction, but Studio doesn't return it in the response
       // We'll use the resource creation timestamp as an identifier, or mark as pending
       // The DLR ID is sufficient for verification purposes
-      const txHash = resource.created || resource.resourceVersionTime || 'pending';
+      const txHash = ((resource.created || resource.resourceVersionTime) as string | undefined) || 'pending';
       
       return {
         dlrId: dlrId,

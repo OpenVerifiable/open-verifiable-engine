@@ -14,11 +14,11 @@ interface VerificationResultProps {
 }
 
 // Helper function to extract active manifest from metadata
-const extractActiveManifest = (metadata?: Record<string, unknown>): any => {
+const extractActiveManifest = (metadata?: Record<string, unknown>): Record<string, unknown> | null => {
   if (!metadata) return null;
 
   // Check if metadata is a manifest store structure (like the JSON files)
-  const manifestStore = metadata as any;
+  const manifestStore = metadata as Record<string, unknown>;
   
   // Handle manifest store structure: { active_manifest: "...", manifests: { ... } }
   if (manifestStore.manifests && typeof manifestStore.manifests === 'object') {
@@ -42,7 +42,7 @@ const extractActiveManifest = (metadata?: Record<string, unknown>): any => {
 };
 
 // Helper function to extract ingredients from metadata
-const extractIngredients = (metadata?: Record<string, unknown>): any[] => {
+const extractIngredients = (metadata?: Record<string, unknown>): Array<Record<string, unknown>> => {
   const manifest = extractActiveManifest(metadata);
   if (!manifest) return [];
 
@@ -54,13 +54,13 @@ const extractIngredients = (metadata?: Record<string, unknown>): any[] => {
 };
 
 // Helper function to extract actions from metadata
-const extractActions = (metadata?: Record<string, unknown>): any[] => {
+const extractActions = (metadata?: Record<string, unknown>): Array<Record<string, unknown>> => {
   const manifest = extractActiveManifest(metadata);
   if (!manifest) return [];
 
   // Actions are in assertions with label "c2pa.actions" or "c2pa.actions.v2"
   const assertions = manifest.assertions || [];
-  const actionsAssertion = assertions.find((a: any) => 
+  const actionsAssertion = assertions.find((a: Record<string, unknown>) => 
     a.label === 'c2pa.actions' || a.label === 'c2pa.actions.v2'
   );
 
@@ -89,17 +89,17 @@ interface ManifestChainItem {
   format?: string;
   thumbnail?: string;
   validationStatus?: string;
-  actions: any[];
-  ingredients: any[];
+  actions: Array<Record<string, unknown>>;
+  ingredients: Array<Record<string, unknown>>;
   isActive: boolean;
-  signatureInfo?: any;
+  signatureInfo?: Record<string, unknown>;
 }
 
 // Helper function to extract full manifest chain recursively
 const extractManifestChain = (metadata?: Record<string, unknown>): ManifestChainItem[] => {
   if (!metadata) return [];
 
-  const manifestStore = metadata as any;
+  const manifestStore = metadata as Record<string, unknown>;
   const chain: ManifestChainItem[] = [];
   const visited = new Set<string>();
 
@@ -121,7 +121,7 @@ const extractManifestChain = (metadata?: Record<string, unknown>): ManifestChain
 
     // Extract actions from this manifest
     const assertions = manifest.assertions || [];
-    const actionsAssertion = assertions.find((a: any) => 
+    const actionsAssertion = assertions.find((a: Record<string, unknown>) => 
       a.label === 'c2pa.actions' || a.label === 'c2pa.actions.v2'
     );
     const actions = actionsAssertion?.data?.actions || [];
@@ -319,7 +319,7 @@ export const VerificationResult = ({ hash, flags, metadata, c2paPresent, c2paHas
             Actions performed on this asset:
           </Typography>
           <Stack spacing={1}>
-            {actions.map((action: any, index: number) => (
+            {actions.map((action: Record<string, unknown>, index: number) => (
               <Card
                 key={`action-${index}`}
                 variant="outlined"
@@ -485,7 +485,7 @@ export const VerificationResult = ({ hash, flags, metadata, c2paPresent, c2paHas
                             Actions:
                           </Typography>
                           <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
-                            {manifestItem.actions.map((action: any, actionIndex: number) => (
+                            {manifestItem.actions.map((action: Record<string, unknown>, actionIndex: number) => (
                               <Chip
                                 key={`action-${index}-${actionIndex}`}
                                 label={formatActionName(action.action || 'unknown')}
@@ -531,7 +531,7 @@ export const VerificationResult = ({ hash, flags, metadata, c2paPresent, c2paHas
             This asset was created using the following source files:
           </Typography>
           <Stack direction="row" spacing={1} flexWrap="wrap">
-            {ingredients.map((ingredient: any, index: number) => (
+            {ingredients.map((ingredient: Record<string, unknown>, index: number) => (
               <Card
                 key={`${ingredient?.title ?? ingredient?.instance_id ?? 'ingredient'}-${index}`}
                 variant="outlined"

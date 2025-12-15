@@ -14,7 +14,7 @@ import { patchVerifyConfig } from '@contentauth/c2pa-node';
 import { C2paSigner } from '../signer.js';
 import { C2paReader } from '../index.js';
 
-type ManifestLike = Record<string, any>;
+type ManifestLike = Record<string, unknown>;
 
 const getManifestProp = (manifest: ManifestLike, ...keys: string[]) => {
   for (const key of keys) {
@@ -59,7 +59,6 @@ describe('C2paSigner Integration Tests', () => {
       verifyTimestampTrust: false,
       ocspFetch: false,
       remoteManifestFetch: false,
-      checkIngredientTrust: false,
       skipIngredientConflictResolution: true,
       strictV1Validation: false,
     });
@@ -197,10 +196,13 @@ describe('C2paSigner Integration Tests', () => {
 
       expect(builder).toBeDefined();
       const manifest = builder.getManifestDefinition();
+      const claimGeneratorInfo = manifest.claimGeneratorInfo;
       const claimGenerator =
         getManifestProp(manifest, 'claim_generator', 'claimGenerator') ??
-        manifest.claim_generator_info?.[0]?.name ??
-        manifest.claimGeneratorInfo?.[0]?.name;
+        (manifest.claim_generator_info as Array<{ name?: string }> | undefined)?.[0]?.name ??
+        (Array.isArray(claimGeneratorInfo) && claimGeneratorInfo.length > 0
+          ? claimGeneratorInfo[0]?.name
+          : undefined);
       const title = getManifestProp(manifest, 'title');
       const format = getManifestProp(manifest, 'format');
       const instanceId = getManifestProp(manifest, 'instance_id', 'instanceId');
@@ -224,7 +226,7 @@ describe('C2paSigner Integration Tests', () => {
       
       expect(manifest.assertions).toBeDefined();
       const actionsAssertion = manifest.assertions?.find(
-        (a: any) => a.label === 'c2pa.actions'
+        (a: { label?: string }) => a.label === 'c2pa.actions'
       );
       expect(actionsAssertion).toBeDefined();
     });
@@ -248,7 +250,7 @@ describe('C2paSigner Integration Tests', () => {
 
       const manifest = builder.getManifestDefinition();
       const customAssertion = manifest.assertions?.find(
-        (a: any) => a.label === 'org.test.assertion'
+        (a: { label?: string }) => a.label === 'org.test.assertion'
       );
       expect(customAssertion).toBeDefined();
     });
@@ -528,8 +530,8 @@ describe('C2paSigner Integration Tests', () => {
       expect(readResult.hasManifest).toBe(true);
       
       if (readResult.activeClaim) {
-        const customAssertion = (readResult.activeClaim.assertions as any[])?.find(
-          (a: any) => a.label === 'org.openverifiable.assertion'
+        const customAssertion = (readResult.activeClaim.assertions as Array<Record<string, unknown>>)?.find(
+          (a: { label?: string }) => a.label === 'org.openverifiable.assertion'
         );
         expect(customAssertion).toBeDefined();
       }
@@ -701,6 +703,9 @@ describe('C2paSigner Integration Tests', () => {
         buffer: result.signedAsset!,
         mimeType: 'image/jpeg',
       });
+      if (!reader) {
+        throw new Error('Failed to create reader');
+      }
 
       const activeManifest = reader.getActive();
       expect(activeManifest).toBeDefined();

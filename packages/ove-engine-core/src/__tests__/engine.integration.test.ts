@@ -20,13 +20,11 @@ import { Readable } from 'stream';
 import { PostgresAdapter } from '@ove/storage';
 import { S3Adapter } from '@ove/storage';
 import { createHash } from 'crypto';
-import { readFile } from 'fs/promises';
-import { join } from 'path';
-import { fileURLToPath } from 'url';
-import { dirname } from 'path';
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
+// Keep for potential future use
+// import { fileURLToPath } from 'url';
+// import { dirname } from 'path';
+// const __filename = fileURLToPath(import.meta.url);
+// const __dirname = dirname(__filename);
 
 // Test configuration - uses real services if available
 const TEST_DB_URL = process.env.TEST_DB_URL || process.env.OVE_DB_URL || 'postgres://postgres:password@localhost:5432/originvault';
@@ -110,7 +108,7 @@ describe('Engine Integration Tests (Real Dependencies)', () => {
       // Cleanup test data
       try {
         await db.getPool().query('DELETE FROM trust_records WHERE entity_id LIKE $1', ['did:key:test%']);
-      } catch (error) {
+      } catch {
         // Ignore cleanup errors
       }
     }
@@ -335,4 +333,5 @@ describe('Engine Integration Tests (Real Dependencies)', () => {
     expect(result.signedVc.credentialSubject.id).toMatch(/^did:key:/);
   });
 });
+
 

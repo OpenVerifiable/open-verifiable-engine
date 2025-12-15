@@ -82,7 +82,7 @@ function validateWithC2patool(filePath: string): {
       hasSoftBinding,
       ingredientCount,
     };
-  } catch (error: any) {
+  } catch (error: unknown) {
     throw new Error(`c2patool validation failed: ${error.message}`);
   }
 }

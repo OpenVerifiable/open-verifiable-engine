@@ -16,9 +16,11 @@ export type TrustRecord = z.infer<typeof TrustRecordSchema>;
 // PoUCredential Schema
 export const PoUCredentialSchema = z.object({
   '@context': z.array(z.string()),
+  id: z.string().optional(), // Optional for backward compatibility, but recommended
   type: z.array(z.string()),
   issuer: z.string(),
   issuanceDate: z.string().datetime(),
+  validFrom: z.string().datetime().optional(), // W3C VC 2.0 format
   credentialSubject: z.object({
     id: z.string(),
     assetSha256: z.string(),

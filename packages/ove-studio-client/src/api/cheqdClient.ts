@@ -16,7 +16,7 @@ export interface CreateResourceRequest {
   version?: string;
   versionTime?: string;
   checksum?: string;
-  resourceMetadata?: any;
+    resourceMetadata?: Record<string, unknown>;
 }
 
 export interface ResourceMetadata {
@@ -41,7 +41,7 @@ export interface CreateBulkResourceRequest {
     version?: string;
     versionTime?: string;
     checksum?: string;
-    resourceMetadata?: any;
+    resourceMetadata?: Record<string, unknown>;
   }>;
   network?: 'mainnet' | 'testnet';
 }
@@ -99,14 +99,16 @@ export class GeneratedCheqdStudioClient {
     did: string,
     request: CreateResourceRequest
   ): Promise<ResourceMetadata> {
-    return customInstance<ResourceMetadata>({
+    return customInstance<ResourceMetadata>(
+      {
       method: 'POST',
-      url: `/resource/create/${encodeURIComponent(did)}`,
       headers: {
         'x-api-key': this.apiKey,
+        },
+        body: JSON.stringify(request),
       },
-      data: request,
-    });
+      `/resource/create/${encodeURIComponent(did)}`
+    );
   }
 
   /**
@@ -117,14 +119,16 @@ export class GeneratedCheqdStudioClient {
     did: string,
     params: ResourceSearchParams = {}
   ): Promise<ResourceSearchResponse> {
-    return customInstance<ResourceSearchResponse>({
+    const searchParams = new URLSearchParams(params as Record<string, string>).toString();
+    return customInstance<ResourceSearchResponse>(
+      {
       method: 'GET',
-      url: `/resource/search/${encodeURIComponent(did)}`,
       headers: {
         'x-api-key': this.apiKey,
+        },
       },
-      params,
-    });
+      `/resource/search/${encodeURIComponent(did)}${searchParams ? `?${searchParams}` : ''}`
+    );
   }
 
   /**
@@ -135,14 +139,16 @@ export class GeneratedCheqdStudioClient {
     did: string,
     request: CreateBulkResourceRequest
   ): Promise<CreateBulkResourceResponse> {
-    return customInstance<CreateBulkResourceResponse>({
+    return customInstance<CreateBulkResourceResponse>(
+      {
       method: 'POST',
-      url: `/resource/create/bulk/${encodeURIComponent(did)}`,
       headers: {
         'x-api-key': this.apiKey,
+        },
+        body: JSON.stringify(request),
       },
-      data: request,
-    });
+      `/resource/create/bulk/${encodeURIComponent(did)}`
+    );
   }
 
   /**

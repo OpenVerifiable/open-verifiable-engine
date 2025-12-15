@@ -45,7 +45,7 @@ function findSchemas(dir: string): string[] {
 }
 
 interface SchemaInfo {
-  schema: any;
+  schema: Record<string, unknown>;
   filePath: string;
 }
 
@@ -90,9 +90,12 @@ async function generateTypes(schemas: Map<string, SchemaInfo>): Promise<void> {
         }
       });
 
+      // Post-process: Replace empty object type {} with Record<string, unknown>
+      const processedTs = ts.replace(/\{\}/g, 'Record<string, unknown>');
+      
       // Write individual type file
       const typeFilePath = path.join(OUTPUT_DIR, `${name}.ts`);
-      fs.writeFileSync(typeFilePath, ts);
+      fs.writeFileSync(typeFilePath, processedTs);
       
       // Use explicit type export to avoid conflicts when types are duplicated across files
       // This exports the main type explicitly, and other exports will be handled by TypeScript's module resolution
@@ -171,7 +174,7 @@ ${Array.from(schemas.keys()).map(name => {
  * @param data - The data to validate
  * @returns true if valid, false otherwise
  */
-export function validate${typeName}(data: any): boolean {
+export function validate${typeName}(data: unknown): boolean {
   const validate = ajv.compile(SCHEMAS["${name}"]);
   return validate(data) as boolean;
 }
@@ -181,7 +184,7 @@ export function validate${typeName}(data: any): boolean {
  * @param data - The data to validate
  * @throws Error if validation fails
  */
-export function assert${typeName}(data: any): asserts data is typeof data {
+export function assert${typeName}(data: unknown): asserts data is typeof data {
   const validate = ajv.compile(SCHEMAS["${name}"]);
   if (!validate(data)) {
     const errors = ajv.errorsText(validate.errors || []);

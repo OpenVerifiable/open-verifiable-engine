@@ -24,7 +24,7 @@ export interface VerifiableEndorsementCredential {
     endorsementClaims: {
       type: "FormalClaim" | "FreeForm";
       claimType: string;
-      value: string | number | boolean | {} | unknown[];
+      value: string | number | boolean | Record<string, unknown> | unknown[];
     }[];
   };
 }

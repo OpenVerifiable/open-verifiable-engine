@@ -1,0 +1,19 @@
+# Build output
+dist/
+node_modules/
+
+# Generated files
+src/generated/
+
+# Coverage
+coverage/
+
+# IDE
+.vscode/
+.idea/
+
+# Test artifacts
+*.log
+
+# NOTE: swagger-api.json is committed as it's the source of truth for code generation
+

@@ -67,7 +67,7 @@ describe('DLR Helpers', () => {
 
       server.use(
         http.post(`${baseURL}/resource/create/${encodeURIComponent(testDid)}`, async ({ request }) => {
-          const body = await request.json() as any;
+          const body = await request.json() as Record<string, unknown>;
           expect(request.headers.get('x-api-key')).toBe(apiKey);
           expect(body.name).toBe('test-resource');
           expect(body.type).toBe('TestType');
@@ -109,7 +109,7 @@ describe('DLR Helpers', () => {
 
       server.use(
         http.post(`${baseURL}/resource/create/${encodeURIComponent(testDid)}`, async ({ request }) => {
-          const body = await request.json() as any;
+          const body = await request.json() as Record<string, unknown>;
           expect(body.encoding).toBe('base64');
           expect(typeof body.data).toBe('string');
           // Verify it's base64 encoded
@@ -306,10 +306,13 @@ describe('DLR Helpers', () => {
   describe('publishSnapshot', () => {
     it('should publish a snapshot successfully', async () => {
       const mockSnapshot: Snapshot = {
-        siteDid: testDid,
+        snapshotId: 'test-snapshot-1',
         snapshotNumber: 1,
+        issued: '2024-01-01T00:00:00Z',
+        siteDid: testDid,
         routes: [],
         resources: [],
+        schemas: {},
         proof: {
           type: 'Ed25519Signature2020',
           verificationMethod: `${testDid}#key-1`,
@@ -332,7 +335,7 @@ describe('DLR Helpers', () => {
 
       server.use(
         http.post(`${baseURL}/resource/create/${encodeURIComponent(testDid)}`, async ({ request }) => {
-          const body = await request.json() as any;
+          const body = await request.json() as Record<string, unknown>;
           expect(body.name).toBe('snapshot-1');
           expect(body.type).toBe('Snapshot');
           // publishResource doesn't set encoding for string data, only for ArrayBuffer
@@ -433,7 +436,7 @@ describe('DLR Helpers', () => {
 
       server.use(
         http.post(`${baseURL}/resource/create/bulk/${encodeURIComponent(testDid)}`, async ({ request }) => {
-          const body = await request.json() as any;
+          const body = await request.json() as Record<string, unknown>;
           expect(body.resources).toHaveLength(2);
           expect(body.resources[0].name).toBe('resource-1');
           expect(body.resources[1].name).toBe('resource-2');
@@ -511,7 +514,7 @@ describe('DLR Helpers', () => {
 
       server.use(
         http.post(`${baseURL}/resource/create/bulk/${encodeURIComponent(testDid)}`, async ({ request }) => {
-          const body = await request.json() as any;
+          const body = await request.json() as Record<string, unknown>;
           expect(body.resources[0].encoding).toBe('base64');
           expect(typeof body.resources[0].data).toBe('string');
           return HttpResponse.json(mockResponse);

@@ -6,6 +6,13 @@ import { fileURLToPath } from 'node:url';
 import { Reader } from '@contentauth/c2pa-node';
 import { C2paReader } from '../index.js';
 
+interface ValidationResults {
+  active_manifest?: {
+    success?: Array<unknown>;
+    failure?: Array<{ code?: string; message?: string }>;
+  };
+}
+
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const INVALID_CRED_FILE = path.resolve(__dirname, '../../tests/invalid-cred.jpg');
 
@@ -35,6 +42,9 @@ describe('Invalid Credential Test', () => {
     });
 
     expect(reader).toBeDefined();
+    if (!reader) {
+      throw new Error('Failed to create reader');
+    }
 
     // Get the JSON representation which contains validation info
     const manifestStore = reader.json();
@@ -45,7 +55,7 @@ describe('Invalid Credential Test', () => {
     console.log(`📋 Validation Status:`, validationStatus);
 
     // Check for validation_results in the JSON
-    const validationResults = manifestStore.validation_results;
+    const validationResults = manifestStore.validation_results as ValidationResults | undefined;
     if (validationResults) {
       console.log(`📝 Validation Results:`, {
         activeManifest: {
@@ -57,7 +67,7 @@ describe('Invalid Credential Test', () => {
       // Log failure details
       if (validationResults.active_manifest?.failure) {
         console.log('❌ Validation Failures:');
-        validationResults.active_manifest.failure.forEach((failure: any) => {
+        validationResults.active_manifest.failure.forEach((failure: Record<string, unknown>) => {
           console.log(`   - ${failure.code || 'unknown'}: ${failure.message || 'No message'}`);
         });
       }
@@ -66,31 +76,31 @@ describe('Invalid Credential Test', () => {
     // Get active manifest to check format
     const activeManifest = reader.getActive();
     if (activeManifest) {
-      const manifestData = activeManifest as any;
+      const manifestData = activeManifest as Record<string, unknown>;
       console.log(`📄 Active Manifest Format:`, manifestData.format);
       console.log(`📄 Active Manifest Title:`, manifestData.title);
     }
 
     // The credential should be invalid if there are validation errors
+    const validationResultsTyped = validationResults as ValidationResults | undefined;
     const isInvalid = 
       (validationStatus && Array.isArray(validationStatus) && validationStatus.length > 0) ||
-      (validationResults?.active_manifest?.failure && validationResults.active_manifest.failure.length > 0);
+      (validationResultsTyped?.active_manifest?.failure && validationResultsTyped.active_manifest.failure.length > 0);
 
     expect(isInvalid).toBe(true);
 
     // Log what makes it invalid
     if (validationStatus && Array.isArray(validationStatus) && validationStatus.length > 0) {
       console.log('\n🔍 Validation Errors Found:');
-      validationStatus.forEach((status: any) => {
+      validationStatus.forEach((status: Record<string, unknown>) => {
         console.log(`   Code: ${status.code || 'unknown'}`);
         console.log(`   URL: ${status.url || 'N/A'}`);
         console.log(`   Message: ${status.message || 'No message'}`);
       });
     }
-
-    if (validationResults?.active_manifest?.failure) {
+    if (validationResultsTyped?.active_manifest?.failure) {
       console.log('\n🔍 Detailed Failure Information:');
-      validationResults.active_manifest.failure.forEach((failure: any) => {
+      validationResultsTyped.active_manifest.failure.forEach((failure: Record<string, unknown>) => {
         console.log(`   Code: ${failure.code || 'unknown'}`);
         console.log(`   Message: ${failure.message || 'No message'}`);
       });
@@ -122,18 +132,22 @@ describe('Invalid Credential Test', () => {
         buffer: invalidCredBuffer,
         mimeType: 'image/jpeg',
       });
+      if (!reader) {
+        throw new Error('Failed to create reader');
+      }
       
       const manifestStore = reader.json();
       const validationStatus = manifestStore.validation_status;
-      const validationResults = manifestStore.validation_results;
+      const validationResults = manifestStore.validation_results as ValidationResults | undefined;
       
       console.log(`   Validation Status:`, validationStatus);
       console.log(`   Validation Results:`, validationResults ? 'Present' : 'None');
       
       // The manifest exists but should be invalid
+      const validationResultsTyped = validationResults;
       const hasErrors = 
         (validationStatus && Array.isArray(validationStatus) && validationStatus.length > 0) ||
-        (validationResults?.active_manifest?.failure && validationResults.active_manifest.failure.length > 0);
+        (validationResultsTyped?.active_manifest?.failure && validationResultsTyped.active_manifest.failure.length > 0);
       
       expect(hasErrors).toBe(true);
     }
@@ -149,24 +163,28 @@ describe('Invalid Credential Test', () => {
       buffer: invalidCredBuffer,
       mimeType: 'image/jpeg',
     });
+    if (!reader) {
+      throw new Error('Failed to create reader');
+    }
 
     const manifestStore = reader.json();
-    const validationResults = manifestStore.validation_results;
+    const validationResults = manifestStore.validation_results as ValidationResults | undefined;
     const validationStatus = manifestStore.validation_status;
 
     // Collect all error codes
     const errorCodes: string[] = [];
     
     if (validationStatus && Array.isArray(validationStatus)) {
-      validationStatus.forEach((status: any) => {
+      validationStatus.forEach((status: Record<string, unknown>) => {
         if (status.code) {
           errorCodes.push(status.code);
         }
       });
     }
 
-    if (validationResults?.active_manifest?.failure) {
-      validationResults.active_manifest.failure.forEach((failure: any) => {
+    const validationResultsTyped = validationResults as ValidationResults | undefined;
+    if (validationResultsTyped?.active_manifest?.failure) {
+      validationResultsTyped.active_manifest.failure.forEach((failure: Record<string, unknown>) => {
         if (failure.code && !errorCodes.includes(failure.code)) {
           errorCodes.push(failure.code);
         }

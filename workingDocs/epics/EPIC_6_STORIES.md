@@ -16,6 +16,7 @@
     *   Support Stripe Identity verification
     *   Support Trinsic verification
     *   Support Human Passport verification
+    *   Support Patreon identity verification (via Logto PostRegister webhook)
     *   Provider selection UI in PUT web
     *   OAuth/API integration for each provider
     *   **Code Location**: `apps/server-cloud/src/services/identity/providers/`
@@ -26,8 +27,21 @@
     *   Create verification session on provider selection
     *   Store session state (pending, verified, failed)
     *   Handle webhook callbacks from providers
+    *   Handle Logto PostRegister webhook for automatic Patreon verification
     *   Store verification evidence (encrypted)
     *   **Code Location**: `apps/server-cloud/src/services/identity/sessions/`
+
+### Story 6.12 — Patreon Identity Extraction from Logto Webhook
+*   **As a system**, I want to automatically extract Patreon identity from Logto PostRegister webhook.
+*   **Acceptance Criteria**:
+    *   Handle Logto PostRegister webhook events
+    *   Extract Patreon identity data from `user.identities.patreon`
+    *   Validate Patreon account status (email verified, not suspended, not deleted)
+    *   Extract social connections (YouTube, Instagram, Google) as additional trust signals
+    *   Extract campaign information for creator verification
+    *   Auto-issue VPC with Patreon as provider when valid Patreon identity present
+    *   **Code Location**: `apps/server-cloud/src/services/identity/providers/patreon.ts`
+    *   **Integration**: Works with EPIC 2 (Patreon-Gated Vaults) webhook handler
 
 ---
 
@@ -40,7 +54,9 @@
     *   Define VPC schema (Zod + JSON-LD)
     *   Include: verified name, provider, verification level, timestamp
     *   Include: provider-specific evidence hash (not full data)
-    *   Support multiple verification providers
+    *   Support multiple verification providers (Stripe, Trinsic, Human Passport, Patreon)
+    *   For Patreon: include Patreon user ID, campaign ID, email verified status, account age
+    *   For Patreon: include social connection hashes (YouTube, Instagram, Google) as trust signals
     *   **Code Location**: `packages/ove-schemas/src/vpc.ts`
 
 ### Story 6.4 — VPC Builder Service
@@ -80,7 +96,10 @@
 *   **As a system**, I want to apply trust boosts based on verification level.
 *   **Acceptance Criteria**:
     *   Tier 1 (Stripe/Trinsic): +10 trust points
+    *   Tier 1 (Patreon - email verified): +8 trust points
     *   Tier 2 (Human Passport): +5 trust points
+    *   Patreon with social connections (YouTube/Instagram/Google): +3 additional points
+    *   Patreon with active campaign (creator account): +2 additional points
     *   Multiple providers: additional +3 points
     *   Policy-driven (delegated to `TrustPolicyEngine`)
     *   **Code Location**: `packages/ove-risk/src/trust-policy.ts`
@@ -147,7 +166,8 @@ apps/
 │   ├── providers/
 │   │   ├── stripe.ts            # Stripe Identity integration
 │   │   ├── trinsic.ts           # Trinsic integration
-│   │   └── human-passport.ts    # Human Passport integration
+│   │   ├── human-passport.ts    # Human Passport integration
+│   │   └── patreon.ts           # Patreon identity extraction from Logto webhook
 │   ├── sessions/
 │   │   └── session-manager.ts   # Verification session tracking
 │   └── personas.ts              # Persona-VPC linking
@@ -179,12 +199,18 @@ apps/
 - Foundation for multi-persona identity
 - VPCs linked to specific personas
 
+### With EPIC 2 (Patreon-Gated Vaults)
+- Patreon identity extracted from Logto PostRegister webhook
+- Patreon VPC issued automatically when Patreon identity present
+- Patreon campaign data used for both vault access and identity verification
+- Social connections from Patreon enhance trust signals
+
 ---
 
 ## 🚀 Usage Example
 
 ```typescript
-// Identity verification flow
+// Identity verification flow (manual provider)
 const session = await identityService.createSession({
   provider: 'stripe',
   creatorDid: 'did:key:z6Mk...'
@@ -201,13 +227,23 @@ const vpc = await vpcBuilder.build({
   evidenceHash: hash(verification.evidence)
 });
 
+// Automatic Patreon verification from Logto webhook
+// (handled in Story 6.12)
+const patreonVpc = await patreonIdentityService.extractFromWebhook({
+  webhookPayload: logtoPostRegisterEvent,
+  creatorDid: creatorDid
+});
+// Issues VPC automatically if Patreon identity valid
+
 // Publish to vault
 await vaultManager.publishVPC(creatorDid, vpc);
 
 // Risk analysis now considers VPC
 const analysis = await riskAnalyzer.analyze(metadata, {
   subjectDid: creatorDid,
-  hasVPC: true  // Clears identity risk flags
+  hasVPC: true,  // Clears identity risk flags
+  vpcProviders: ['stripe', 'patreon'],  // Multiple providers boost trust
+  socialConnections: ['youtube', 'instagram', 'google']  // Additional trust signals
 });
 ```
 
@@ -219,4 +255,6 @@ const analysis = await riskAnalyzer.analyze(metadata, {
 - **Privacy**: Store verification evidence encrypted, only hash in VPC
 - **Provider Flexibility**: Support multiple providers, allow creators to choose
 - **Trust Policy**: Scoring delegated to `TrustPolicyEngine` (no hardcoded values)
+- **Patreon Integration**: Patreon identity verification happens automatically via Logto PostRegister webhook - no separate OAuth flow needed. Patreon accounts with verified email count as Tier 1 verification, providing +8 trust points plus additional boosts for social connections and active campaigns.
+- **Social Connections**: Patreon webhook includes social media connections (YouTube, Instagram, Google) which serve as additional trust signals and boost verification credibility.
 - **Future**: EPIC 13 will extend this with full persona DID system and relationship credentials

@@ -204,9 +204,10 @@ describe('AccessCredentialBuilder', () => {
       );
 
       expect(credential.proof).toBeDefined();
-      expect(credential.proof.type).toBe('PendingSignature');
-      expect(credential.proof.created).toBeDefined();
-      expect(credential.proof.created).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/);
+      const proof = credential.proof as { type: string; created: string };
+      expect(proof.type).toBe('PendingSignature');
+      expect(proof.created).toBeDefined();
+      expect(proof.created).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/);
     });
 
     it('should set proof created timestamp', () => {
@@ -220,9 +221,10 @@ describe('AccessCredentialBuilder', () => {
       );
       const afterCreation = new Date().toISOString();
 
-      expect(credential.proof.created).toBeDefined();
-      expect(credential.proof.created >= beforeCreation).toBe(true);
-      expect(credential.proof.created <= afterCreation).toBe(true);
+      const proof = credential.proof as { created: string };
+      expect(proof.created).toBeDefined();
+      expect(proof.created >= beforeCreation).toBe(true);
+      expect(proof.created <= afterCreation).toBe(true);
     });
 
     it('should handle empty roles array', () => {
@@ -357,5 +359,7 @@ describe('AccessCredentialBuilder', () => {
     });
   });
 });
+
+
 
 

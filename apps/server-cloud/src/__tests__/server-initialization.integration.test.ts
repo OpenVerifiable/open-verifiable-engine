@@ -197,7 +197,7 @@ describe('Server Initialization Integration Tests', () => {
       // Also verify we can list objects (even if empty)
       const listResult = await s3Client.send(new ListObjectsV2Command({ Bucket: testBucket }));
       expect(listResult).toBeDefined();
-    } catch (error: any) {
+    } catch (error: unknown) {
       throw new Error(`S3 bucket verification failed: ${error.message}`);
     }
   });

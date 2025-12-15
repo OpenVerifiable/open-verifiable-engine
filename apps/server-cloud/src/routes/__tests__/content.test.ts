@@ -26,7 +26,7 @@ describe('Content Routes', () => {
     app = Fastify();
     
     // Register swagger
-    await app.register(await import('@fastify/swagger'), {
+    await app.register((await import('@fastify/swagger')).default, {
       openapi: {
         info: {
           title: 'Test API',
@@ -110,14 +110,14 @@ describe('Content Routes', () => {
         },
       ];
 
-      vi.mocked(mockIndexService.queryContentRegistrations).mockResolvedValueOnce(
-        mockRegistrations as any
+      vi.mocked(mockIndexService.queryContentRegistrations!).mockResolvedValueOnce(
+        mockRegistrations as Array<Record<string, unknown>>
       );
 
       // Create a new app instance with auth hook before ready
       await app.close();
       app = Fastify();
-      await app.register(await import('@fastify/swagger'), {
+      await app.register((await import('@fastify/swagger')).default, {
         openapi: {
           info: {
             title: 'Test API',
@@ -127,10 +127,11 @@ describe('Content Routes', () => {
       });
 
       // Mock unifiedAuth to return auth context BEFORE registering routes
-      mockUnifiedAuth.mockResolvedValueOnce({
+      const { unifiedAuth } = await import('../../middleware/unified-auth.js');
+      vi.mocked(unifiedAuth).mockResolvedValueOnce({
         userId: testUserId,
         type: 'jwt',
-      } as any);
+      } as Partial<FastifyRequest & { auth?: { userId?: string; type?: string } }>);
 
       await registerContentRoutes(
         app,
@@ -179,13 +180,13 @@ describe('Content Routes', () => {
     });
 
     it('should handle pagination parameters', async () => {
-      const mockRegistrations: any[] = [];
-      vi.mocked(mockIndexService.queryContentRegistrations).mockResolvedValueOnce(mockRegistrations);
+      const mockRegistrations: Array<Record<string, unknown>> = [];
+      vi.mocked(mockIndexService.queryContentRegistrations!).mockResolvedValueOnce(mockRegistrations);
 
       // Create a new app instance with auth hook
       await app.close();
       app = Fastify();
-      await app.register(await import('@fastify/swagger'), {
+      await app.register((await import('@fastify/swagger')).default, {
         openapi: {
           info: {
             title: 'Test API',
@@ -199,7 +200,7 @@ describe('Content Routes', () => {
       vi.mocked(unifiedAuth).mockResolvedValueOnce({
         userId: testUserId,
         type: 'jwt',
-      } as any);
+      } as Partial<FastifyRequest & { auth?: { userId?: string; type?: string } }>);
 
       await registerContentRoutes(
         app,
@@ -222,12 +223,12 @@ describe('Content Routes', () => {
     });
 
     it('should return empty array when user has no content', async () => {
-      vi.mocked(mockIndexService.queryContentRegistrations).mockResolvedValueOnce([]);
+      vi.mocked(mockIndexService.queryContentRegistrations!).mockResolvedValueOnce([]);
 
       // Create a new app instance with auth hook
       await app.close();
       app = Fastify();
-      await app.register(await import('@fastify/swagger'), {
+      await app.register((await import('@fastify/swagger')).default, {
         openapi: {
           info: {
             title: 'Test API',
@@ -241,7 +242,7 @@ describe('Content Routes', () => {
       vi.mocked(unifiedAuth).mockResolvedValueOnce({
         userId: testUserId,
         type: 'jwt',
-      } as any);
+      } as Partial<FastifyRequest & { auth?: { userId?: string; type?: string } }>);
 
       await registerContentRoutes(
         app,
@@ -281,12 +282,12 @@ describe('Content Routes', () => {
 
     it('should handle errors gracefully', async () => {
       const error = new Error('Database connection failed');
-      vi.mocked(mockIndexService.queryContentRegistrations).mockRejectedValueOnce(error);
+      vi.mocked(mockIndexService.queryContentRegistrations!).mockRejectedValueOnce(error);
 
       // Create a new app instance with auth hook
       await app.close();
       app = Fastify();
-      await app.register(await import('@fastify/swagger'), {
+      await app.register((await import('@fastify/swagger')).default, {
         openapi: {
           info: {
             title: 'Test API',
@@ -300,7 +301,7 @@ describe('Content Routes', () => {
       vi.mocked(unifiedAuth).mockResolvedValueOnce({
         userId: testUserId,
         type: 'jwt',
-      } as any);
+      } as Partial<FastifyRequest & { auth?: { userId?: string; type?: string } }>);
 
       await registerContentRoutes(
         app,
@@ -324,7 +325,7 @@ describe('Content Routes', () => {
       // Create a new app instance with auth hook
       await app.close();
       app = Fastify();
-      await app.register(await import('@fastify/swagger'), {
+      await app.register((await import('@fastify/swagger')).default, {
         openapi: {
           info: {
             title: 'Test API',
@@ -338,7 +339,7 @@ describe('Content Routes', () => {
       vi.mocked(unifiedAuth).mockResolvedValueOnce({
         userId: testUserId,
         type: 'jwt',
-      } as any);
+      } as Partial<FastifyRequest & { auth?: { userId?: string; type?: string } }>);
 
       await registerContentRoutes(
         app,

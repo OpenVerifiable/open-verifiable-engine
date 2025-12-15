@@ -135,3 +135,4 @@ The nginx proxy is the most reliable solution.
 - [CORS Fix Implementation](./CORS_FIX_IMPLEMENTATION.md)
 - [CORS Testing Guide](./CORS_TESTING.md)
 
+

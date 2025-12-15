@@ -160,5 +160,9 @@ packages/ove-studio-client/
 - **DID-Linked Resources**: https://docs.cheqd.io/identity/guides/did-linked-resources
 - **Implementation**: `packages/ove-studio-client/src/index.ts`
 - **Tests**: `packages/ove-studio-client/src/__tests__/`
-- **Related ADRs**: ADR-012 (Federated Trust Network), ADR-016 (User-Defined Trust Registries), ADR-020 (Proof Anchoring via DLRs)
+- **Related ADRs**: 
+  - ADR-012 (Federated Trust Network)
+  - ADR-016 (User-Defined Trust Registries)
+  - ADR-020 (Proof Anchoring via DLRs)
+  - ADR-032 (OVE Node Architecture) - Studio Node sidecar pattern
 

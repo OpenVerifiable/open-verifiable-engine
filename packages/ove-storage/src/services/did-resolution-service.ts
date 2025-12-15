@@ -70,7 +70,7 @@ export class DIDResolutionService {
         };
       }
 
-      const body = await response.json();
+      const body = await response.json() as Record<string, unknown>;
       const didDocument = body.didDocument || body;
 
       // Validate that the resolved document has the correct ID
@@ -175,5 +175,7 @@ export class DIDResolutionService {
     return results;
   }
 }
+
+
 
 

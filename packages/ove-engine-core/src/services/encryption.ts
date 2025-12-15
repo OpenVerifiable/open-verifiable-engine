@@ -1,5 +1,5 @@
 import { randomBytes, createCipheriv, createDecipheriv } from 'crypto';
-import type { KeyManager } from '../../../../open-verifiable-id-sdk/src/core/key-management/manager.js';
+import type { KeyManager } from '@openverifiable/open-verifiable-id-sdk';
 // Note: SDK's crypto utilities use password-based encryption (PBKDF2), which is different
 // from this service's direct key approach. We keep the direct key approach for backward
 // compatibility, but align with SDK patterns where possible.
@@ -37,7 +37,7 @@ export interface EncryptedData {
 export class EncryptionService {
   private key: Buffer | null = null;
   private keyManager: KeyManager | null = null;
-  private keyAlias: string;
+  private keyAlias: string = DEFAULT_KEY_ALIAS;
 
   constructor(options?: {
     keyHex?: string;
@@ -64,6 +64,7 @@ export class EncryptionService {
     // Note: This uses direct key encryption (not password-based like SDK's crypto utilities)
     // This maintains backward compatibility with existing encrypted data
     this.key = keyHex ? Buffer.from(keyHex, 'hex') : randomBytes(32);
+    this.keyAlias = DEFAULT_KEY_ALIAS; // Set default for direct key mode
   }
 
   /**
@@ -76,7 +77,12 @@ export class EncryptionService {
 
     if (this.keyManager) {
       // Access VaultKeyManager's getSymmetricKey method via platform manager
-      const platformManager = (this.keyManager as any).platformManager;
+      // Note: platformManager is a private property, so we use type assertion
+      interface PlatformManagerWithSymmetricKey {
+        getSymmetricKey?: (alias: string) => Promise<Buffer>;
+      }
+      const keyManagerWithPlatform = this.keyManager as unknown as { platformManager?: PlatformManagerWithSymmetricKey };
+      const platformManager = keyManagerWithPlatform.platformManager;
       if (platformManager && typeof platformManager.getSymmetricKey === 'function') {
         return await platformManager.getSymmetricKey(this.keyAlias);
       }

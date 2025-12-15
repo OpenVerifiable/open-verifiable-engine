@@ -3,7 +3,7 @@ import type { PostgresAdapter } from '@ove/storage';
 import { unifiedAuth } from '../middleware/unified-auth.js';
 import { TenantMembershipBuilder } from '@ove/vc';
 import { CredentialAuditService } from '@ove/vc';
-import type { VeramoAgent } from '@veramo/core';
+import type { OpenVerifiableAgent } from '@openverifiable/open-verifiable-id-sdk';
 import type { DataSource } from 'typeorm';
 
 /**
@@ -16,7 +16,7 @@ import type { DataSource } from 'typeorm';
 export async function registerTenantMembershipRoutes(
   fastify: FastifyInstance,
   dbAdapter: PostgresAdapter,
-  veramoAgent: VeramoAgent,
+  veramoAgent: OpenVerifiableAgent,
   dbConnection: DataSource
 ) {
   // Use EXTERNAL_DB_ENCRYPTION_KEY or fall back to ENCRYPTION_KEY, or use dev default
@@ -26,7 +26,7 @@ export async function registerTenantMembershipRoutes(
   const apiKeyService = dbAdapter.getAPIKeyService(encryptionKey);
 
   const membershipBuilder = new TenantMembershipBuilder();
-  const auditService = new CredentialAuditService(veramoAgent, dbAdapter.getPool());
+  const auditService = new CredentialAuditService(veramoAgent as Record<string, unknown>, dbAdapter.getPool());
 
   /**
    * Issue Tenant Membership Credential
@@ -105,7 +105,7 @@ export async function registerTenantMembershipRoutes(
 
       // 2. Sign credential (using Veramo agent)
       // TODO: Use proper signer from engine
-      const signedCredential = await veramoAgent.createVerifiableCredential({
+      const signedCredential = await (veramoAgent as Record<string, unknown> & { createVerifiableCredential?: (args: Record<string, unknown>) => Promise<Record<string, unknown>> }).createVerifiableCredential?.({
         credential,
         proofFormat: 'jwt',
       });
@@ -127,7 +127,7 @@ export async function registerTenantMembershipRoutes(
       };
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Failed to issue credential';
-      fastify.log.error('Error issuing tenant membership credential:', error);
+      fastify.log.error({ err: error }, 'Error issuing tenant membership credential:');
       return reply.code(500).send({
         error: message,
         code: 'CREDENTIAL_ISSUE_ERROR'
@@ -179,7 +179,7 @@ export async function registerTenantMembershipRoutes(
 
     try {
       // Parse credential (JWT or JSON)
-      let parsedCredential: any;
+      let parsedCredential: Record<string, unknown>;
       try {
         parsedCredential = JSON.parse(credential);
       } catch {
@@ -191,15 +191,15 @@ export async function registerTenantMembershipRoutes(
       }
 
       // Verify credential signature
-      const verification = await veramoAgent.verifyCredential({
+      const verification = await (veramoAgent as Record<string, unknown> & { verifyCredential?: (args: Record<string, unknown>) => Promise<Record<string, unknown>> }).verifyCredential?.({
         credential: parsedCredential,
       });
 
-      if (!verification.verified) {
+      if (!verification.isValid) {
         return reply.code(403).send({
           verified: false,
           error: 'Credential signature invalid',
-          errors: verification.error,
+          errors: verification.validationErrors || [],
         });
       }
 
@@ -224,7 +224,7 @@ export async function registerTenantMembershipRoutes(
       };
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Verification failed';
-      fastify.log.error('Error verifying tenant membership:', error);
+      fastify.log.error({ err: error }, 'Error verifying tenant membership:');
       return reply.code(500).send({
         error: message,
         code: 'VERIFICATION_ERROR'
@@ -308,7 +308,7 @@ export async function registerTenantMembershipRoutes(
       };
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Revocation failed';
-      fastify.log.error('Error revoking tenant membership:', error);
+      fastify.log.error({ err: error }, 'Error revoking tenant membership:');
       return reply.code(500).send({
         error: message,
         code: 'REVOCATION_ERROR'

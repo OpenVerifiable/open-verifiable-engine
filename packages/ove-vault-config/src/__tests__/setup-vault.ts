@@ -5,7 +5,6 @@
  */
 
 import { execSync } from 'child_process';
-import { existsSync } from 'fs';
 
 const VAULT_CONTAINER_NAME = 'ove-vault-test';
 const VAULT_PORT = 8201; // Use different port to avoid conflicts
@@ -110,9 +109,11 @@ export async function startVault(): Promise<void> {
         { stdio: 'pipe' }
       );
       console.log('✅ KV engine enabled');
-    } catch (error: any) {
+    } catch (error: unknown) {
       // KV might already be enabled, that's okay
-      const output = error?.stdout?.toString() || '';
+      const output = error && typeof error === 'object' && 'stdout' in error
+        ? String((error as { stdout?: { toString?: () => string } }).stdout?.toString?.() || '')
+        : '';
       if (!output.includes('path is already in use')) {
         console.warn('⚠️  KV engine setup warning:', output);
       }
@@ -139,7 +140,7 @@ export function stopVault(): void {
   try {
     execSync(`docker stop ${VAULT_CONTAINER_NAME}`, { stdio: 'pipe' });
     console.log('✅ Vault test container stopped');
-  } catch (error) {
+  } catch {
     // Container might already be stopped (--rm flag removes it)
     console.log('ℹ️  Vault container already stopped or removed');
   }

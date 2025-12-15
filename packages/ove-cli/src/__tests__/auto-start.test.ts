@@ -19,7 +19,7 @@ describe('Auto-Start Functionality', () => {
       } as any);
 
       // Simulate starting backend
-      const backend = await execaMock('npm', ['run', 'dev'], {
+      const _backend = await execaMock('npm', ['run', 'dev'], {
         cwd: '/test/apps/server-cloud',
         stdio: 'pipe',
         detached: true
@@ -42,7 +42,7 @@ describe('Auto-Start Functionality', () => {
       } as any);
 
       // Simulate starting frontend
-      const frontend = await execaMock('npm', ['run', 'dev'], {
+      const _frontend = await execaMock('npm', ['run', 'dev'], {
         cwd: '/test/apps/put-web',
         stdio: 'pipe',
         detached: true

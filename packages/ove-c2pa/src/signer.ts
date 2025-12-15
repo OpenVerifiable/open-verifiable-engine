@@ -289,7 +289,7 @@ export class C2paSigner {
 
     // Verify format is set correctly (for debugging)
     const manifestDef = builder.getManifestDefinition();
-    const actualFormat = (manifestDef as any).format;
+    const actualFormat = (manifestDef as Record<string, unknown>).format;
     if (actualFormat !== finalMimeType) {
       console.warn(`⚠️ Format mismatch: expected ${finalMimeType}, got ${actualFormat || 'undefined'}`);
     }
@@ -464,7 +464,8 @@ export class C2paSigner {
     // c2pa-rs requires a ParentOf ingredient for Edit intent, which we always add
     // Format: "edit" (string), not { edit: {} } (object)
     if (ingredientAdded) {
-      builder.setIntent('edit' as any); // BuilderIntent type expects string "edit" for Edit intent
+      const editIntent = 'edit' as const;
+      builder.setIntent(editIntent); // BuilderIntent type expects string "edit" for Edit intent
       console.log(`✅ Set intent to Edit - c2pa-rs will automatically create c2pa.opened action with parent ingredient`);
     } else {
       // If no ingredients, manually add opened action
@@ -484,7 +485,7 @@ export class C2paSigner {
 
         // Try to use addTrustmarkSoftBinding if available (dynamic import check)
         try {
-          const trustmarkModule = await import('@contentauth/c2pa-node');
+          const trustmarkModule = await import('@contentauth/c2pa-node') as Record<string, unknown> & { addTrustmarkSoftBinding?: (builder: unknown, options: unknown) => void };
           if (typeof trustmarkModule.addTrustmarkSoftBinding === 'function') {
             trustmarkModule.addTrustmarkSoftBinding(builder, {
               watermarkId: watermarkIdBinary,

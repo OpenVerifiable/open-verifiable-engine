@@ -25,9 +25,11 @@ export function mnemonicToHex(mnemonic: string): string {
   }
   
   try {
-    // Convert mnemonic to entropy
+    // Convert mnemonic to entropy (returns hex string or Uint8Array depending on version)
     const entropy = mnemonicToEntropy(normalized, wordlist);
-    let privateKey = Buffer.from(entropy, 'hex');
+    // Handle both string and Uint8Array return types
+    const entropyHex = typeof entropy === 'string' ? entropy : Buffer.from(entropy).toString('hex');
+    let privateKey = Buffer.from(entropyHex, 'hex');
     
     // Handle both 12-word (16 bytes) and 24-word (32 bytes) mnemonics
     if (privateKey.length === 16) {

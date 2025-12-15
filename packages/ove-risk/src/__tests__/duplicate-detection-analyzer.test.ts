@@ -81,7 +81,7 @@ describe('DuplicateDetectionAnalyzer', () => {
           { hash: 'ingredient-hash-1' },
           { hash: 'ingredient-hash-2' }
         ]
-      } as any;
+      } as C2paManifestResult;
       const mockTrustStore = {
         getRecord: vi.fn()
           .mockResolvedValueOnce(null) // No exact match for assetHash
@@ -110,7 +110,7 @@ describe('DuplicateDetectionAnalyzer', () => {
       const c2paInfo: C2paManifestResult = {
         hasManifest: true,
         ingredients: [{ hash: 'ingredient-hash' }]
-      } as any;
+      } as C2paManifestResult;
       const mockTrustStore = {
         getRecord: vi.fn()
           .mockResolvedValueOnce({ assetHash: 'abc123', metadata: {} }) // Exact match
@@ -173,10 +173,11 @@ describe('DuplicateDetectionAnalyzer', () => {
 
       const duplicateFlag = result.flags.find(f => f.flagId === 'duplicate_detected');
       expect(duplicateFlag?.metadata?.evidence).toBeDefined();
-      expect(Array.isArray(duplicateFlag?.metadata?.evidence)).toBe(true);
-      expect(duplicateFlag?.metadata?.evidence.length).toBeGreaterThan(0);
+      const evidence = duplicateFlag?.metadata?.evidence as Array<{ type: string; referencedAsset?: string; matchType?: string }>;
+      expect(Array.isArray(evidence)).toBe(true);
+      expect(evidence.length).toBeGreaterThan(0);
       
-      const phashEvidence = duplicateFlag?.metadata?.evidence.find((e: any) => e.type === 'phash.similarity');
+      const phashEvidence = evidence.find((e) => e.type === 'phash.similarity');
       expect(phashEvidence).toBeDefined();
       expect(phashEvidence?.referencedAsset).toBe('match-1');
       expect(phashEvidence?.matchType).toBe('pHash');

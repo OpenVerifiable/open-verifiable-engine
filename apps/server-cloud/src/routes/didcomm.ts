@@ -5,8 +5,8 @@
  * and credential issuance
  */
 import type { FastifyInstance } from 'fastify';
-import type { Agent } from '@credo-ts/core';
-import { ConnectionsApi } from '@credo-ts/core';
+import type { Agent } from '@credo-ts/core/build/index.js';
+import { ConnectionsApi } from '@credo-ts/core/build/index.js';
 import { CredoConnectionManager } from '@openverifiable/open-verifiable-id-sdk';
 import type { Engine } from '@ove/engine-core';
 
@@ -70,7 +70,7 @@ export async function registerDIDCommRoutes(
   }, async (req, reply) => {
     try {
       const contentType = req.headers['content-type'];
-      let rawBody: any = req.body;
+      let rawBody: unknown = req.body;
 
       // Normalize Buffer → string
       if (Buffer.isBuffer(rawBody)) {
@@ -89,7 +89,7 @@ export async function registerDIDCommRoutes(
         `🔍 [DIDComm Debug] Content-Type: ${contentType}, Body Type: ${bodyType}, Preview: ${bodyPreview}`
       );
 
-      let messageToProcess: any;
+      let messageToProcess: Record<string, unknown> | undefined;
 
       if (typeof rawBody === 'string') {
         try {
@@ -159,7 +159,7 @@ export async function registerDIDCommRoutes(
 async function handleConnectionMessage(
   agent: Agent,
   connectionService: CredoConnectionManager,
-  message: any,
+  message: Record<string, unknown>,
   fastify: FastifyInstance
 ): Promise<void> {
   // Check if DIDExchange module is available
@@ -189,7 +189,7 @@ async function handleCredentialMessage(
   agent: Agent,
   connectionService: CredoConnectionManager,
   engine: Engine,
-  message: any,
+  message: Record<string, unknown>,
   fastify: FastifyInstance
 ): Promise<void> {
   // Check if IssueCredential module is available

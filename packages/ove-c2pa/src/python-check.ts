@@ -64,8 +64,8 @@ export async function checkPythonAndC2pie(
       result.error = `Python 3 is not available at "${resolvedPythonPath}". PDF signing will not be available.`;
       return result;
     }
-  } catch (error: any) {
-    result.error = `Failed to check Python availability: ${error.message}`;
+  } catch (error: unknown) {
+    result.error = `Failed to check Python availability: ${error instanceof Error ? error.message : String(error)}`;
     return result;
   }
 
@@ -78,8 +78,8 @@ export async function checkPythonAndC2pie(
       result.error = `c2pie Python library is not installed. PDF signing will not be available. Install with: pip install c2pie`;
       return result;
     }
-  } catch (error: any) {
-    result.error = `Failed to check c2pie installation: ${error.message}`;
+  } catch (error: unknown) {
+    result.error = `Failed to check c2pie installation: ${error instanceof Error ? error.message : String(error)}`;
     return result;
   }
 

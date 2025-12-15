@@ -7,14 +7,22 @@ import { randomUUID } from 'crypto';
  * Issues credentials that prove user membership in a tenant.
  * Privacy-preserving: Only includes minimal necessary claims.
  */
-export interface TenantMembershipCredential extends W3CVerifiableCredential {
+export interface TenantMembershipCredential {
+  '@context': string[];
+  id: string;
   type: ['VerifiableCredential', 'TenantMembershipCredential'];
+  issuer: string;
+  issuanceDate: string;
+  validFrom?: string;
+  validUntil?: string;
   credentialSubject: {
     id: string; // User DID
     tenantId: string;
     role: 'creator' | 'admin' | 'viewer';
     joinedAt: string;
   };
+  proof?: unknown;
+  [key: string]: unknown; // Allow additional properties for W3CVerifiableCredential compatibility
 }
 
 export class TenantMembershipBuilder {
@@ -44,6 +52,7 @@ export class TenantMembershipBuilder {
       type: ['VerifiableCredential', 'TenantMembershipCredential'],
       issuer: issuerDid,
       issuanceDate: new Date().toISOString(),
+      validFrom: new Date().toISOString(),
       credentialSubject: {
         id: userDid,
         tenantId,
@@ -54,10 +63,12 @@ export class TenantMembershipBuilder {
       proof: {
         type: 'PendingSignature',
         created: new Date().toISOString(),
-      } as any,
+      } as Record<string, unknown>,
     };
   }
 }
+
+
 
 
 

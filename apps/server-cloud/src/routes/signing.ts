@@ -17,7 +17,7 @@ export async function registerSigningRoutes(
   logtoIssuer?: string
 ) {
   // Get API key service for unifiedAuth (if needed)
-  let apiKeyService: any = undefined;
+  let apiKeyService: Record<string, unknown> | undefined = undefined;
   if (dbAdapter) {
     const encryptionKey = process.env.EXTERNAL_DB_ENCRYPTION_KEY || 
                          process.env.ENCRYPTION_KEY || 
@@ -176,7 +176,7 @@ export async function registerSigningRoutes(
               });
               
               // Set auth context manually
-              (request as any).auth = {
+              (request as FastifyRequest & { auth?: { userId?: string; tenantId?: string } }).auth = {
                 userId: payload.sub as string,
                 tenantId: (payload.tenant_id as string) || undefined,
                 scopes: (payload.scope as string)?.split(' ') || [],
@@ -204,7 +204,7 @@ export async function registerSigningRoutes(
     } = request.body as { 
         assetHash: string; 
         mimeType: string; 
-        manifest: any;
+        manifest: Record<string, unknown>;
         publish?: boolean;
     };
 
@@ -234,7 +234,7 @@ export async function registerSigningRoutes(
           });
           
           if (identitiesResponse.ok) {
-            const { verifiedIdentities } = await identitiesResponse.json();
+            const { verifiedIdentities } = await identitiesResponse.json() as { verifiedIdentities?: Array<Record<string, unknown>> };
             
             // Add identity assertion to manifest options
             // The assetHash will be set by AssetProcessor.prepareManifestOptions after computing the hash
@@ -253,7 +253,7 @@ export async function registerSigningRoutes(
             fastify.log.warn('Failed to fetch verified identities, proceeding without identity assertion');
             delete manifest.identityAssertion;
           }
-        } catch (error: any) {
+        } catch (error: unknown) {
           fastify.log.warn('Error fetching verified identities:', error);
           // Continue without identity assertion rather than failing
           delete manifest.identityAssertion;
@@ -295,7 +295,7 @@ export async function registerSigningRoutes(
         mimeType
       };
 
-    } catch (error: any) {
+    } catch (error: unknown) {
       request.log.error(error);
       return reply.status(500).send({ error: `Signing failed: ${error.message}` });
     }

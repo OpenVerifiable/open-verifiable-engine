@@ -18,6 +18,7 @@
     "@logto/react": "^4.0.9",
     "@mui/icons-material": "^7.3.5",
     "@mui/material": "^7.3.5",
+    "@openverifiable/open-verifiable-id-sdk": "0.0.5",
     "@ove/schemas": "workspace:*",
     "@veramo/core": "^6.0.0",
     "@veramo/core-types": "^6.0.0",

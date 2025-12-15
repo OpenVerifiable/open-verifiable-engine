@@ -94,7 +94,7 @@ export function createRateLimiter(config: RateLimiterConfig) {
     }
 
     // Attach velocity info to request for risk analyzer
-    (req as any).velocity = {
+    (req as FastifyRequest & { velocity?: { count: number; maxRequests: number; windowMs: number } }).velocity = {
       count,
       maxRequests,
       windowMs,
@@ -115,6 +115,8 @@ export const uploadRateLimiter = createRateLimiter({
     return (req.user?.entityId as string) || req.ip || 'unknown';
   }
 });
+
+
 
 
 

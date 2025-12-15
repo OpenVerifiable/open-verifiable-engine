@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { runInit } from '../commands/init.js';
-import { loadConfig, saveConfig, validateConfig, type OVEConfig } from '../config.js';
+import { loadConfig, saveConfig, type OVEConfig } from '../config.js';
 import { execa } from 'execa';
 
 // Mock execa

@@ -7,8 +7,14 @@ import { randomUUID } from 'crypto';
  * Issues credentials that grant access rights to a specific tenant.
  * Used for Epic 2/3: Access as Credential pattern.
  */
-export interface AccessCredential extends W3CVerifiableCredential {
+export interface AccessCredential {
+  '@context': string[];
+  id: string;
   type: ['VerifiableCredential', 'AccessCredential'];
+  issuer: string;
+  issuanceDate: string;
+  validFrom: string;
+  validUntil?: string;
   credentialSubject: {
     id: string; // User DID
     tenantId: string;
@@ -16,6 +22,8 @@ export interface AccessCredential extends W3CVerifiableCredential {
     capabilities: Array<'upload' | 'verify' | 'delete' | 'sign' | 'manage' | 'read'>;
     expiresAt?: string;
   };
+  proof?: unknown;
+  [key: string]: unknown; // Allow additional properties for W3CVerifiableCredential compatibility
 }
 
 export class AccessCredentialBuilder {
@@ -56,7 +64,7 @@ export class AccessCredentialBuilder {
       proof: {
         type: 'PendingSignature',
         created: new Date().toISOString(),
-      } as any,
+      } as Record<string, unknown>,
     };
   }
 }

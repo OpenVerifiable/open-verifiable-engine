@@ -50,21 +50,48 @@ export interface UploadResult {
  */
 export interface RiskFlag {
   /**
+   * Flag identifier
+   */
+  flagId: string;
+  /**
    * Risk severity level
    */
-  severity: "low" | "medium" | "high" | "critical";
+  severity: "low" | "medium" | "high" | "critical" | "warning" | "info" | "pass";
   /**
    * Risk category
    */
-  category: "editing" | "tool" | "signature" | "ingredient" | "validation";
+  category:
+    | "editing"
+    | "tool"
+    | "signature"
+    | "ingredient"
+    | "validation"
+    | "identity"
+    | "integrity"
+    | "provenance"
+    | "graph";
   /**
-   * Human-readable risk message
+   * Human-readable risk message (deprecated, use details instead)
    */
-  message: string;
+  message?: string;
   /**
    * Risk code identifier
    */
   code?: string;
+  /**
+   * Evidence metadata
+   */
+  metadata?: {
+    [k: string]: unknown;
+  };
+  /**
+   * Visibility scope of the risk flag
+   */
+  scope?: "public" | "private";
+  /**
+   * Detailed description of the risk flag
+   */
+  details?: string;
 }
 /**
  * Information about format support status

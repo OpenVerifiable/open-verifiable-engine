@@ -58,7 +58,7 @@ describe('Entity ID Derivation', () => {
 
     it('should use anonymous DID for unauthenticated users', () => {
       // Simulate the logic from upload/complete endpoint
-      const auth = null;
+      const auth: { userId?: string } | null = null as { userId?: string } | null;
       let resolvedEntityId: string;
       
       if (auth?.userId) {
@@ -75,7 +75,7 @@ describe('Entity ID Derivation', () => {
       const providedEntityId = 'did:key:zCustom123';
       
       // Simulate the logic from upload/complete endpoint
-      const auth = null;
+      const auth: { userId?: string } | null = null as { userId?: string } | null;
       const entityId = providedEntityId;
       let resolvedEntityId: string;
       

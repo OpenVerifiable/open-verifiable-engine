@@ -17,8 +17,8 @@ await initializeConfig();
 console.log('✅ Configuration manager initialized');
 
 // Helper to get config with fallback (for backward compatibility during migration)
-async function cfg(key: string, defaultValue?: string): Promise<string> {
-  const value = await getConfig(key, defaultValue, false);
+async function cfg(key: string, defaultValue?: string, secret?: boolean): Promise<string> {
+  const value = await getConfig(key, defaultValue, secret || false);
   // Also set in process.env for libraries that expect it
   if (value) {
     process.env[key] = value;
@@ -82,11 +82,11 @@ async function getNgrokAuthtoken(): Promise<string | null> {
 // 1. Not in production mode
 // 2. NGROK_AUTO_START is not explicitly set to 'false'
 // 3. OVE_PUBLIC_ENDPOINT is not set OR NGROK_FORCE_START is 'true'
-let ngrokTunnel: any = null;
-let ngrokFrontendTunnel: any = null;
-let ngrokS3Tunnel: any = null;
-let ngrokLogtoTunnel: any = null;
-let ngrokStudioTunnel: any = null;
+let ngrokTunnel: unknown = null;
+let ngrokFrontendTunnel: unknown = null;
+let ngrokS3Tunnel: unknown = null;
+let ngrokLogtoTunnel: unknown = null;
+let ngrokStudioTunnel: unknown = null;
 const nodeEnv = await cfg(ConfigKeys.NODE_ENV, 'development');
 const publicEndpoint = await cfg(ConfigKeys.OVE_PUBLIC_ENDPOINT, '');
 const ngrokAutoStart = await cfg('NGROK_AUTO_START', 'true');
@@ -135,7 +135,7 @@ if (shouldStartNgrok) {
     // Start backend tunnel (port 3000)
     try {
       console.log('   🔌 Starting backend tunnel (port 3000)...');
-      const backendOptions: any = { 
+      const backendOptions: Record<string, unknown> = { 
         addr: 3000,
         authtoken: authtoken,
       };
@@ -151,7 +151,7 @@ if (shouldStartNgrok) {
       const backendUrl = ngrokTunnel.url();
       process.env.OVE_PUBLIC_ENDPOINT = backendUrl;
       console.log(`   ✅ Backend tunnel: ${backendUrl}`);
-    } catch (backendError: any) {
+    } catch (backendError: unknown) {
       console.error('   ❌ Failed to start backend tunnel:', backendError?.message || backendError);
       throw backendError;
     }
@@ -161,7 +161,7 @@ if (shouldStartNgrok) {
     if (tunnelFrontend !== 'false') {
       try {
         console.log('   🔌 Starting frontend tunnel (port 5173)...');
-        const frontendOptions: any = { 
+        const frontendOptions: Record<string, unknown> = { 
           addr: 5173,
           authtoken: authtoken,
         };
@@ -215,7 +215,7 @@ if (shouldStartNgrok) {
         } catch (err) {
           console.warn('   ⚠️  Could not write frontend .env.local:', err);
         }
-      } catch (frontendError: any) {
+      } catch (frontendError: unknown) {
         // Frontend tunnel failure is not critical - log and continue
         console.warn('   ⚠️  Failed to start frontend tunnel:', frontendError?.message || frontendError);
         console.warn('   💡 Frontend will only be accessible on localhost:5173');
@@ -290,7 +290,7 @@ if (shouldStartNgrok) {
     if (tunnelS3 !== 'false') {
       try {
         console.log('   🔌 Starting S3/SeaweedFS tunnel (port 8333)...');
-        const s3Options: any = {
+        const s3Options: Record<string, unknown> = {
           addr: 8333,  // Direct S3 port
           authtoken: authtoken,
         };
@@ -319,7 +319,7 @@ if (shouldStartNgrok) {
         console.log(`   📝 OVE_S3_ENDPOINT set to: ${s3Url}`);
         console.log(`   ⚠️  IMPORTANT: If CORS errors persist, ensure SeaweedFS CORS is configured`);
         console.log(`      (via -allowedOrigins flag or S3 API PutBucketCorsCommand)`);
-      } catch (s3Error: any) {
+      } catch (s3Error: unknown) {
         console.warn('   ⚠️  Failed to start S3 tunnel:', s3Error?.message || s3Error);
         console.warn('   💡 S3 will use localhost:8333 (may not work through ngrok)');
       }
@@ -330,7 +330,7 @@ if (shouldStartNgrok) {
     if (tunnelLogto !== 'false') {
       try {
         console.log('   🔌 Starting Logto OIDC tunnel (port 3001)...');
-        const logtoOptions: any = {
+        const logtoOptions: Record<string, unknown> = {
           addr: 3001,
           authtoken: authtoken,
         };
@@ -363,7 +363,7 @@ if (shouldStartNgrok) {
         } catch (err) {
           console.warn('   ⚠️  Could not write Logto URL to frontend .env.local:', err);
         }
-      } catch (logtoError: any) {
+      } catch (logtoError: unknown) {
         console.warn('   ⚠️  Failed to start Logto tunnel:', logtoError?.message || logtoError);
         console.warn('   💡 Logto will use localhost:3001 (may not work through ngrok)');
       }
@@ -374,7 +374,7 @@ if (shouldStartNgrok) {
     if (tunnelStudio !== 'false') {
       try {
         console.log('   🔌 Starting Cheqd Studio tunnel (port 3003)...');
-        const studioOptions: any = {
+        const studioOptions: Record<string, unknown> = {
           addr: 3003,
           authtoken: authtoken,
         };
@@ -390,7 +390,7 @@ if (shouldStartNgrok) {
         process.env.CHEQD_STUDIO_URL = studioUrl;
         console.log(`   ✅ Cheqd Studio tunnel: ${studioUrl}`);
         console.log(`   📝 CHEQD_STUDIO_URL set to: ${studioUrl}`);
-      } catch (studioError: any) {
+      } catch (studioError: unknown) {
         console.warn('   ⚠️  Failed to start Studio tunnel:', studioError?.message || studioError);
         console.warn('   💡 Studio will use localhost:3003 (may not work through ngrok)');
       }
@@ -422,7 +422,7 @@ if (shouldStartNgrok) {
     console.log(`   ⚠️  IMPORTANT: Free ngrok accounts show a browser warning page.`);
     console.log(`   ⚠️  Clients must add header: 'ngrok-skip-browser-warning': 'true'`);
     console.log(`   📚 Public API Docs: ${backendUrl}/docs`);
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('❌ Failed to start ngrok:', error?.message || error);
     
     // Provide specific guidance for existing tunnel error
@@ -732,7 +732,7 @@ await dbConnection.initialize();
  * 
  * NOTE: This function must be defined BEFORE it's used (before Engine creation)
  */
-async function getIssuerDid(serviceDid: string, logger: any): Promise<string> {
+async function getIssuerDid(serviceDid: string, logger: { info?: (msg: string) => void; warn?: (msg: string) => void }): Promise<string> {
   // Check .ove-config.json at engine root
   const engineRoot = resolve(__dirname, '../../../');
   const configPath = join(engineRoot, '.ove-config.json');
@@ -798,7 +798,7 @@ async function getIssuerDid(serviceDid: string, logger: any): Promise<string> {
 
     // Initialize Credo agent for VP-based API keys (if configured)
     let vpVerifier: import('@openverifiable/open-verifiable-id-sdk').CredoIssuer | undefined;
-    let credoAgent: any | undefined; // Use 'any' or correct type if imported
+    let credoAgent: Record<string, unknown> | undefined;
     const kmsSecretKey = await cfg(ConfigKeys.OVE_KMS_SECRET_KEY, '') || await cfg(ConfigKeys.ENCRYPTION_KEY, '', true) || '';
     const apiKeyCredDefId = await cfg(ConfigKeys.API_KEY_CRED_DEF_ID, '');
 
@@ -814,7 +814,7 @@ async function getIssuerDid(serviceDid: string, logger: any): Promise<string> {
           walletId: 'ove_wallet_sqlite',
           label: credoEngineName,
           endpoint: finalPublicEndpoint,
-        } as any); // Cast to any to bypass strict type check if interface requires dbConnection (it shouldn't)
+        } as Record<string, unknown>);
         
         // Initialize VP verifier if we have cred def ID
         if (apiKeyCredDefId) {
@@ -923,7 +923,7 @@ await registerTrustFrameworkRoutes(fastify, db);
 
 // Register tenant membership routes
 import { registerTenantMembershipRoutes } from './routes/tenant-membership.js';
-await registerTenantMembershipRoutes(fastify, db, veramoAgent, dbConnection);
+await registerTenantMembershipRoutes(fastify, db, veramoAgent as Record<string, unknown>, dbConnection);
 
 // Register branding routes
 import { registerBrandingRoutes } from './routes/branding.js';
@@ -945,8 +945,7 @@ await schemaRegistry.loadSchemas();
 await registerSchemaRoutes(fastify, schemaRegistry);
 
 // Initialize and register registry management routes
-const registryService = new RegistryService(db.getPool());
-await registerRegistryRoutes(fastify, registryService);
+// RegistryService requires studioClient, so we'll initialize it after studioClient is created
 
 // Initialize duplicate detection services
 const indexService = new IndexService(db.getPool());
@@ -1027,26 +1026,96 @@ if (studioUrl) {
   const studioTokenEndpoint = await cfg(ConfigKeys.CHEQD_STUDIO_TOKEN_ENDPOINT, '');
   const studioClientId = await cfg(ConfigKeys.CHEQD_STUDIO_CLIENT_ID, '', true);
   const studioClientSecret = await cfg(ConfigKeys.CHEQD_STUDIO_CLIENT_SECRET, '', true);
+  // Get Logto M2M credentials for Studio authentication
+  let logtoEndpoint = await cfg(ConfigKeys.LOGTO_ENDPOINT, "");
+  if (logtoEndpoint && !logtoEndpoint.includes("://")) {
+    logtoEndpoint = `http://${logtoEndpoint}`;
+  }
+  const isInDocker = existsSync("/.dockerenv") || 
+                    (existsSync("/proc/self/cgroup") && 
+                     readFileSync("/proc/self/cgroup", "utf-8").includes("docker"));
+  if (logtoEndpoint && logtoEndpoint.includes("localhost") && !isInDocker) {
+    if (process.env.DOCKER_ENV === "true" || process.env.IS_DOCKER === "true") {
+      logtoEndpoint = logtoEndpoint.replace("localhost", "logto");
+    }
+  }
   
-  studioClient = new CheqdStudioClient({ 
-    baseUrl: studioUrl,
-    apiKey: studioApiKey,
-    customerId: studioCustomerId, // Customer ID from Vault/env (can be overridden per-request)
-    accessToken: studioAccessToken, // Optional: Bearer token
-    getAccessToken: studioTokenEndpoint ? async () => {
-      // If token endpoint is configured, fetch token dynamically
+  let logtoStudioM2mAppId = await cfg(ConfigKeys.LOGTO_STUDIO_M2M_APP_ID, "", true);
+  let logtoStudioM2mAppSecret = await cfg(ConfigKeys.LOGTO_STUDIO_M2M_APP_SECRET, "", true);
+  if (!logtoStudioM2mAppId) {
+    logtoStudioM2mAppId = await cfg("LOGTO_M2M_APP_ID", "", true);
+  }
+  if (!logtoStudioM2mAppSecret) {
+    logtoStudioM2mAppSecret = await cfg("LOGTO_M2M_APP_SECRET", "", true);
+  }
+  const logtoStudioResourceUrl = await cfg(ConfigKeys.LOGTO_STUDIO_RESOURCE_URL, studioUrl);
+  
+  // Determine token source (priority: static token > Logto M2M > custom endpoint > API key)
+  let getAccessTokenFn: (() => Promise<string>) | undefined;
+  
+  if (studioAccessToken) {
+    fastify.log.info("  Using static access token for Studio");
+  } else if (logtoEndpoint && logtoStudioM2mAppId && logtoStudioM2mAppSecret) {
+    getAccessTokenFn = async () => {
+      try {
+        const tokenUrl = `${logtoEndpoint}/oidc/token`;
+        fastify.log.debug(`Fetching M2M token from Logto: ${tokenUrl}`);
+        const response = await fetch(tokenUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          body: new URLSearchParams({
+            grant_type: "client_credentials",
+            client_id: logtoStudioM2mAppId,
+            client_secret: logtoStudioM2mAppSecret,
+            resource: logtoStudioResourceUrl,
+            scope: "all",
+          })
+        });
+        if (!response.ok) {
+          const errorText = await response.text();
+          fastify.log.error(`Logto M2M token request failed: ${response.status} ${errorText}`);
+          throw new Error(`Failed to get M2M token from Logto: ${response.status} ${errorText}`);
+        }
+        const data = await response.json() as Record<string, unknown>;
+        if (!data.access_token) {
+          fastify.log.error(`No access_token in Logto response: ${JSON.stringify(data)}`);
+          throw new Error("No access_token in Logto M2M response");
+        }
+        fastify.log.debug("✅ M2M token obtained from Logto");
+        return data.access_token;
+      } catch (error) {
+        fastify.log.error(`Failed to fetch M2M token from Logto: ${error instanceof Error ? error.message : String(error)}`);
+        throw error;
+      }
+    };
+    fastify.log.info(`  Using Logto M2M token for Studio authentication (resource: ${logtoStudioResourceUrl})`);
+  } else if (studioTokenEndpoint && studioClientId && studioClientSecret) {
+    getAccessTokenFn = async () => {
       const response = await fetch(studioTokenEndpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
         body: new URLSearchParams({
-          grant_type: 'client_credentials',
-          client_id: studioClientId || '',
-          client_secret: studioClientSecret || ''
+          grant_type: "client_credentials",
+          client_id: studioClientId || "",
+          client_secret: studioClientSecret || ""
         })
       });
-      const data = await response.json();
-      return data.access_token;
-    } : undefined
+      const data = await response.json() as Record<string, unknown>;
+      return data.access_token as string;
+    };
+    fastify.log.info("  Using custom token endpoint for Studio authentication");
+  } else if (studioApiKey) {
+    fastify.log.info("  Using API key for Studio authentication (fallback)");
+  } else {
+    fastify.log.warn("  ⚠️ No Studio authentication configured - requests may fail");
+  }
+  
+  studioClient = new CheqdStudioClient({
+    baseUrl: studioUrl,
+    apiKey: studioApiKey,
+    customerId: studioCustomerId,
+    accessToken: studioAccessToken,
+    getAccessToken: getAccessTokenFn
   });
   fastify.log.info(`✅ Cheqd Studio Client initialized: ${studioUrl}`);
   if (studioCustomerId) {
@@ -1056,6 +1125,15 @@ if (studioUrl) {
   fastify.log.warn('⚠️ Cheqd Studio not found, anchoring features disabled');
   fastify.log.info('💡 To enable Studio: set CHEQD_STUDIO_URL or ensure Studio is running in dev cluster');
 }
+
+// Initialize and register registry management routes (requires studioClient)
+if (studioClient) {
+  const registryService = new RegistryService(studioClient);
+  await registerRegistryRoutes(fastify, registryService);
+} else {
+  fastify.log.warn('⚠️ Registry management routes disabled - Studio client not available');
+}
+
 // Get issuer DID for anchoring (prioritizes ove-init config, then Vault/env, then serviceDid)
 const issuerDid = await getIssuerDid(serviceDid, fastify.log);
 
@@ -1079,8 +1157,8 @@ import { setupConnectionListeners } from './services/autonomous-agent.js';
 let connectionService: CredoConnectionManager | null = null;
 if (credoAgent) {
   // Debug: Log agent identity and modules at service creation time
-  const agentModules = (credoAgent as any).modules;
-  const agentId = (credoAgent as any).config?.label || 'unknown';
+  const agentModules = (credoAgent as Record<string, unknown> & { modules?: Record<string, unknown> }).modules;
+  const agentId = (credoAgent as Record<string, unknown> & { config?: { label?: string } }).config?.label || 'unknown';
   fastify.log.info(`🔍 [Server] Creating CredoConnectionManager with agent ID: ${agentId}`);
   fastify.log.info(`🔍 [Server] Agent modules at service creation: ${agentModules ? Object.keys(agentModules).join(', ') : 'none'}`);
   
@@ -1946,7 +2024,7 @@ fastify.post('/didcomm', {
       fastify.log.info(`🔄 [DIDComm] Routing to Credo agent: ${messageType}`);
       
       // Hand off to Credo for Aries protocol handling
-      let messageToProcess: any = req.body;
+      let messageToProcess: unknown = req.body;
       
       // Normalize Buffer → string
       if (Buffer.isBuffer(messageToProcess)) {
@@ -2113,7 +2191,7 @@ fastify.get('/didcomm/peers', {
 
 // Credential Offer Storage (temporary in-memory store)
 // In production, use Redis or database with TTL
-const credentialOffers = new Map<string, { offer: any; expiresAt: number }>();
+const credentialOffers = new Map<string, { offer: Record<string, unknown>; expiresAt: number }>();
 const OFFER_TTL = 24 * 60 * 60 * 1000; // 24 hours
 
 // POST /credential-offers - Store a credential offer and get a short ID
@@ -2139,10 +2217,10 @@ fastify.post('/credential-offers', {
     }
   }
 }, async (req, reply) => {
-  const { offer } = req.body as { offer: any };
+  const { offer } = req.body as { offer: Record<string, unknown> };
   
   // Convert offer to plain JSON object for proper serialization
-  let offerPlain: any;
+  let offerPlain: Record<string, unknown>;
   try {
     // If it's already a plain object, use it; otherwise convert
     if (offer && typeof offer === 'object' && offer.constructor === Object) {
@@ -2256,7 +2334,7 @@ fastify.get('/credential-offers/:id', {
   
   if (!offer) {
     fastify.log.error('Credential offer is null or undefined');
-    return reply.code(500 as any).send({ error: 'Credential offer data is missing' });
+    return reply.code(500).send({ error: 'Credential offer data is missing' });
   }
   
   // Verify it can be serialized
@@ -2265,7 +2343,7 @@ fastify.get('/credential-offers/:id', {
     fastify.log.info(`Serialized offer length: ${serialized.length}`);
   } catch (e) {
     fastify.log.error({ err: e }, 'Failed to serialize credential offer');
-    return reply.code(500 as any).send({ error: 'Failed to serialize credential offer' });
+    return reply.code(500).send({ error: 'Failed to serialize credential offer' });
   }
   
   // Return the offer - wallets expect this format

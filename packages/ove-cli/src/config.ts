@@ -13,6 +13,12 @@ export interface OVEConfig {
   engineName?: string;
   initialized: boolean;
   lastReset?: string;
+  stripeSecretKey?: string;
+  stripeWebhookSecret?: string;
+  sendGridApiKey?: string;
+  sendGridFromEmail?: string;
+  ngrokAuthtoken?: string;
+  ngrokDomain?: string;
 }
 
 export const DEFAULT_CONFIG: OVEConfig = {

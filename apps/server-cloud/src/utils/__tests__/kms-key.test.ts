@@ -161,6 +161,7 @@ describe('KMS Key Utils', () => {
 
       // Verify file exists and check permissions (on Unix systems)
       expect(existsSync(testKeyPath)).toBe(true);
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
       const stats = require('fs').statSync(testKeyPath);
       // File mode is platform-specific, but we can verify the file exists
       expect(stats.isFile()).toBe(true);

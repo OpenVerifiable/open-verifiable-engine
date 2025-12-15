@@ -54,7 +54,7 @@ describe('Credential Audit Cache', () => {
         ORDER BY ordinal_position
       `);
 
-      const columns = result.rows.map((r: any) => r.column_name);
+      const columns = result.rows.map((r: Record<string, unknown>) => r.column_name as string);
       
       // Should only have pointer fields, not credential data
       expect(columns).toContain('audit_hash');
@@ -93,7 +93,7 @@ describe('Credential Audit Cache', () => {
         ORDER BY ordinal_position
       `);
 
-      const pkColumns = pkResult.rows.map((r: any) => r.column_name);
+      const pkColumns = pkResult.rows.map((r: Record<string, unknown>) => r.column_name as string);
       expect(pkColumns).toEqual(['audit_hash', 'issuer_did']);
     });
 
@@ -106,7 +106,7 @@ describe('Credential Audit Cache', () => {
         WHERE tablename = 'credential_audit_cache'
       `);
 
-      const indexes = result.rows.map((r: any) => r.indexname);
+      const indexes = result.rows.map((r: Record<string, unknown>) => r.indexname as string);
       
       expect(indexes.some((idx: string) => idx.includes('audit_hash'))).toBe(true);
       expect(indexes.some((idx: string) => idx.includes('issuer_did'))).toBe(true);
@@ -148,7 +148,7 @@ describe('Credential Audit Cache', () => {
         WHERE table_name = 'credential_audit_cache'
       `);
       
-      const columnNames = allColumns.rows.map((r: any) => r.column_name);
+      const columnNames = allColumns.rows.map((r: Record<string, unknown>) => r.column_name as string);
       expect(columnNames).not.toContain('credential_data');
       expect(columnNames).not.toContain('user_id');
     });
@@ -269,6 +269,8 @@ describe('Credential Audit Cache', () => {
     });
   });
 });
+
+
 
 
 

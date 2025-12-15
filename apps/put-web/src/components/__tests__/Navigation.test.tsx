@@ -37,7 +37,7 @@ describe('Navigation', () => {
         getIdTokenClaims: vi.fn(),
         isLoading: false,
         error: undefined,
-      } as any);
+      } as Partial<typeof useLogto>);
 
       renderWithProviders(<Navigation />);
 
@@ -54,7 +54,7 @@ describe('Navigation', () => {
         getIdTokenClaims: vi.fn(),
         isLoading: false,
         error: undefined,
-      } as any);
+      } as Partial<typeof useLogto>);
 
       renderWithProviders(<Navigation />, ['/']);
 
@@ -73,7 +73,7 @@ describe('Navigation', () => {
         getIdTokenClaims: vi.fn(),
         isLoading: false,
         error: undefined,
-      } as any);
+      } as Partial<typeof useLogto>);
 
       renderWithProviders(<Navigation />, ['/verify']);
 
@@ -93,7 +93,7 @@ describe('Navigation', () => {
         getIdTokenClaims: vi.fn(),
         isLoading: false,
         error: undefined,
-      } as any);
+      } as Partial<typeof useLogto>);
 
       renderWithProviders(<Navigation />);
 
@@ -109,7 +109,7 @@ describe('Navigation', () => {
         getIdTokenClaims: vi.fn(),
         isLoading: false,
         error: undefined,
-      } as any);
+      } as Partial<typeof useLogto>);
 
       renderWithProviders(<Navigation />);
 
@@ -127,7 +127,7 @@ describe('Navigation', () => {
         getIdTokenClaims: vi.fn(),
         isLoading: false,
         error: undefined,
-      } as any);
+      } as Partial<typeof useLogto>);
 
       renderWithProviders(<Navigation />, ['/my-content']);
 
@@ -145,7 +145,7 @@ describe('Navigation', () => {
         getIdTokenClaims: vi.fn(),
         isLoading: false,
         error: undefined,
-      } as any);
+      } as Partial<typeof useLogto>);
 
       renderWithProviders(<Navigation />, ['/']);
 
@@ -154,4 +154,6 @@ describe('Navigation', () => {
     });
   });
 });
+
+
 

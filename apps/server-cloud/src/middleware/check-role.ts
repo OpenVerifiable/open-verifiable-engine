@@ -6,7 +6,7 @@ import type { FastifyRequest, FastifyReply } from 'fastify';
  */
 export function checkRole(requiredRole: string) {
   return async (request: FastifyRequest, reply: FastifyReply) => {
-    const auth = (request as any).auth;
+    const auth = (request as FastifyRequest & { auth?: { userId?: string; roles?: string[] } }).auth;
     
     if (!auth || !auth.userId) {
       return reply.code(401).send({
@@ -17,7 +17,7 @@ export function checkRole(requiredRole: string) {
 
     // Check if user has the required role
     // Logto includes roles in the token claims
-    const userRoles = (auth as any).roles || [];
+    const userRoles = auth.roles || [];
     
     if (!userRoles.includes(requiredRole)) {
       return reply.code(403).send({
@@ -27,4 +27,6 @@ export function checkRole(requiredRole: string) {
     }
   };
 }
+
+
 

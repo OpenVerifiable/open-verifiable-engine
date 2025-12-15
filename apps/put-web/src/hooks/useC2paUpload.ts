@@ -10,8 +10,8 @@ export interface C2paUploadData {
   hasManifest: boolean;
   c2paHash?: string;
   signer?: string;
-  manifest?: any;
-  provenance?: any;
+  manifest?: Record<string, unknown>;
+  provenance?: Record<string, unknown>;
   isLoading: boolean;
 }
 
@@ -40,9 +40,9 @@ const getC2pa = async () => {
 };
 
 export function useC2paUpload(file: File | null): C2paUploadData {
-  const [provenance, setProvenance] = useState<any>(undefined);
+  const [provenance, setProvenance] = useState<Record<string, unknown> | undefined>(undefined);
   const [isLoading, setIsLoading] = useState(false);
-  const readerRef = useRef<any>(null);
+  const readerRef = useRef<unknown>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -93,7 +93,7 @@ export function useC2paUpload(file: File | null): C2paUploadData {
           if (readerTimeoutId) clearTimeout(readerTimeoutId);
           const readerTime = Date.now() - readerStartTime;
           console.log(`📄 [C2PA] Reader created in ${readerTime}ms`);
-        } catch (readerError: any) {
+        } catch (readerError: unknown) {
           // Clear timeout
           if (readerTimeoutId) clearTimeout(readerTimeoutId);
           if (readerError.message?.includes('timeout')) {
@@ -138,7 +138,7 @@ export function useC2paUpload(file: File | null): C2paUploadData {
           if (timeoutId) clearTimeout(timeoutId);
           const manifestStoreTime = Date.now() - manifestStoreStartTime;
           console.log(`📄 [C2PA] Manifest store fetched in ${manifestStoreTime}ms`);
-        } catch (timeoutError: any) {
+        } catch (timeoutError: unknown) {
           // Clear timeout
           if (timeoutId) clearTimeout(timeoutId);
           if (timeoutError.message?.includes('timeout')) {
@@ -174,7 +174,7 @@ export function useC2paUpload(file: File | null): C2paUploadData {
           validationStatus: manifestStore?.validationStatus,
           validationResults: manifestStore?.validationResults,
         });
-      } catch (error: any) {
+      } catch (error: unknown) {
         if (cancelled) {
           console.log(`📄 [C2PA] Operation was cancelled, skipping error handling`);
           return;
@@ -256,7 +256,7 @@ export function useC2paUpload(file: File | null): C2paUploadData {
         : [];
     
     if (assertionsArray.length > 0) {
-      const hashAssertion = assertionsArray.find((a: any) => 
+      const hashAssertion = assertionsArray.find((a: Record<string, unknown>) => 
         a?.label === 'c2pa.hash.data' || a?.label === 'c2pa.hash.bmff.v3'
       );
       

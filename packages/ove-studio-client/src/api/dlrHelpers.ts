@@ -24,7 +24,7 @@ export interface DLRPublishResult {
 
 export interface DLRVerifyResult {
   success: boolean;
-  resource?: any;
+  resource?: Record<string, unknown>;
   error?: string;
 }
 
@@ -41,7 +41,7 @@ export async function publishResource(
   try {
     // Convert data to base64 if it's an ArrayBuffer
     let encodedData: string;
-    let encoding: 'base64' | 'hex' = 'base64';
+    const encoding: 'base64' | 'hex' = 'base64';
     
     if (data instanceof ArrayBuffer) {
       const bytes = new Uint8Array(data);
@@ -184,7 +184,7 @@ export async function publishBulkResources(
     const bulkData = await Promise.all(
       resources.map(async (resource) => {
         let encodedData: string;
-        let encoding: 'base64' | 'hex' = 'base64';
+        const encoding: 'base64' | 'hex' = 'base64';
         
         if (resource.data instanceof ArrayBuffer) {
           const bytes = new Uint8Array(resource.data);

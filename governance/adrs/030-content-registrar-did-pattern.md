@@ -247,3 +247,5 @@ async function queryContentRegistrations(
 **This ADR establishes the Content Registrar DID Pattern that enables decentralized, verifiable discovery of Content Registration credentials for duplicate detection.**
 
 
+
+

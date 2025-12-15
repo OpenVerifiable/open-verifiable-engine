@@ -392,9 +392,10 @@ describe('OCAOverlayEngine', () => {
 
     it('should handle schema without $id', () => {
       const schemaWithoutId = { ...baseSchema };
-      delete schemaWithoutId.$id;
+      // $id is optional in the schema type, so we can omit it
+      const { $id, ...schemaWithoutIdField } = schemaWithoutId;
 
-      const result = engine.applyOverlays(schemaWithoutId, mockOCABundle, defaultContext);
+      const result = engine.applyOverlays(schemaWithoutIdField, mockOCABundle, defaultContext);
 
       expect(result).toBeDefined();
       expect(result.transformedSchema).toEqual(schemaWithoutId);

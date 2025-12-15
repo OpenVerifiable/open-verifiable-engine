@@ -121,7 +121,8 @@ export class PresentationHandler {
           // JWT - would need to decode to check type
           return false;
         }
-        return vc.type?.some(type => 
+        const types = Array.isArray(vc.type) ? vc.type : (vc.type ? [vc.type] : []);
+        return types.some((type: string) => 
           type === reqCred.credentialType || 
           (typeof type === 'string' && type.includes(reqCred.credentialType))
         );
@@ -161,8 +162,9 @@ export class PresentationHandler {
 
           const valid = this.evaluatePredicate(value, predicate.operator, predicate.value);
           if (!valid) {
-            result[credentialType]._predicateErrors = result[credentialType]._predicateErrors || [];
-            result[credentialType]._predicateErrors.push(
+            const credResult = result[credentialType] as Record<string, unknown>;
+            credResult._predicateErrors = (credResult._predicateErrors as string[] || []) as string[];
+            (credResult._predicateErrors as string[]).push(
               `Predicate failed: ${predicate.attribute} ${predicate.operator} ${predicate.value}`
             );
           }
@@ -215,8 +217,9 @@ export class PresentationHandler {
       if (typeof vc === 'string') {
         return false; // Skip JWT strings for now
       }
-      return requiredCredentialTypes.some(type => 
-        vc.type?.some(t => t === type || (typeof t === 'string' && t.includes(type)))
+      const types = Array.isArray(vc.type) ? vc.type : (vc.type ? [vc.type] : []);
+      return requiredCredentialTypes.some((type: string) => 
+        types.some((t: string) => t === type || (typeof t === 'string' && t.includes(type)))
       );
     });
 

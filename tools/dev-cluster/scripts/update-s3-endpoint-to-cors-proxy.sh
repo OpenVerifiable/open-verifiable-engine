@@ -41,3 +41,4 @@ echo "   2. Test CORS with: curl -i -X OPTIONS -H 'Origin: http://localhost:5173
 echo "   3. Upload a file via the frontend - CORS errors should be gone"
 echo ""
 
+

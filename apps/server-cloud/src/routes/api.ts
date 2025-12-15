@@ -44,7 +44,7 @@ export async function registerAPIRoutes(
         specUrl: `${publicEndpoint}/api/v1/api/spec`,
         issuerDid: did,
         presentationUrl: `${publicEndpoint}/.well-known/presentation.json`
-      };
+      } as Record<string, unknown>;
 
     const privateKeyPem = process.env.OVE_SIGNING_KEY || process.env.ENCRYPTION_KEY;
     const signer = privateKeyPem 
@@ -117,7 +117,7 @@ export async function registerAPIRoutes(
       return presentation;
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Failed to generate API presentation';
-      fastify.log.error('Error generating API presentation:', error);
+      fastify.log.error({ err: error }, 'Error generating API presentation:');
       return reply.code(500).send({
         error: message,
         code: 'API_PRESENTATION_ERROR'
@@ -168,7 +168,7 @@ export async function registerAPIRoutes(
       };
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Failed to get API identity';
-      fastify.log.error('Error getting API identity:', error);
+      fastify.log.error({ err: error }, 'Error getting API identity:');
       return reply.code(500).send({
         error: message,
         code: 'API_IDENTITY_ERROR'
@@ -198,7 +198,7 @@ export async function registerAPIRoutes(
       return spec;
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Failed to generate OpenAPI spec';
-      fastify.log.error('Error generating OpenAPI spec:', error);
+      fastify.log.error({ err: error }, 'Error generating OpenAPI spec:');
       return reply.code(500).send({
         error: message,
         code: 'API_SPEC_ERROR'
@@ -227,7 +227,7 @@ export async function registerAPIRoutes(
       return spec;
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Failed to generate OpenAPI spec';
-      fastify.log.error('Error generating OpenAPI spec:', error);
+      fastify.log.error({ err: error }, 'Error generating OpenAPI spec:');
       return reply.code(500).send({
         error: message,
         code: 'API_SPEC_ERROR'
@@ -301,7 +301,7 @@ export async function registerAPIRoutes(
       };
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Failed to anchor API spec';
-      fastify.log.error('Error anchoring API spec:', error);
+      fastify.log.error({ err: error }, 'Error anchoring API spec:');
       return reply.code(500).send({
         error: message,
         code: 'ANCHOR_ERROR'

@@ -74,3 +74,5 @@ CREATE POLICY content_registration_public_access ON content_registration_index
   WITH CHECK (true);
 
 
+
+

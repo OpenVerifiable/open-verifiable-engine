@@ -77,14 +77,14 @@ else
 fi
 echo ""
 
-echo "Step 5: Creating test bucket in SeaweedFS..."
+echo "Step 5: Creating test bucket in Garage..."
 echo "─────────────────────────────────────────────────────────────────"
 # Create bucket via S3 API
 if command -v aws &> /dev/null; then
-  aws --endpoint-url http://localhost:8333 s3 mb s3://uploads 2>/dev/null || echo "Bucket 'uploads' already exists or aws-cli not configured"
-  echo -e "SeaweedFS bucket: ${GREEN}✓${NC}"
+  aws --endpoint-url http://localhost:3900 s3 mb s3://uploads 2>/dev/null || echo "Bucket 'uploads' already exists or aws-cli not configured"
+  echo -e "Garage bucket: ${GREEN}✓${NC}"
 else
-  echo -e "SeaweedFS bucket: ${YELLOW}⚠ (aws-cli not installed, create manually)${NC}"
+  echo -e "Garage bucket: ${YELLOW}⚠ (aws-cli not installed, create manually)${NC}"
 fi
 echo ""
 

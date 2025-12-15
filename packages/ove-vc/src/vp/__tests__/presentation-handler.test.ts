@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
 import { PresentationHandler } from '../presentation-handler.js';
 import { CustodyCredentialBuilder } from '../../custody/custody-credential-builder.js';
 import { UseRightsCredentialBuilder } from '../../custody/use-rights-credential-builder.js';
@@ -44,7 +44,14 @@ describe('PresentationHandler', () => {
       const presentation: VerifiablePresentation = {
         '@context': ['https://www.w3.org/2018/credentials/v1'],
         type: ['VerifiablePresentation'],
+        holder: 'did:example:user',
         verifiableCredential: [pouVc as VerifiableCredential],
+        proof: {
+          type: 'Ed25519Signature2018',
+          created: new Date().toISOString(),
+          verificationMethod: 'did:example:user#key-1',
+          proofPurpose: 'authentication',
+        },
       };
 
       const request = handler.createPresentationRequest(['PoUCredential']);
@@ -61,7 +68,14 @@ describe('PresentationHandler', () => {
       const presentation: VerifiablePresentation = {
         '@context': ['https://www.w3.org/2018/credentials/v1'],
         type: ['VerifiablePresentation'],
+        holder: 'did:example:user',
         verifiableCredential: [pouVc as VerifiableCredential],
+        proof: {
+          type: 'Ed25519Signature2018',
+          created: new Date().toISOString(),
+          verificationMethod: 'did:example:user#key-1',
+          proofPurpose: 'authentication',
+        },
       };
 
       const request = handler.createPresentationRequest(['CustodyCredential']);
@@ -76,14 +90,21 @@ describe('PresentationHandler', () => {
     it('should extract selective claims based on request', async () => {
       const pouVc = pouBuilder.createPoU('abc123', 'image/jpeg', 1024, 'did:web:issuer.com');
       pouVc.credentialSubject.id = 'did:example:user';
-      pouVc.credentialSubject.uploadedAt = '2024-01-01T00:00:00Z';
+      (pouVc.credentialSubject as Record<string, unknown>).uploadedAt = '2024-01-01T00:00:00Z';
       // Add an extra field not in the builder type to test exclusion, using type assertion
       (pouVc.credentialSubject as Record<string, unknown>).internalId = 'internal-123';
 
       const presentation: VerifiablePresentation = {
         '@context': ['https://www.w3.org/2018/credentials/v1'],
         type: ['VerifiablePresentation'],
+        holder: 'did:example:user',
         verifiableCredential: [pouVc as VerifiableCredential],
+        proof: {
+          type: 'Ed25519Signature2018',
+          created: new Date().toISOString(),
+          verificationMethod: 'did:example:user#key-1',
+          proofPurpose: 'authentication',
+        },
       };
 
       const request = handler.createPresentationRequest(
@@ -124,7 +145,14 @@ describe('PresentationHandler', () => {
       const presentation: VerifiablePresentation = {
         '@context': ['https://www.w3.org/2018/credentials/v1'],
         type: ['VerifiablePresentation'],
+        holder: 'did:example:user',
         verifiableCredential: [custodyVc as unknown as VerifiableCredential],
+        proof: {
+          type: 'Ed25519Signature2018',
+          created: new Date().toISOString(),
+          verificationMethod: 'did:example:user#key-1',
+          proofPurpose: 'authentication',
+        },
       };
 
       const result = handler.checkResourceAccess(
@@ -157,7 +185,14 @@ describe('PresentationHandler', () => {
       const presentation: VerifiablePresentation = {
         '@context': ['https://www.w3.org/2018/credentials/v1'],
         type: ['VerifiablePresentation'],
+        holder: 'did:example:user',
         verifiableCredential: [rightsVc as unknown as VerifiableCredential],
+        proof: {
+          type: 'Ed25519Signature2018',
+          created: new Date().toISOString(),
+          verificationMethod: 'did:example:user#key-1',
+          proofPurpose: 'authentication',
+        },
       };
 
       const result = handler.checkResourceAccess(
@@ -184,7 +219,14 @@ describe('PresentationHandler', () => {
       const presentation: VerifiablePresentation = {
         '@context': ['https://www.w3.org/2018/credentials/v1'],
         type: ['VerifiablePresentation'],
+        holder: 'did:example:user',
         verifiableCredential: [custodyVc as unknown as VerifiableCredential],
+        proof: {
+          type: 'Ed25519Signature2018',
+          created: new Date().toISOString(),
+          verificationMethod: 'did:example:user#key-1',
+          proofPurpose: 'authentication',
+        },
       };
 
       const result = handler.checkResourceAccess(

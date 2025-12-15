@@ -29,7 +29,7 @@ describe('C2paReader', () => {
 
   it('should handle files without manifest', async () => {
     const { Reader: C2paReader } = await import('@contentauth/c2pa-node');
-    vi.mocked(C2paReader.fromAsset).mockResolvedValue(null as any); // Cast to any for compatibility with mock
+    vi.mocked(C2paReader.fromAsset).mockResolvedValue(null as unknown as Awaited<ReturnType<typeof C2paReader.fromAsset>>); // Cast for compatibility with mock
 
     const result = await reader.read(testBuffer, 'image/jpeg');
     expect(result.hasManifest).toBe(false);
@@ -54,7 +54,7 @@ describe('C2paReader', () => {
     vi.mocked(C2paReader.fromAsset).mockResolvedValue({
       json: () => ({ active_manifest: 'manifest-id' }),
       getActive: () => mockActiveManifest
-    } as any);
+    } as Awaited<ReturnType<typeof C2paReader.fromAsset>>);
 
     const result = await reader.read(testBuffer, 'image/png');
     
@@ -74,7 +74,7 @@ describe('C2paReader', () => {
     vi.mocked(C2paReader.fromAsset).mockResolvedValue({
       json: () => ({ active_manifest: 'id' }),
       getActive: () => mockActiveManifest
-    } as any);
+    } as Awaited<ReturnType<typeof C2paReader.fromAsset>>);
 
     const result = await reader.read(testBuffer, 'image/jpeg');
     
@@ -100,7 +100,7 @@ describe('C2paReader', () => {
         assertions: null, // Null assertions
         signature_info: { issuer: 'Test' }
       })
-    } as any);
+    } as Awaited<ReturnType<typeof C2paReader.fromAsset>>);
 
     const result = await reader.read(testBuffer, 'image/png');
     expect(result.c2paHash).toBeUndefined();
@@ -118,7 +118,7 @@ describe('C2paReader', () => {
       vi.mocked(C2paReader.fromAsset).mockResolvedValue({
         json: () => ({ active_manifest: 'id' }),
         getActive: () => mockActiveManifest
-      } as any);
+      } as Awaited<ReturnType<typeof C2paReader.fromAsset>>);
 
       const result = await reader.read(testBuffer, 'image/jpeg');
       
@@ -225,7 +225,7 @@ describe('C2paReader', () => {
       vi.mocked(C2paReader.fromAsset).mockResolvedValue({
         json: () => ({ active_manifest: 'manifest-id' }),
         getActive: () => mockActiveManifest
-      } as any);
+      } as Awaited<ReturnType<typeof C2paReader.fromAsset>>);
 
       const result = await reader.read(testBuffer, 'video/mp4');
       

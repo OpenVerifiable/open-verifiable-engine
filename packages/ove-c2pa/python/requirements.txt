@@ -1,4 +1,5 @@
-# Install c2pie from local development version in editable mode
-# Changes to open-verifiable-c2pie will be immediately available without reinstalling
--e /home/luke-nispel/apps/OpenVerifiable/open-verifiable-c2pie
+# Install c2pie from local development version
+# Note: Poetry build backend doesn't support editable installs via pip (PEP 660)
+# To get changes, reinstall: .venv/bin/pip install --force-reinstall --no-deps ../../../open-verifiable-c2pie
+../../../open-verifiable-c2pie
 

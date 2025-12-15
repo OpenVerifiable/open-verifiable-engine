@@ -6,16 +6,21 @@
   "scripts": {
     "build": "tsc",
     "test": "vitest run",
+    "test:coverage": "vitest run && vitest run --coverage",
+    "test:validate": "vitest run",
     "typecheck": "tsc --noEmit",
     "lint": "cross-env ESLINT_USE_FLAT_CONFIG=true eslint --config ../../eslint.config.js \"src/**/*.{ts,tsx}\""
   },
   "dependencies": {
     "@ove/schemas": "workspace:*",
-    "@ove/studio-client": "workspace:*"
+    "@ove/studio-client": "workspace:*",
+    "@ove/c2pa": "workspace:*",
+    "@ove/storage": "workspace:*"
   },
   "devDependencies": {
     "typescript": "^5.0.0",
-    "vitest": "^4.0.0"
+    "vitest": "^4.0.0",
+    "@types/node": "^20.0.0"
   }
 }
 

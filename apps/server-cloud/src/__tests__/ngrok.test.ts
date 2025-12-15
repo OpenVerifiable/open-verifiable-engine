@@ -214,12 +214,14 @@ describe('Ngrok Integration', () => {
       });
       
       const url = tunnel.url();
-      process.env.OVE_PUBLIC_ENDPOINT = url;
+      process.env.OVE_PUBLIC_ENDPOINT = url || undefined;
       
       expect(process.env.OVE_PUBLIC_ENDPOINT).toBe('https://test-ngrok-url.ngrok.io');
     });
   });
 });
+
+
 
 
 

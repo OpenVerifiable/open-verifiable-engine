@@ -202,3 +202,101 @@ Legacy setup script. Use `reset-and-provision.sh` instead.
 
 End-to-end testing script for the engine (separate from provisioning).
 
+## diagnose-ngrok.ts
+
+Diagnostic tool for troubleshooting ngrok tunnel issues.
+
+### What It Does
+
+Checks for common ngrok tunnel problems:
+- Service availability on expected ports (3000, 3001, 3004, 3900, 5173)
+- Conflicting ngrok processes
+- ngrok authtoken configuration
+- Environment variable configuration
+- Tunnel connectivity and health
+
+### Usage
+
+```bash
+# Run the diagnostic script
+npm run diagnose:ngrok
+
+# Or directly with tsx
+npx tsx scripts/diagnose-ngrok.ts
+```
+
+### What It Checks
+
+1. **Service Ports**: Verifies services are running on expected ports
+   - Backend API (3000)
+   - Logto OIDC (3001)
+   - Studio Node (3004)
+   - S3/Garage (3900)
+   - Frontend (5173)
+
+2. **ngrok Processes**: Detects conflicting ngrok processes that might interfere
+
+3. **ngrok Authtoken**: Checks for authtoken in:
+   - Environment variables
+   - ngrok config files (~/.config/ngrok/ngrok.yml, etc.)
+
+4. **Environment Variables**: Validates required and optional ngrok-related env vars
+
+5. **Tunnel Connectivity**: Tests actual tunnel URLs if available:
+   - Backend tunnel health endpoint
+   - Studio tunnel connectivity
+
+### Output
+
+The script provides color-coded output:
+- ✅ Green: Checks that passed
+- ⚠️ Yellow: Warnings (non-critical issues)
+- ❌ Red: Failures (critical issues)
+
+### Example Output
+
+```
+🔍 Ngrok Tunnel Diagnostic Tool
+============================================================
+
+📡 Checking service availability...
+✅ Backend API (port 3000)
+   Service is running (PID: 12345, Process: node)
+✅ Logto OIDC (port 3001)
+   Service is running (PID: 12346, Process: node)
+...
+
+📊 Diagnostic Results Summary
+============================================================
+✅ Backend API (port 3000)
+   Service is running (PID: 12345, Process: node)
+
+✅ ngrok authtoken
+   Authtoken found in environment (length: 51)
+
+✅ Backend tunnel
+   Tunnel is accessible and responding (200)
+
+Summary: 8 passed, 1 warnings, 0 failed
+```
+
+### Troubleshooting
+
+**Services not running:**
+- Start the missing services
+- Check docker compose status: `docker compose ps`
+
+**No ngrok authtoken:**
+- Get token from: https://dashboard.ngrok.com/get-started/your-authtoken
+- Set environment variable: `export NGROK_AUTHTOKEN=your_token`
+- Or configure in: `~/.config/ngrok/ngrok.yml`
+
+**Conflicting ngrok processes:**
+- Stop other ngrok processes: `pkill ngrok`
+- Or use different ports/domains
+
+**Tunnel connectivity failures:**
+- Check if services are actually running on the ports
+- Verify static domains exist in your ngrok account
+- Check if domains are already in use by another tunnel
+

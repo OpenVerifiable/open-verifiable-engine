@@ -6,10 +6,14 @@
   "scripts": {
     "build": "tsc",
     "test": "vitest run",
+    "test:coverage": "vitest run && vitest run --coverage",
+    "test:validate": "vitest run",
     "typecheck": "tsc --noEmit",
     "lint": "cross-env ESLINT_USE_FLAT_CONFIG=true eslint --config ../../eslint.config.js \"src/**/*.{ts,tsx}\""
   },
   "dependencies": {
+    "@credo-ts/core": "^0.5.18",
+    "@openverifiable/open-verifiable-id-sdk": "0.0.5",
     "@ove/c2pa": "workspace:*",
     "@ove/risk": "workspace:*",
     "@ove/schemas": "workspace:*",
@@ -21,6 +25,7 @@
     "sharp": "^0.34.5"
   },
   "devDependencies": {
+    "@types/pg": "^8.0.0",
     "typescript": "^5.0.0",
     "vitest": "^4.0.0"
   }

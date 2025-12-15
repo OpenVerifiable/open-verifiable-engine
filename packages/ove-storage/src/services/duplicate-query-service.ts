@@ -75,7 +75,7 @@ export class DuplicateQueryService implements IDuplicateQueryService {
       }
 
       // Parse credential from envelope payload
-      let credential: any = null;
+      let credential: Record<string, unknown> | null = null;
       try {
         const payload = Buffer.from(envelope.payload_b64, 'base64').toString('utf-8');
         credential = JSON.parse(payload);
@@ -120,7 +120,7 @@ export class DuplicateQueryService implements IDuplicateQueryService {
           const resolution = await this.didResolution.resolveDID(indexMatch.entity_id);
           if (resolution.didDocument) {
             const endpoints = this.didResolution.extractServiceEndpoints(resolution.didDocument);
-            match.serviceEndpoints = endpoints.map((ep: any) =>
+            match.serviceEndpoints = endpoints.map((ep: Record<string, unknown>) =>
               typeof ep.serviceEndpoint === 'string'
                 ? ep.serviceEndpoint
                 : Array.isArray(ep.serviceEndpoint)
@@ -257,7 +257,7 @@ export class DuplicateQueryService implements IDuplicateQueryService {
           const resolution = await this.didResolution.resolveDID(indexMatch.entity_id);
           if (resolution.didDocument) {
             const endpoints = this.didResolution.extractServiceEndpoints(resolution.didDocument);
-            match.serviceEndpoints = endpoints.map((ep: any) =>
+            match.serviceEndpoints = endpoints.map((ep: Record<string, unknown>) =>
               typeof ep.serviceEndpoint === 'string'
                 ? ep.serviceEndpoint
                 : Array.isArray(ep.serviceEndpoint)

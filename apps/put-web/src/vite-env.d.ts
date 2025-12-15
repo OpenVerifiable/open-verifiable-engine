@@ -15,7 +15,7 @@ interface CredentialRequestOptions {
   digital?: {
     requests: Array<{
       protocol: string;
-      data: any;
+      data: unknown;
     }>;
   };
 }
@@ -24,17 +24,17 @@ interface CredentialCreationOptions {
   digital?: {
     requests: Array<{
       protocol: string;
-      data: any;
+      data: unknown;
     }>;
   };
 }
 
 interface DigitalCredential extends Credential {
   protocol: string;
-  data: any;
+  data: unknown;
 }
 
-declare var DigitalCredential: {
+declare const DigitalCredential: {
   prototype: DigitalCredential;
   new(): DigitalCredential;
   userAgentAllowsProtocol(protocol: string): boolean;

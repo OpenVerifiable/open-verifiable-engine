@@ -27,6 +27,12 @@ export default defineConfig({
         'src/**/global-teardown.ts',
         'src/**/setup-vault.ts',
       ],
+      thresholds: {
+        statements: 80,
+        branches: 75,
+        functions: 80,
+        lines: 80
+      }
     },
   },
 });

@@ -1,4 +1,4 @@
-import { BasicMessageEventTypes, BasicMessageRole, CredentialEventTypes } from '@credo-ts/core';
+import { BasicMessageEventTypes, BasicMessageRole, CredentialEventTypes } from '@credo-ts/core/build/index.js';
 import { CredoConnectionManager } from '@openverifiable/open-verifiable-id-sdk';
 import type { Engine } from '@ove/engine-core';
 import type { FastifyInstance } from 'fastify';
@@ -12,7 +12,7 @@ import type { FastifyInstance } from 'fastify';
  * - Chat commands (help, offer, status)
  */
 export function setupConnectionListeners(
-  agent: any,
+  agent: Record<string, unknown> & { events?: { on: (event: string, handler: (event: { payload: Record<string, unknown> }) => void | Promise<void>) => void } },
   connectionService: CredoConnectionManager,
   engine: Engine,
   fastify: FastifyInstance
@@ -23,11 +23,11 @@ export function setupConnectionListeners(
 
   // 1. Listen for connection state changes (DID Exchange)
   // Note: Credo emits 'ConnectionStateChanged' for all connection types
-  agent.events.on('ConnectionStateChanged', async (event: any) => {
+  agent.events.on('ConnectionStateChanged', async (event: { payload: Record<string, unknown> }) => {
     const { connectionRecord, previousState } = event.payload;
     
     fastify.log.info(`Connection state changed: ${previousState} -> ${connectionRecord.state}`);
-    fastify.log.info(`Connection Record Debug: ID=${connectionRecord.id}, OOB=${connectionRecord.outOfBandId}, Invitation=${(connectionRecord as any).invitationId}, Alias=${connectionRecord.alias}`);
+    fastify.log.info(`Connection Record Debug: ID=${connectionRecord.id}, OOB=${connectionRecord.outOfBandId}, Invitation=${(connectionRecord as Record<string, unknown> & { invitationId?: string }).invitationId}, Alias=${connectionRecord.alias}`);
 
     // --------------------------------------------------------
     // 🔗 Autonomous Agent Logic: Link Upload -> Connection
@@ -42,7 +42,7 @@ export function setupConnectionListeners(
         
         if (oobMetadata) {
           metadata = oobMetadata;
-          fastify.log.info(`🔗 [Agent] Linked connection ${connectionRecord.id} to upload: ${(metadata as any).uploadHash}`);
+          fastify.log.info(`🔗 [Agent] Linked connection ${connectionRecord.id} to upload: ${(metadata as Record<string, unknown> & { uploadHash?: string }).uploadHash}`);
         } else {
           fastify.log.debug(`🔍 [Agent] No metadata found for OOB ID: ${connectionRecord.outOfBandId}`);
         }
@@ -96,7 +96,7 @@ export function setupConnectionListeners(
   });
 
   // 2. Listen for Basic Messages (Chat Commands)
-  agent.events.on(BasicMessageEventTypes.BasicMessageStateChanged, async (event: any) => {
+  agent.events.on(BasicMessageEventTypes.BasicMessageStateChanged, async (event: { payload: Record<string, unknown> }) => {
     const { basicMessageRecord } = event.payload;
     if (basicMessageRecord.role === BasicMessageRole.Receiver && !basicMessageRecord.content.startsWith('Welcome to')) {
       try {
@@ -108,7 +108,7 @@ export function setupConnectionListeners(
   });
 
   // 3. Listen for Credential State Changes (Debugging)
-  agent.events.on(CredentialEventTypes.CredentialStateChanged, (event: any) => {
+  agent.events.on(CredentialEventTypes.CredentialStateChanged, (event: { payload: Record<string, unknown> }) => {
     const { credentialRecord } = event.payload;
     fastify.log.info(`🎫 [Cred] State change: ${credentialRecord.state}, ID: ${credentialRecord.id}, Connection: ${credentialRecord.connectionId}`);
   });
@@ -117,7 +117,7 @@ export function setupConnectionListeners(
 /**
  * Send the Welcome Message and Command Menu
  */
-export async function sendWelcomeAndMenu(agent: any, connectionId: string, uploadHash?: string) {
+export async function sendWelcomeAndMenu(agent: Record<string, unknown> & { basicMessages?: { sendMessage: (connectionId: string, message: string) => Promise<void> } }, connectionId: string, uploadHash?: string) {
   const engineName = process.env.OVE_ENGINE_NAME || 'Open Verifiable Engine';
   let message = `👋 Welcome to the ${engineName}!
   
@@ -144,10 +144,10 @@ I am your autonomous agent for provenance and verification.`;
  * Handle incoming chat commands
  */
 export async function handleBasicMessage(
-  agent: any,
+  agent: Record<string, unknown> & { basicMessages?: { sendMessage: (connectionId: string, message: string) => Promise<void> } },
   connectionService: CredoConnectionManager,
   engine: Engine,
-  record: any,
+  record: Record<string, unknown>,
   fastify: FastifyInstance
 ) {
   const raw = (record.content || '').trim();
@@ -159,12 +159,13 @@ export async function handleBasicMessage(
 
   switch (normalized) {
     case 'help':
-    case 'menu':
+    case 'menu': {
       const connHelp = connectionService.getConnection(connectionId);
       const hashHelp = connHelp?.metadata?.uploadHash as string | undefined;
       return sendWelcomeAndMenu(agent, connectionId, hashHelp);
+    }
 
-    case 'offer':
+    case 'offer': {
       const connection = connectionService.getConnection(connectionId);
       fastify.log.info(`[Agent] Offer command. Connection metadata: ${JSON.stringify(connection?.metadata || {})}`);
       
@@ -176,6 +177,7 @@ export async function handleBasicMessage(
         await agent.basicMessages.sendMessage(connectionId, `No active upload session found for this connection. Start a new upload on the website to get a new offer.`);
       }
       break;
+    }
 
     case 'status':
       await agent.basicMessages.sendMessage(connectionId, `Status check not yet implemented.`);
@@ -195,7 +197,7 @@ export async function handleBasicMessage(
  * Issue credential logic
  */
 export async function issueCredentialOnConnection(
-  agent: any,
+  agent: Record<string, unknown> & { credentials?: Record<string, unknown>; basicMessages?: { sendMessage: (connectionId: string, message: string) => Promise<void> } },
   connectionService: CredoConnectionManager,
   engine: Engine,
   connectionId: string,
@@ -211,7 +213,7 @@ export async function issueCredentialOnConnection(
   }
 
   // Get upload record by hash
-  const record = await engine.verify(uploadHash) as any;
+  const record = await engine.verify(uploadHash) as Record<string, unknown> | null;
   if (!record) {
     fastify.log.warn(`Upload record not found for hash: ${uploadHash}`);
     return;

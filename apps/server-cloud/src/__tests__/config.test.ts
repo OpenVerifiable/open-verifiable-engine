@@ -184,7 +184,7 @@ describe('Server Cloud Configuration', () => {
     it('should fall back to environment variables if manager is null', async () => {
       vi.resetModules();
       // Mock to return null manager
-      vi.mocked(vaultConfig.initializeVaultConfig).mockResolvedValueOnce(null as any);
+      vi.mocked(vaultConfig.initializeVaultConfig).mockResolvedValueOnce(null as unknown as Record<string, unknown>);
       
       const mod = await import('../config.js');
       await mod.initializeConfig();
@@ -236,7 +236,7 @@ describe('Server Cloud Configuration', () => {
     it('should return false when manager is null', async () => {
       vi.resetModules();
       // Mock to return null manager
-      vi.mocked(vaultConfig.initializeVaultConfig).mockResolvedValueOnce(null as any);
+      vi.mocked(vaultConfig.initializeVaultConfig).mockResolvedValueOnce(null as unknown as Record<string, unknown>);
       
       const mod = await import('../config.js');
       await mod.initializeConfig();

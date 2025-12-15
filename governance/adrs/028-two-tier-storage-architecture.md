@@ -225,3 +225,5 @@ CREATE TABLE ove_objects_index (
 **This ADR establishes the two-tier storage architecture that enables user-owned, portable, encrypted content storage with efficient querying capabilities.**
 
 
+
+

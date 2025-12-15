@@ -25,7 +25,7 @@ interface FeedbackWidgetProps {
 /**
  * Get survey JSON based on feedback type
  */
-function getSurveyJson(type: FeedbackWidgetType, contextMetadata?: Record<string, unknown>): any {
+function getSurveyJson(type: FeedbackWidgetType, contextMetadata?: Record<string, unknown>): Record<string, unknown> {
   const baseSurvey = {
     title: 'Feedback',
     description: 'Help us improve by sharing your feedback',
@@ -403,4 +403,6 @@ export function FeedbackWidget({
     </>
   );
 }
+
+
 

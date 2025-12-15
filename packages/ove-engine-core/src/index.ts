@@ -9,10 +9,17 @@ import { createHash, randomUUID } from 'crypto';
 import { ImageProcessor } from './services/image-processor.js';
 import { EncryptionService } from './services/encryption.js';
 import { Agent } from '@credo-ts/core';
+import type { DIDCommManager } from '@openverifiable/open-verifiable-id-sdk';
 
 // Export OCA functionality
 export * from './oca/overlay-engine.js';
 export * from './oca/types.js';
+
+export interface DIDCommConfig {
+  manager: DIDCommManager;
+  studioNodeDid: string;
+  studioNodeUrl: string;
+}
 
 export interface EngineConfig {
   encryptionKey?: string;
@@ -21,6 +28,7 @@ export interface EngineConfig {
   credoAgent?: Agent;
   pouCredentialDefinitionId?: string;
   issuerDid?: string; // Issuer DID for VC issuance (must be did:cheqd if using StudioSigner)
+  didcommConfig?: DIDCommConfig; // Optional DIDComm config for studio-node communication
 }
 
 export class Engine {
@@ -32,6 +40,7 @@ export class Engine {
   private imageProcessor = new ImageProcessor();
   private encryption: EncryptionService;
   private anonCredsIssuer?: AnonCredsPoUIssuer;
+  private studioClient?: CheqdStudioClient;
   public issuerDid?: string; // Public so it can be set after engine initialization
 
   constructor(
@@ -45,11 +54,11 @@ export class Engine {
     this.encryption = new EncryptionService({ keyHex: config?.encryptionKey });
     
     if (config?.cheqdStudioUrl) {
-      const studioClient = new CheqdStudioClient({
+      this.studioClient = new CheqdStudioClient({
         baseUrl: config.cheqdStudioUrl,
         apiKey: config.cheqdStudioApiKey
       });
-      this.signer = new StudioSigner(studioClient);
+      this.signer = new StudioSigner(this.studioClient, config.didcommConfig);
     } else {
       this.signer = new LocalSigner();
     }
@@ -59,13 +68,30 @@ export class Engine {
     }
   }
 
+  /**
+   * Update DIDComm configuration for StudioSigner
+   * This allows updating the signer after studio-node DID is discovered
+   */
+  updateDIDCommConfig(didcommConfig: DIDCommConfig): void {
+    if (this.studioClient && this.signer instanceof StudioSigner) {
+      // Recreate StudioSigner with new DIDComm config
+      this.signer = new StudioSigner(this.studioClient, didcommConfig);
+      console.log(`[Engine] ✅ Updated StudioSigner with DIDComm config for ${didcommConfig.studioNodeDid}`);
+    } else {
+      console.warn(`[Engine] ⚠️ Cannot update DIDComm config: signer is not StudioSigner`);
+    }
+  }
+
   async ingest(
     fileStream: Readable, 
     entityId: string, 
     mimeType: string, 
     fileSize: number,
     tenantId?: string,
-    controllerUserId?: string
+    controllerUserId?: string,
+    customerId?: string,
+    customerName?: string,
+    customerEmail?: string
   ) {
     // 1. Compute SHA-256 hash with streaming (hybrid approach)
     const hashStream = createHash('sha256');
@@ -102,7 +128,9 @@ export class Engine {
       mimeType, 
       size: fileSize,
       exif: imageAnalysis.exif,
-      pHash: imageAnalysis.pHash  // Include pHash for duplicate detection
+      pHash: imageAnalysis.pHash,  // 16x16 medium hash (primary)
+      pHashSoft: imageAnalysis.pHashSoft,
+      pHashPrecise: imageAnalysis.pHashPrecise
     };
     const riskAnalysis = await this.riskAnalyzer.analyze(metadata, c2paInfo, {
       assetHash: hash,  // Pass hash for duplicate detection
@@ -149,7 +177,14 @@ export class Engine {
     
     console.log(`[Engine] VC created with issuer: ${vc.issuer}`);
 
-    const signedVc = await this.signer.sign(vc);
+    const signedVc = await this.signer.sign(vc, customerId, customerName, customerEmail);
+    
+    if (!signedVc) {
+      throw new Error('Signer returned undefined VC. The credential signing process failed.');
+    }
+    
+    console.log(`[Engine] Signed VC received, type: ${typeof signedVc}, has id: ${!!signedVc.id}, has issuer: ${!!signedVc.issuer}`);
+    
     const vcHash = computeVcHash(signedVc);
 
     // 6b. Issue AnonCreds Offer (if configured)
@@ -180,7 +215,9 @@ export class Engine {
     // 7. Encrypt Sensitive Data (EXIF, pHash)
     const sensitiveData = JSON.stringify({
       exif: imageAnalysis.exif,
-      pHash: imageAnalysis.pHash
+      pHash: imageAnalysis.pHash,  // 16x16 medium hash (primary)
+      pHashSoft: imageAnalysis.pHashSoft,
+      pHashPrecise: imageAnalysis.pHashPrecise
     });
     const encrypted = await this.encryption.encrypt(sensitiveData);
 
@@ -202,7 +239,9 @@ export class Engine {
         width: imageAnalysis.width,
         height: imageAnalysis.height,
         format: imageAnalysis.format,
-        pHash: imageAnalysis.pHash,
+        pHash: imageAnalysis.pHash,  // 16x16 medium hash (primary)
+        pHashSoft: imageAnalysis.pHashSoft,
+        pHashPrecise: imageAnalysis.pHashPrecise,
         publicFlags
       },
       c2paSummary: c2paInfo,
@@ -259,7 +298,9 @@ export class Engine {
       mimeType, 
       size: fileSize,
       exif: imageAnalysis.exif,
-      pHash: imageAnalysis.pHash
+      pHash: imageAnalysis.pHash,  // 16x16 medium hash (primary)
+      pHashSoft: imageAnalysis.pHashSoft,
+      pHashPrecise: imageAnalysis.pHashPrecise
     };
     const riskAnalysis = await this.riskAnalyzer.analyze(metadata, c2paInfo, {
       assetHash: hash,
@@ -288,7 +329,9 @@ export class Engine {
         width: imageAnalysis.width,
         height: imageAnalysis.height,
         format: imageAnalysis.format,
-        pHash: imageAnalysis.pHash
+        pHash: imageAnalysis.pHash,  // 16x16 medium hash (primary)
+        pHashSoft: imageAnalysis.pHashSoft,
+        pHashPrecise: imageAnalysis.pHashPrecise
       }
     };
   }
@@ -325,7 +368,7 @@ export class Engine {
       }
       
       // Convert stream to buffer
-      if (data && typeof (data as any).pipe === 'function') {
+      if (data && 'pipe' in data && typeof (data as Readable).pipe === 'function') {
         const chunks: Buffer[] = [];
         for await (const chunk of data as Readable) {
           chunks.push(chunk);

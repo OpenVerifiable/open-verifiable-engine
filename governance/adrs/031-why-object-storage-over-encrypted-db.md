@@ -275,3 +275,5 @@ Sensitive parts move to:
 **This ADR documents why object storage + index provides better security, portability, and simplicity for OVE's user-owned content storage compared to encrypted document databases.**
 
 
+
+

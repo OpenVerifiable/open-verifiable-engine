@@ -1,6 +1,6 @@
 
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { Agent, InitConfig, OutOfBandInvitation, OutOfBandRecord } from '@credo-ts/core';
+import { Agent, InitConfig, OutOfBandInvitation, OutOfBandRecord } from '@credo-ts/core/build/index.js';
 import { createCredoAgent } from '@openverifiable/open-verifiable-id-sdk';
 import { DataSource } from 'typeorm';
 import 'dotenv/config';
@@ -42,7 +42,7 @@ describe('DIDComm Integration', () => {
   });
 
   it('should have required modules on server agent', () => {
-    const modules = (serverAgent as any).modules;
+    const modules = (serverAgent as Record<string, unknown> & { modules?: Record<string, unknown> }).modules;
     // Check if modules are accessible via properties or dependency injection
     const hasOutOfBand = !!modules?.outOfBand || !!serverAgent.dependencyManager.resolve('OutOfBandApi');
     const hasConnections = !!modules?.connections || !!serverAgent.dependencyManager.resolve('ConnectionsApi');

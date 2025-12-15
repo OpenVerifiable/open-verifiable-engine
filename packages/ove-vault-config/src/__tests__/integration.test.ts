@@ -7,7 +7,7 @@
 
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { VaultConfigManager } from '../index.js';
-import { startVault, stopVault, getVaultConfig, VAULT_TEST_ADDR, VAULT_TEST_TOKEN } from './setup-vault.js';
+import { startVault, stopVault, getVaultConfig } from './setup-vault.js';
 
 describe('Vault Configuration Integration', () => {
   let manager: VaultConfigManager;
@@ -20,10 +20,11 @@ describe('Vault Configuration Integration', () => {
         await startVault();
         // Wait a bit for Vault to be ready
         await new Promise(resolve => setTimeout(resolve, 2000));
-      } catch (error: any) {
+      } catch (error: unknown) {
         // Container might already be running, that's okay
-        if (!error.message?.includes('already in use')) {
-          console.warn('⚠️  Vault start warning:', error.message);
+        const errorMessage = error instanceof Error ? error.message : String(error);
+        if (!errorMessage.includes('already in use')) {
+          console.warn('⚠️  Vault start warning:', errorMessage);
         }
       }
 

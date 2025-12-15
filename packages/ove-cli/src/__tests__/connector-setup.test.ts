@@ -296,8 +296,8 @@ describe('Connector Setup', () => {
 
   describe('setupCustomConnectors', () => {
     it('should setup custom connectors successfully', async () => {
-      const { execa } = await import('execa');
-      const connectorsPath = path.resolve(mockEngineRoot, '../../open-verifiable-logto-connectors');
+      const { execa: _execa } = await import('execa');
+      const _connectorsPath = path.resolve(mockEngineRoot, '../../open-verifiable-logto-connectors');
       
       // Mock fs.access to succeed
       vi.mocked(fs.access).mockResolvedValue(undefined);
@@ -521,7 +521,7 @@ describe('Connector Setup', () => {
 
     it('should proceed with setup if user accepts', async () => {
       const inquirer = await import('inquirer');
-      const { execa } = await import('execa');
+      const { execa: _execa } = await import('execa');
       
       vi.mocked(inquirer.default.prompt)
         .mockResolvedValueOnce({ setupNow: true } as any)

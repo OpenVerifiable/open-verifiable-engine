@@ -10,7 +10,7 @@ import {
 } from '../src/index.js';
 import { MockResolver } from '../../mock-registry/src/index.js';
 import { MockProofSuite } from '../src/proofSuites.js';
-import validSnapshot from './fixtures/valid-snapshot.json';
+import validSnapshot from './fixtures/valid-snapshot.json' with { type: 'json' };
 
 // Mock fetch for SRI tests
 global.fetch = vi.fn();

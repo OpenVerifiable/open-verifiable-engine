@@ -5,19 +5,22 @@ import { AnonCredsModule } from '@credo-ts/anoncreds';
 import { AskarModule } from '@credo-ts/askar';
 import { ariesAskar } from '@hyperledger/aries-askar-nodejs';
 import { registerAriesAskar } from '@hyperledger/aries-askar-shared';
+import { anoncreds } from '@hyperledger/anoncreds-nodejs';
+import { registerAnoncreds } from '@hyperledger/anoncreds-shared';
 import { AnonCredsPoUIssuer } from '../credo/anoncreds-pou-issuer.js';
 import { PoUCredential } from '@ove/schemas';
 import { agentDependencies } from '@credo-ts/node';
 
-// Explicitly register the native binding
+// Explicitly register the native bindings
 registerAriesAskar({ askar: ariesAskar });
+registerAnoncreds({ lib: anoncreds });
 
 // Mock InMemoryRegistry to satisfy interface but not rely on real network
 class MockRegistry {
   public readonly supportedIdentifier = /.*/;
   
   async getSchema() { return { schema: {}, schemaId: 'mock-schema-id', resolutionMetadata: {}, schemaMetadata: {} }; }
-  async registerSchema(agentContext: any, options: any) { 
+  async registerSchema(agentContext: unknown, options: Record<string, unknown>) { 
     return { 
       schemaState: { 
         state: 'finished', 
@@ -29,7 +32,7 @@ class MockRegistry {
     }; 
   }
   async getCredentialDefinition() { return { credentialDefinition: {}, credentialDefinitionId: 'mock-cred-def-id', resolutionMetadata: {}, credentialDefinitionMetadata: {} }; }
-  async registerCredentialDefinition(agentContext: any, options: any) { 
+  async registerCredentialDefinition(agentContext: unknown, options: Record<string, unknown>) { 
     return { 
       credentialDefinitionState: { 
         state: 'finished', 
@@ -64,7 +67,8 @@ describe('AnonCredsPoUIssuer', () => {
       modules: {
         askar: new AskarModule({ ariesAskar }),
         anoncreds: new AnonCredsModule({
-          registries: [new MockRegistry() as any],
+          anoncreds,
+          registries: [new MockRegistry() as unknown] as [unknown, ...unknown[]],
         }),
       },
       dependencies: agentDependencies,
@@ -170,7 +174,7 @@ describe('AnonCredsPoUIssuer', () => {
         // expect(offer.credentialAttributes).toBeDefined();
         
         console.log('Offer created:', JSON.stringify(offer, null, 2));
-    } catch (error: any) {
+    } catch (error: unknown) {
         console.error("Error creating offer in test:", error);
         // If this fails, it confirms the method is missing or we are calling it wrong
         // List available methods on anoncreds module for debugging

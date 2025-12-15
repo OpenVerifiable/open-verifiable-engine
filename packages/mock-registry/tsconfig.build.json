@@ -3,7 +3,7 @@
   "compilerOptions": {
     "noEmit": false
   },
-  "include": ["src/**/*"],
+  "include": ["src/**/*", "src/types.d.ts"],
   "exclude": ["test", "**/*.test.ts", "**/*.spec.ts", "vitest.config.ts"]
 }
 

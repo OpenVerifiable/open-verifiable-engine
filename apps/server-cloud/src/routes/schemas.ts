@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { SchemaRegistry } from '@ove/schemas';
-import type { VerifiableCredential } from '@veramo/core';
+import type { VerifiableCredential } from '@openverifiable/open-verifiable-id-sdk';
 
 /**
  * Schema Registry Routes
@@ -95,7 +95,7 @@ export async function registerSchemaRoutes(
       schemaId?: string 
     };
 
-    const result = await schemaRegistry.validateCredential(credential, schemaId);
+    const result = await schemaRegistry.validateCredential(credential as Record<string, unknown>, schemaId);
 
     return result;
   });

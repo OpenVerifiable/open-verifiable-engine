@@ -188,7 +188,7 @@ export async function verifySnapshotProof(
       details: {
         snapshotId: snapshot.snapshotId,
         siteDid,
-        proofType: (snapshot.proof as any)?.type
+        proofType: (snapshot.proof as Record<string, unknown>)?.type as string | undefined
       }
     };
   } catch (error) {
@@ -218,15 +218,16 @@ export async function checkStatusListEntry(
 
   try {
     const resolved = await resolver.resolve(statusListRef);
-    const statusList = resolved.data as any;
+    const statusList = resolved.data as Record<string, unknown>;
 
     // Basic status list validation
-    if (!statusList || !statusList.credentialSubject || !statusList.credentialSubject.encodedList) {
+    const credentialSubject = statusList.credentialSubject as Record<string, unknown> | undefined;
+    if (!statusList || !credentialSubject || typeof credentialSubject.encodedList !== 'string') {
       throw new Error('Invalid status list format');
     }
 
     // Decode the bit array
-    const encodedList = statusList.credentialSubject.encodedList;
+    const encodedList = credentialSubject.encodedList;
     const bits = new Uint8Array(
       atob(encodedList)
         .split('')

@@ -4,25 +4,42 @@
   "description": "A risk assessment flag",
   "type": "object",
   "properties": {
+    "flagId": {
+      "type": "string",
+      "description": "Flag identifier"
+    },
     "severity": {
       "type": "string",
-      "enum": ["low", "medium", "high", "critical"],
+      "enum": ["low", "medium", "high", "critical", "warning", "info", "pass"],
       "description": "Risk severity level"
     },
     "category": {
       "type": "string",
-      "enum": ["editing", "tool", "signature", "ingredient", "validation"],
+      "enum": ["editing", "tool", "signature", "ingredient", "validation", "identity", "integrity", "provenance", "graph"],
       "description": "Risk category"
     },
     "message": {
       "type": "string",
-      "description": "Human-readable risk message"
+      "description": "Human-readable risk message (deprecated, use details instead)"
     },
     "code": {
       "type": "string",
       "description": "Risk code identifier"
+    },
+    "metadata": {
+      "type": "object",
+      "description": "Evidence metadata",
+      "additionalProperties": true
+    },
+    "scope": {
+      "type": "string",
+      "enum": ["public", "private"],
+      "description": "Visibility scope of the risk flag"
+    },
+    "details": {
+      "type": "string",
+      "description": "Detailed description of the risk flag"
     }
   },
-  "required": ["severity", "category", "message"]
+  "required": ["flagId", "severity", "category"]
 }
-

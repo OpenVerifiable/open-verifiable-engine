@@ -12,11 +12,10 @@ describe('Rate Limiter', () => {
     // Create minimal request/reply objects without heavy mocking
     request = {
       ip: '127.0.0.1',
-      user: undefined,
-    } as FastifyRequest;
+    } as Partial<FastifyRequest> as FastifyRequest;
 
     const headers: Record<string, string> = {};
-    const sentData: any[] = [];
+    const sentData: Array<Record<string, unknown>> = [];
     
     reply = {
       header: (name: string, value: string) => {
@@ -24,10 +23,10 @@ describe('Rate Limiter', () => {
         return reply;
       },
       code: (statusCode: number) => {
-        (reply as any).statusCode = statusCode;
+        (reply as FastifyReply & { statusCode?: number }).statusCode = statusCode;
         return reply;
       },
-      send: (data: any) => {
+      send: (data: Record<string, unknown>) => {
         sentData.push(data);
         return reply;
       },
@@ -48,7 +47,7 @@ describe('Rate Limiter', () => {
       // Make 5 requests (within limit)
       for (let i = 0; i < 5; i++) {
         await limiter(request, reply);
-        expect((reply as any).statusCode).not.toBe(429);
+        expect((reply as FastifyReply & { statusCode?: number }).statusCode).not.toBe(429);
       }
     });
 
@@ -66,7 +65,7 @@ describe('Rate Limiter', () => {
       // 4th request should be blocked
       await limiter(request, reply);
 
-      expect((reply as any).statusCode).toBe(429);
+      expect((reply as FastifyReply & { statusCode?: number }).statusCode).toBe(429);
     });
 
     it('should reset window after expiration', async () => {
@@ -81,7 +80,7 @@ describe('Rate Limiter', () => {
 
       // 3rd request should be blocked
       await limiter(request, reply);
-      expect((reply as any).statusCode).toBe(429);
+      expect((reply as FastifyReply & { statusCode?: number }).statusCode).toBe(429);
 
       // Advance time past window
       vi.advanceTimersByTime(60001);
@@ -90,15 +89,15 @@ describe('Rate Limiter', () => {
       const newReply = {
         header: () => newReply,
         code: (statusCode: number) => {
-          (newReply as any).statusCode = statusCode;
+          (newReply as FastifyReply & { statusCode?: number }).statusCode = statusCode;
           return newReply;
         },
         send: () => newReply,
-      } as FastifyReply;
+      } as Partial<FastifyReply> as FastifyReply;
 
       // Should allow requests again
       await limiter(request, newReply);
-      expect((newReply as any).statusCode).not.toBe(429);
+      expect((newReply as FastifyReply & { statusCode?: number }).statusCode).not.toBe(429);
     });
 
     it('should use custom key generator', async () => {
@@ -130,10 +129,10 @@ describe('Rate Limiter', () => {
         await limiter(request, reply);
       }
 
-      expect((request as any).velocity).toBeDefined();
-      expect((request as any).velocity.count).toBe(5);
-      expect((request as any).velocity.maxRequests).toBe(10);
-      expect((request as any).velocity.windowMs).toBe(60000);
+      expect((request as FastifyRequest & { velocity?: { count?: number; maxRequests?: number; windowMs?: number; isHighVelocity?: boolean } }).velocity).toBeDefined();
+      expect((request as FastifyRequest & { velocity?: { count?: number; maxRequests?: number; windowMs?: number } }).velocity?.count).toBe(5);
+      expect((request as FastifyRequest & { velocity?: { count?: number; maxRequests?: number; windowMs?: number } }).velocity?.maxRequests).toBe(10);
+      expect((request as FastifyRequest & { velocity?: { count?: number; maxRequests?: number; windowMs?: number } }).velocity?.windowMs).toBe(60000);
     });
 
     it('should set rate limit headers', async () => {
@@ -150,7 +149,7 @@ describe('Rate Limiter', () => {
         },
         code: () => replyWithHeaders,
         send: () => replyWithHeaders,
-      } as FastifyReply;
+      } as Partial<FastifyReply> as FastifyReply;
 
       await limiter(request, replyWithHeaders);
 
@@ -172,7 +171,7 @@ describe('Rate Limiter', () => {
         },
         code: () => replyWithHeaders,
         send: () => replyWithHeaders,
-      } as FastifyReply;
+      } as Partial<FastifyReply> as FastifyReply;
 
       // Make 3 requests
       for (let i = 0; i < 3; i++) {
@@ -189,25 +188,25 @@ describe('Rate Limiter', () => {
         windowMs: 60000,
       });
 
-      const sentData: any[] = [];
+      const sentData: Array<Record<string, unknown>> = [];
       const replyWithSend = {
         header: () => replyWithSend,
         code: (statusCode: number) => {
-          (replyWithSend as any).statusCode = statusCode;
+          (replyWithSend as FastifyReply & { statusCode?: number }).statusCode = statusCode;
           return replyWithSend;
         },
-        send: (data: any) => {
+        send: (data: Record<string, unknown>) => {
           sentData.push(data);
           return replyWithSend;
         },
-      } as FastifyReply;
+      } as Partial<FastifyReply> as FastifyReply;
 
       // Make 3 requests (exceeds limit)
       await limiter(request, replyWithSend);
       await limiter(request, replyWithSend);
       await limiter(request, replyWithSend);
 
-      expect((replyWithSend as any).statusCode).toBe(429);
+      expect((replyWithSend as FastifyReply & { statusCode?: number }).statusCode).toBe(429);
       expect(sentData[0]).toMatchObject({
         error: 'Rate limit exceeded',
         code: 'RATE_LIMIT_EXCEEDED',
@@ -223,11 +222,11 @@ describe('Rate Limiter', () => {
 
       await limiter(request, reply);
 
-      expect((request as any).velocity).toBeDefined();
-      expect((request as any).velocity).toHaveProperty('count');
-      expect((request as any).velocity).toHaveProperty('maxRequests');
-      expect((request as any).velocity).toHaveProperty('windowMs');
-      expect((request as any).velocity).toHaveProperty('isHighVelocity');
+      expect((request as FastifyRequest & { velocity?: { count?: number; maxRequests?: number; windowMs?: number; isHighVelocity?: boolean } }).velocity).toBeDefined();
+      expect((request as FastifyRequest & { velocity?: { count?: number; maxRequests?: number; windowMs?: number; isHighVelocity?: boolean } }).velocity).toHaveProperty('count');
+      expect((request as FastifyRequest & { velocity?: { count?: number; maxRequests?: number; windowMs?: number; isHighVelocity?: boolean } }).velocity).toHaveProperty('maxRequests');
+      expect((request as FastifyRequest & { velocity?: { count?: number; maxRequests?: number; windowMs?: number; isHighVelocity?: boolean } }).velocity).toHaveProperty('windowMs');
+      expect((request as FastifyRequest & { velocity?: { count?: number; maxRequests?: number; windowMs?: number; isHighVelocity?: boolean } }).velocity).toHaveProperty('isHighVelocity');
     });
 
     it('should flag high velocity (>80% of limit)', async () => {
@@ -241,7 +240,7 @@ describe('Rate Limiter', () => {
         await limiter(request, reply);
       }
 
-      expect((request as any).velocity.isHighVelocity).toBe(true);
+      expect((request as FastifyRequest & { velocity?: { isHighVelocity?: boolean } }).velocity?.isHighVelocity).toBe(true);
     });
 
     it('should not flag high velocity when below 80%', async () => {
@@ -255,7 +254,7 @@ describe('Rate Limiter', () => {
         await limiter(request, reply);
       }
 
-      expect((request as any).velocity.isHighVelocity).toBe(false);
+      expect((request as FastifyRequest & { velocity?: { isHighVelocity?: boolean } }).velocity?.isHighVelocity).toBe(false);
     });
 
     it('should use entityId when available', async () => {
@@ -264,7 +263,7 @@ describe('Rate Limiter', () => {
         windowMs: 60000,
       });
 
-      request.user = { entityId: 'did:test:123' } as any;
+      (request as FastifyRequest & { user?: { entityId?: string }; ip?: string }).user = { entityId: 'did:test:123' };
 
       await limiter(request, reply);
 
@@ -277,7 +276,7 @@ describe('Rate Limiter', () => {
       await limiter(request2, reply);
 
       // Should count as same user (entityId takes precedence)
-      expect((request2 as any).velocity.count).toBe(2);
+      expect((request2 as FastifyRequest & { velocity?: { count?: number } }).velocity?.count).toBe(2);
     });
 
     it('should fallback to IP when entityId missing', async () => {
@@ -286,12 +285,12 @@ describe('Rate Limiter', () => {
         windowMs: 60000,
       });
 
-      request.user = undefined;
-      request.ip = '192.168.1.1';
+      (request as FastifyRequest & { user?: { entityId?: string }; ip?: string }).user = undefined;
+      (request as FastifyRequest & { user?: { entityId?: string }; ip?: string }).ip = '192.168.1.1';
 
       await limiter(request, reply);
 
-      expect((request as any).velocity.count).toBe(1);
+      expect((request as FastifyRequest & { velocity?: { count?: number } }).velocity?.count).toBe(1);
     });
 
     it('should fallback to unknown when IP missing', async () => {
@@ -300,12 +299,12 @@ describe('Rate Limiter', () => {
         windowMs: 60000,
       });
 
-      request.user = undefined;
-      request.ip = undefined;
+      (request as FastifyRequest & { user?: { entityId?: string }; ip?: string }).user = undefined;
+      (request as FastifyRequest & { user?: { entityId?: string }; ip?: string }).ip = undefined;
 
       await limiter(request, reply);
 
-      expect((request as any).velocity.count).toBe(1);
+      expect((request as FastifyRequest & { velocity?: { count?: number } }).velocity?.count).toBe(1);
     });
 
     it('should set X-RateLimit-Reset header when limit exceeded', async () => {
@@ -322,7 +321,7 @@ describe('Rate Limiter', () => {
         },
         code: () => replyWithHeaders,
         send: () => replyWithHeaders,
-      } as FastifyReply;
+      } as Partial<FastifyReply> as FastifyReply;
 
       // Make 3 requests (exceeds limit)
       await limiter(request, replyWithHeaders);
@@ -336,18 +335,18 @@ describe('Rate Limiter', () => {
 
   describe('uploadRateLimiter', () => {
     it('should be configured with 10 requests per minute', async () => {
-      const sentData: any[] = [];
+      const sentData: Array<Record<string, unknown>> = [];
       const replyWithSend = {
         header: () => replyWithSend,
         code: (statusCode: number) => {
-          (replyWithSend as any).statusCode = statusCode;
+          (replyWithSend as FastifyReply & { statusCode?: number }).statusCode = statusCode;
           return replyWithSend;
         },
-        send: (data: any) => {
+        send: (data: Record<string, unknown>) => {
           sentData.push(data);
           return replyWithSend;
         },
-      } as FastifyReply;
+      } as Partial<FastifyReply> as FastifyReply;
 
       // Make 10 requests (at limit)
       for (let i = 0; i < 10; i++) {
@@ -357,24 +356,24 @@ describe('Rate Limiter', () => {
       // 11th request should be blocked
       await uploadRateLimiter(request, replyWithSend);
 
-      expect((replyWithSend as any).statusCode).toBe(429);
+      expect((replyWithSend as FastifyReply & { statusCode?: number }).statusCode).toBe(429);
     });
 
     it('should use entityId when available', async () => {
-      request.user = { entityId: 'did:test:123' } as any;
+      (request as FastifyRequest & { user?: { entityId?: string }; ip?: string }).user = { entityId: 'did:test:123' };
 
       await uploadRateLimiter(request, reply);
 
-      expect((request as any).velocity.count).toBe(1);
+      expect((request as FastifyRequest & { velocity?: { count?: number } }).velocity?.count).toBe(1);
     });
 
     it('should fallback to IP when entityId missing', async () => {
-      request.user = undefined;
-      request.ip = '192.168.1.1';
+      (request as FastifyRequest & { user?: { entityId?: string }; ip?: string }).user = undefined;
+      (request as FastifyRequest & { user?: { entityId?: string }; ip?: string }).ip = '192.168.1.1';
 
       await uploadRateLimiter(request, reply);
 
-      expect((request as any).velocity.count).toBe(1);
+      expect((request as FastifyRequest & { velocity?: { count?: number } }).velocity?.count).toBe(1);
     });
   });
 });

@@ -71,7 +71,7 @@ export class ExifIpAnalyzer {
         return null;
       }
 
-      const data = await response.json();
+      const data = await response.json() as Record<string, unknown>;
       if (data.error || !data.latitude || !data.longitude) {
         return null;
       }

@@ -67,7 +67,7 @@ describe('MyContentPage', () => {
         getIdTokenClaims: vi.fn(),
         isLoading: false,
         error: undefined,
-      } as any);
+      } as Partial<typeof useLogto>);
 
       renderWithProviders(<MyContentPage />);
 
@@ -85,7 +85,7 @@ describe('MyContentPage', () => {
         getIdTokenClaims: vi.fn(),
         isLoading: false,
         error: undefined,
-      } as any);
+      } as Partial<typeof useLogto>);
 
       renderWithProviders(<MyContentPage />);
 
@@ -106,7 +106,7 @@ describe('MyContentPage', () => {
         getIdTokenClaims: vi.fn(),
         isLoading: false,
         error: undefined,
-      } as any);
+      } as Partial<typeof useLogto>);
     });
 
     it('should show loading state while DIDComm initializes', () => {
@@ -138,7 +138,7 @@ describe('MyContentPage', () => {
 
     it('should show loading state while fetching content via DIDComm', async () => {
       vi.mocked(useDIDCommHook.useDIDComm).mockReturnValue({
-        client: mockDidcommClient as any,
+        client: mockDidcommClient as Record<string, unknown>,
         isReady: true,
         error: null,
       });
@@ -156,7 +156,7 @@ describe('MyContentPage', () => {
 
     it('should display empty state when user has no content', async () => {
       vi.mocked(useDIDCommHook.useDIDComm).mockReturnValue({
-        client: mockDidcommClient as any,
+        client: mockDidcommClient as Record<string, unknown>,
         isReady: true,
         error: null,
       });
@@ -181,7 +181,7 @@ describe('MyContentPage', () => {
 
     it('should display content list when user has uploaded content', async () => {
       vi.mocked(useDIDCommHook.useDIDComm).mockReturnValue({
-        client: mockDidcommClient as any,
+        client: mockDidcommClient as Record<string, unknown>,
         isReady: true,
         error: null,
       });
@@ -229,7 +229,7 @@ describe('MyContentPage', () => {
 
     it('should display error message when DIDComm call fails', async () => {
       vi.mocked(useDIDCommHook.useDIDComm).mockReturnValue({
-        client: mockDidcommClient as any,
+        client: mockDidcommClient as Record<string, unknown>,
         isReady: true,
         error: null,
       });
@@ -245,7 +245,7 @@ describe('MyContentPage', () => {
 
     it('should navigate to verification page when View Details is clicked', async () => {
       vi.mocked(useDIDCommHook.useDIDComm).mockReturnValue({
-        client: mockDidcommClient as any,
+        client: mockDidcommClient as Record<string, unknown>,
         isReady: true,
         error: null,
       });
@@ -278,7 +278,7 @@ describe('MyContentPage', () => {
 
     it('should navigate to upload page when Upload Content button is clicked in empty state', async () => {
       vi.mocked(useDIDCommHook.useDIDComm).mockReturnValue({
-        client: mockDidcommClient as any,
+        client: mockDidcommClient as Record<string, unknown>,
         isReady: true,
         error: null,
       });
@@ -301,7 +301,7 @@ describe('MyContentPage', () => {
 
     it('should format dates correctly', async () => {
       vi.mocked(useDIDCommHook.useDIDComm).mockReturnValue({
-        client: mockDidcommClient as any,
+        client: mockDidcommClient as Record<string, unknown>,
         isReady: true,
         error: null,
       });

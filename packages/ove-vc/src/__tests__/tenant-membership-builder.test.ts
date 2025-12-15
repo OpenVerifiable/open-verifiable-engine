@@ -103,13 +103,16 @@ describe('TenantMembershipBuilder', () => {
       expect(subject.joinedAt).toBeDefined(); // Timestamp
 
       // Should NOT include PII
-      expect((subject as any).email).toBeUndefined();
-      expect((subject as any).name).toBeUndefined();
-      expect((subject as any).phone).toBeUndefined();
-      expect((subject as any).address).toBeUndefined();
+      const subjectObj = subject as Record<string, unknown>;
+      expect(subjectObj.email).toBeUndefined();
+      expect(subjectObj.name).toBeUndefined();
+      expect(subjectObj.phone).toBeUndefined();
+      expect(subjectObj.address).toBeUndefined();
     });
   });
 });
+
+
 
 
 

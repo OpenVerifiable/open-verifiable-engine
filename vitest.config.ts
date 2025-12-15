@@ -3,7 +3,9 @@ import { defineConfig } from 'vitest/config';
 const sourceGlobs = ['packages/*/src/**/*.{ts,tsx}'];
 const testGlobs = [
   'packages/*/src/**/*.{test,spec}.{ts,tsx}',
-  'packages/*/src/**/__tests__/**/*.{ts,tsx}'
+  'packages/*/src/**/__tests__/**/*.{ts,tsx}',
+  'scripts/**/__tests__/**/*.{test,spec}.{ts,tsx}',
+  'apps/*/src/**/__tests__/**/*.{test,spec}.{ts,tsx}'
 ];
 
 export default defineConfig({

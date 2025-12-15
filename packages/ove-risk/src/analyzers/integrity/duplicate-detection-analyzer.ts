@@ -86,7 +86,7 @@ export class DuplicateDetectionAnalyzer {
     }
 
     // 3. C2PA Claim Chain Match
-    if (c2paInfo?.hasManifest && c2paInfo.ingredients) {
+    if (c2paInfo?.hasManifest && c2paInfo.summary?.history && Array.isArray(c2paInfo.summary.history) && c2paInfo.summary.history.length > 0) {
       const c2paMatches = await this.checkC2PAIngredientMatch(c2paInfo, context?.trustStore);
       allEvidence.push(...c2paMatches);
     }
@@ -205,12 +205,14 @@ export class DuplicateDetectionAnalyzer {
   ): Promise<DuplicateEvidence[]> {
     const evidence: DuplicateEvidence[] = [];
 
-    if (!c2paInfo.ingredients || c2paInfo.ingredients.length === 0) {
+    const ingredients = (c2paInfo.summary?.history || []) as Array<{ hash?: string; [key: string]: unknown }>;
+    if (!ingredients || ingredients.length === 0) {
       return evidence;
     }
 
     // Check if any ingredients match existing assets
-    for (const ingredient of c2paInfo.ingredients) {
+    for (let i = 0; i < ingredients.length; i++) {
+      const ingredient = ingredients[i];
       const ingredientHash = ingredient.hash as string | undefined;
       if (ingredientHash && trustStore) {
         const existing = await trustStore.getRecord(ingredientHash);
@@ -220,7 +222,7 @@ export class DuplicateDetectionAnalyzer {
             confidence: 0.85, // High confidence - ingredient match suggests derivation
             metadata: {
               ingredientHash,
-              ingredientIndex: c2paInfo.ingredients?.indexOf(ingredient),
+              ingredientIndex: i,
               matchCount: 1
             },
             referencedAsset: ingredientHash
@@ -237,8 +239,8 @@ export class DuplicateDetectionAnalyzer {
    * Compare device metadata, timestamps, EXIF fields, GPS, and claim generators
    */
   private async checkMetadataFingerprint(
-    metadata: AssetMetadata,
-    trustStore?: { 
+    _metadata: AssetMetadata,
+    _trustStore?: { 
       getRecord(hash: string): Promise<{ assetHash: string; metadata?: Record<string, unknown> } | null>;
       // Would need a method to query by metadata fingerprint
     }
@@ -253,8 +255,8 @@ export class DuplicateDetectionAnalyzer {
    * Check if a prior Proof of Upload (PoU) VC or other content lineage credential is referenced
    */
   private async checkLineageReference(
-    assetHash: string,
-    veramoAgent: unknown
+    _assetHash: string,
+    _veramoAgent: unknown
   ): Promise<DuplicateEvidence[]> {
     // This would query Veramo for VCs that reference this asset hash
     // For now, return empty - to be implemented when VC querying is integrated

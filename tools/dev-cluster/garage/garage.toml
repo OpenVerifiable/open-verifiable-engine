@@ -1,0 +1,17 @@
+metadata_dir = "/var/lib/garage/meta"
+data_dir = "/var/lib/garage/data"
+rpc_bind_addr = "0.0.0.0:3901"
+rpc_public_addr = "garage:3901"
+rpc_secret = "2048f59440068aae8efb8c0d9c385c507c81173a86126925c6171febae8b94c9"
+replication_mode = "1"
+
+[s3_api]
+api_bind_addr = "0.0.0.0:3900"
+s3_region = "us-east-1"
+
+[admin]
+api_bind_addr = "0.0.0.0:3902"
+admin_token = "admin-token-change-in-production"
+
+[log]
+level = "info"

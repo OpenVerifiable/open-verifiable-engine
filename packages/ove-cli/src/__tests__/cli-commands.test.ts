@@ -53,7 +53,7 @@ describe('CLI Command Handlers', () => {
     it('should validate username is not empty', async () => {
       const { default: inquirer } = await import('inquirer');
       
-      const promptCall = vi.mocked(inquirer.prompt).mock.calls[0];
+      const _promptCall = vi.mocked(inquirer.prompt).mock.calls[0];
       // Verify validator exists and works
       const usernamePrompt = { validate: (input: string) => input.length > 0 || 'Username cannot be empty' };
       

@@ -26,7 +26,7 @@ describe('DIDResolutionService', () => {
         ],
       };
 
-      (global.fetch as any).mockResolvedValue({
+      vi.mocked(global.fetch).mockResolvedValue({
         ok: true,
         json: async () => ({ didDocument: mockDidDocument }),
       });
@@ -54,7 +54,7 @@ describe('DIDResolutionService', () => {
     });
 
     it('should handle resolution errors', async () => {
-      (global.fetch as any).mockResolvedValue({
+      vi.mocked(global.fetch).mockResolvedValue({
         ok: false,
         status: 404,
         statusText: 'Not Found',
@@ -67,7 +67,7 @@ describe('DIDResolutionService', () => {
     });
 
     it('should handle network errors', async () => {
-      (global.fetch as any).mockRejectedValue(new Error('Network error'));
+      vi.mocked(global.fetch).mockRejectedValue(new Error('Network error'));
 
       const result = await service.resolveDID('did:web:example.com');
 
@@ -76,7 +76,7 @@ describe('DIDResolutionService', () => {
     });
 
     it('should validate DID document ID matches', async () => {
-      (global.fetch as any).mockResolvedValue({
+      vi.mocked(global.fetch).mockResolvedValue({
         ok: true,
         json: async () => ({
           didDocument: {
@@ -194,7 +194,7 @@ describe('DIDResolutionService', () => {
         ],
       };
 
-      (global.fetch as any).mockResolvedValue({
+      vi.mocked(global.fetch).mockResolvedValue({
         ok: true,
         json: async () => ({ didDocument: mockDidDocument }),
       });
@@ -216,7 +216,7 @@ describe('DIDResolutionService', () => {
         ],
       };
 
-      (global.fetch as any).mockResolvedValue({
+      vi.mocked(global.fetch).mockResolvedValue({
         ok: true,
         json: async () => ({ didDocument: mockDidDocument }),
       });
@@ -227,7 +227,7 @@ describe('DIDResolutionService', () => {
     });
 
     it('should handle resolution failure', async () => {
-      (global.fetch as any).mockResolvedValue({
+      vi.mocked(global.fetch).mockResolvedValue({
         ok: false,
         status: 404,
       });
@@ -249,7 +249,7 @@ describe('DIDResolutionService', () => {
         service: [],
       };
 
-      (global.fetch as any)
+      vi.mocked(global.fetch)
         .mockResolvedValueOnce({
           ok: true,
           json: async () => ({ didDocument: mockDid1 }),

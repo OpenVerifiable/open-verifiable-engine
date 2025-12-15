@@ -99,10 +99,10 @@ async function handleDirectoryCreated(
   event: CCAssetsWebhookEvent,
   fastify: FastifyInstance
 ): Promise<void> {
-  fastify.log.info('Processing directory.created event', { 
+  fastify.log.info({ 
     directoryId: event.data.id,
     path: event.data.path 
-  });
+  }, 'Processing directory.created event');
   
   // TODO: Implement directory creation logic
   // - Store directory metadata
@@ -119,10 +119,10 @@ async function handleDirectoryDeleted(
   event: CCAssetsWebhookEvent,
   fastify: FastifyInstance
 ): Promise<void> {
-  fastify.log.info('Processing directory.deleted event', { 
+  fastify.log.info({ 
     directoryId: event.data.id,
     path: event.data.path 
-  });
+  }, 'Processing directory.deleted event');
   
   // TODO: Implement directory deletion logic
   // - Remove directory from index
@@ -139,10 +139,10 @@ async function handleDirectoryUpdated(
   event: CCAssetsWebhookEvent,
   fastify: FastifyInstance
 ): Promise<void> {
-  fastify.log.info('Processing directory.updated event', { 
+  fastify.log.info({ 
     directoryId: event.data.id,
     path: event.data.path 
-  });
+  }, 'Processing directory.updated event');
   
   // TODO: Implement directory update logic
   // - Update directory metadata
@@ -159,11 +159,11 @@ async function handleFileCreated(
   event: CCAssetsWebhookEvent,
   fastify: FastifyInstance
 ): Promise<void> {
-  fastify.log.info('Processing file.created event', { 
+  fastify.log.info({ 
     fileId: event.data.id,
     path: event.data.path,
     mimeType: event.data.mimeType 
-  });
+  }, 'Processing file.created event');
   
   // TODO: Implement file creation logic
   // - Store file metadata
@@ -181,10 +181,10 @@ async function handleFileDeleted(
   event: CCAssetsWebhookEvent,
   fastify: FastifyInstance
 ): Promise<void> {
-  fastify.log.info('Processing file.deleted event', { 
+  fastify.log.info({ 
     fileId: event.data.id,
     path: event.data.path 
-  });
+  }, 'Processing file.deleted event');
   
   // TODO: Implement file deletion logic
   // - Remove file from index
@@ -201,11 +201,11 @@ async function handleFileUpdated(
   event: CCAssetsWebhookEvent,
   fastify: FastifyInstance
 ): Promise<void> {
-  fastify.log.info('Processing file.updated event', { 
+  fastify.log.info({ 
     fileId: event.data.id,
     path: event.data.path,
     modifiedAt: event.data.modifiedAt 
-  });
+  }, 'Processing file.updated event');
   
   // TODO: Implement file update logic
   // - Update file metadata
@@ -245,7 +245,7 @@ async function processEvent(
       await handleFileUpdated(event, fastify);
       break;
     default:
-      fastify.log.info('Unhandled webhook event type', { eventType });
+      fastify.log.info({ eventType }, 'Unhandled webhook event type');
   }
 }
 
@@ -294,10 +294,10 @@ export async function registerAdobeCCAssetsWebhookRoutes(
       
       // If neither method authenticated and we have credentials, reject
       if (!isAuthenticated) {
-        fastify.log.warn('Webhook authentication failed', {
+        fastify.log.warn({
           hasAuthHeader: !!authHeader,
           hasSignature: !!signature
-        });
+        }, 'Webhook authentication failed');
         return reply.status(401).send({ error: 'Authentication failed' });
       }
     } else {
@@ -326,7 +326,7 @@ export async function registerAdobeCCAssetsWebhookRoutes(
         }
       }
       else {
-        fastify.log.warn('Invalid webhook payload structure', { payload });
+        fastify.log.warn({ payload }, 'Invalid webhook payload structure');
         return reply.status(400).send({ error: 'Invalid webhook payload' });
       }
 

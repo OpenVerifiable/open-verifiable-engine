@@ -4,7 +4,7 @@ import { CheqdStudioClient } from '@ove/studio-client';
 
 describe('DLRVerificationService', () => {
   let service: DLRVerificationService;
-  let mockStudioClient: any;
+  let mockStudioClient: Record<string, unknown>;
 
   beforeEach(() => {
     mockStudioClient = {
@@ -196,5 +196,7 @@ describe('DLRVerificationService', () => {
     });
   });
 });
+
+
 
 

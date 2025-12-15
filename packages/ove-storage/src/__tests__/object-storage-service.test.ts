@@ -45,12 +45,16 @@ vi.mock('../adapters/s3.js', () => {
 describe('ObjectStorageService', () => {
   let service: ObjectStorageService;
   let mockAdapter: S3Adapter;
-  let mocks: ReturnType<typeof vi.importMock<typeof import('../adapters/s3.js')>>['__mocks'];
+  let mocks: Record<string, unknown> | undefined;
 
   beforeEach(async () => {
     const module = await import('../adapters/s3.js');
-    mocks = (module as any).__mocks;
-    Object.values(mocks).forEach((mock: any) => mock.mockClear());
+    mocks = (module as { __mocks?: Record<string, unknown> }).__mocks;
+    Object.values(mocks || {}).forEach((mock: unknown) => {
+      if (mock && typeof mock === 'object' && 'mockClear' in mock && typeof (mock as { mockClear: unknown }).mockClear === 'function') {
+        (mock as { mockClear: () => void }).mockClear();
+      }
+    });
     
     mockAdapter = new S3Adapter({
       endpoint: 'http://localhost:8333',

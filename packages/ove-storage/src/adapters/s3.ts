@@ -10,10 +10,11 @@ import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
  * with the engine's IStorageProvider interface while using the consolidated
  * SDK implementation.
  * 
- * Uses direct source import to avoid SDK build dependency issues during development.
- * In production, this should use: @openverifiable/open-verifiable-id-sdk
+ * Note: S3StorageAdapter is not exported from SDK's main entry point,
+ * so we import from the dist folder of the published package.
  */
-import { S3StorageAdapter, type S3StorageConfig } from '../../../../../open-verifiable-id-sdk/src/core/storage/adapters/adapter-s3.js';
+// @ts-expect-error - S3StorageAdapter is not exported from SDK main entry, but exists in dist
+import { S3StorageAdapter, type S3StorageConfig } from '@openverifiable/open-verifiable-id-sdk/dist/core/storage/adapters/adapter-s3.js';
 
 // Re-export SDK's S3 adapter config type for convenience
 export type { S3StorageConfig };
@@ -21,17 +22,29 @@ export type { S3StorageConfig };
 export class S3Adapter implements IStorageProvider {
   private sdkAdapter: S3StorageAdapter;
   private s3Client: S3Client;
+  private s3ClientForPresigning: S3Client;  // Separate client for presigned URLs
   private bucket: string;
+  private publicEndpoint?: string;  // Optional public endpoint for presigned URLs
 
-  constructor(config: S3StorageConfig) {
+  constructor(config: S3StorageConfig & { publicEndpoint?: string }) {
     this.sdkAdapter = new S3StorageAdapter(config);
     this.bucket = config.bucket;
+    this.publicEndpoint = config.publicEndpoint;
     
     // Store config for error messages
-    (this as any).__config = config;
+    (this as Record<string, unknown> & { __config?: S3StorageConfig }).__config = config;
     
-    // Re-create client for management ops (create bucket) not exposed by SDK adapter yet
-    // TODO: Expose management ops in SDK adapter
+    // Debug: Log the credentials being used (first 10 chars only for security)
+    console.log(`🔑 S3Adapter initialized with:`);
+    console.log(`   Internal Endpoint: ${config.endpoint}`);
+    if (config.publicEndpoint) {
+      console.log(`   Public Endpoint: ${config.publicEndpoint} (for presigned URLs)`);
+    }
+    console.log(`   Access Key: ${config.accessKeyId?.substring(0, 10)}...`);
+    console.log(`   Region: ${config.region}`);
+    console.log(`   Bucket: ${config.bucket}`);
+    
+    // Client for management ops (uses internal endpoint - localhost)
     this.s3Client = new S3Client({
       endpoint: config.endpoint,
       region: config.region,
@@ -40,6 +53,20 @@ export class S3Adapter implements IStorageProvider {
         secretAccessKey: config.secretAccessKey
       },
       forcePathStyle: config.forcePathStyle ?? true,
+      // Disable automatic checksum calculation - Garage validates them strictly
+      requestChecksumCalculation: 'WHEN_REQUIRED',
+    });
+    
+    // Client for presigned URLs (uses public endpoint - ngrok if available)
+    this.s3ClientForPresigning = new S3Client({
+      endpoint: config.publicEndpoint || config.endpoint,
+      region: config.region,
+      credentials: {
+        accessKeyId: config.accessKeyId,
+        secretAccessKey: config.secretAccessKey
+      },
+      forcePathStyle: config.forcePathStyle ?? true,
+      requestChecksumCalculation: 'WHEN_REQUIRED',
     });
   }
 
@@ -49,9 +76,20 @@ export class S3Adapter implements IStorageProvider {
   async init(): Promise<void> {
     try {
       await this.s3Client.send(new HeadBucketCommand({ Bucket: this.bucket }));
-      // Bucket exists, we're good
+      // Bucket exists, configure CORS if not already configured
+      console.log(`✓ S3 bucket '${this.bucket}' exists`);
+      try {
+        await this.configureBucketCors();
+        console.log(`✓ CORS configured for bucket '${this.bucket}'`);
+      } catch (corsError: unknown) {
+        // CORS configuration failure is not critical - log warning but continue
+        console.warn(`⚠️  Could not configure CORS for bucket '${this.bucket}':`, corsError);
+        console.warn(`   Error details: ${corsError.message || corsError.name || 'Unknown error'}`);
+      }
       return;
-    } catch (error: any) {
+    } catch (error: unknown) {
+      console.log(`⚠️  HeadBucket failed for '${this.bucket}':`, error);
+      console.log(`   Error name: ${error.name}, code: ${error.Code}, status: ${error.$metadata?.httpStatusCode}`);
       // Check if bucket doesn't exist (404) or if it's a different error
       const isNotFound = error.name === 'NotFound' || 
                         error.$metadata?.httpStatusCode === 404 ||
@@ -68,12 +106,12 @@ export class S3Adapter implements IStorageProvider {
           try {
             await this.configureBucketCors();
             console.log(`✓ CORS configured for bucket '${this.bucket}'`);
-          } catch (corsError: any) {
+          } catch (corsError: unknown) {
             // CORS configuration failure is not critical - log warning but continue
             console.warn(`⚠️  Could not configure CORS for bucket '${this.bucket}': ${corsError.message || corsError.name || 'Unknown error'}`);
             console.warn(`   CORS can be configured manually via S3 API or using -allowedOrigins flag`);
           }
-        } catch (createError: any) {
+        } catch (createError: unknown) {
           // Handle various bucket creation errors gracefully
           // Bucket might already exist (race condition) or we might not have permissions
           const isAlreadyExists = 
@@ -89,27 +127,27 @@ export class S3Adapter implements IStorageProvider {
             try {
               await this.s3Client.send(new HeadBucketCommand({ Bucket: this.bucket }));
               return;
-            } catch (verifyError: any) {
+            } catch (verifyError: unknown) {
               // If we can't verify, log warning but continue
               console.warn(`⚠️  Could not verify bucket '${this.bucket}': ${verifyError.message}`);
               return;
             }
           }
           
-          // If it's an XML parsing error, MinIO might be returning a non-XML response
+          // If it's an XML parsing error, S3-compatible storage might be returning a non-XML response
           // This often happens when the bucket already exists or there's a configuration issue
-          // Common with ngrok proxies or when MinIO returns HTML/text error pages
+          // Common with ngrok proxies or when S3 services return HTML/text error pages
           if (createError.message?.includes('char') && createError.message?.includes('is not expected')) {
             // Try to get the actual endpoint for better error message
             let endpointStr = 'S3 endpoint';
             try {
               // Get endpoint from the config passed to constructor
-              const config = (this as any).__config || {};
+              const config = (this as Record<string, unknown> & { __config?: S3StorageConfig }).__config || {};
               if (config.endpoint) {
                 endpointStr = config.endpoint;
               } else {
                 // Fallback: try to get from client config
-                const endpoint = (this.s3Client.config as any).endpoint;
+                const endpoint = (this.s3Client.config as Record<string, unknown>).endpoint;
                 if (typeof endpoint === 'string') {
                   endpointStr = endpoint;
                 } else if (endpoint && typeof endpoint === 'function') {
@@ -129,7 +167,7 @@ export class S3Adapter implements IStorageProvider {
             // Try to inspect the raw response if available
             let rawResponseHint = '';
             try {
-              const response = (createError as any).$response;
+              const response = (createError as Record<string, unknown> & { $response?: { body?: string | { text?: () => Promise<string> } } }).$response;
               if (response?.body) {
                 const bodyText = typeof response.body === 'string' 
                   ? response.body 
@@ -142,11 +180,11 @@ export class S3Adapter implements IStorageProvider {
             }
             
             // Log warning but don't crash - the bucket might already exist
-            // This is common with ngrok proxies or when using MinIO through a reverse proxy
+            // This is common with ngrok proxies or when using S3-compatible storage through a reverse proxy
             console.warn(
               `⚠️  Could not create S3 bucket '${this.bucket}'. ` +
               `The S3 service at ${endpointStr} returned an unexpected response format. ` +
-              `This may indicate the bucket already exists, or MinIO/S3 is behind a proxy (ngrok) that's modifying responses. ` +
+              `This may indicate the bucket already exists, or S3-compatible storage is behind a proxy (ngrok) that's modifying responses. ` +
               `The server will continue, but S3 operations may fail.${rawResponseHint}`
             );
             
@@ -155,7 +193,7 @@ export class S3Adapter implements IStorageProvider {
               await this.s3Client.send(new HeadBucketCommand({ Bucket: this.bucket }));
               console.log(`✓ S3 bucket '${this.bucket}' is accessible (bucket exists)`);
               return;
-            } catch (verifyError: any) {
+            } catch (verifyError: unknown) {
               // If verification also fails, it might be a different issue
               // Check if it's also an XML parsing error (proxy issue) or a real 404
               const isXmlError = verifyError.message?.includes('char') && verifyError.message?.includes('is not expected');
@@ -165,12 +203,12 @@ export class S3Adapter implements IStorageProvider {
                 console.warn(
                   `⚠️  Could not verify bucket '${this.bucket}': XML parsing error. ` +
                   `This suggests the S3 service at ${endpointStr} is not returning proper S3 responses. ` +
-                  `Check if MinIO is properly configured behind the ngrok proxy.`
+                  `Check if S3-compatible storage is properly configured behind the ngrok proxy.`
                 );
               } else if (isNotFound) {
                 console.warn(
                   `⚠️  Bucket '${this.bucket}' does not exist and could not be created. ` +
-                  `S3 operations will fail. Please create the bucket manually or check S3/MinIO configuration.`
+                  `S3 operations will fail. Please create the bucket manually or check S3-compatible storage configuration.`
                 );
               } else {
                 console.warn(`⚠️  Could not verify bucket '${this.bucket}': ${verifyError.message || verifyError.name || 'Unknown error'}`);
@@ -250,7 +288,7 @@ export class S3Adapter implements IStorageProvider {
         Key: key,
       }));
       return true;
-    } catch (error: any) {
+    } catch (error: unknown) {
       if (error.name === 'NotFound' || error.$metadata?.httpStatusCode === 404) {
         return false;
       }
@@ -270,8 +308,15 @@ export class S3Adapter implements IStorageProvider {
       Bucket: this.bucket,
       Key: key,
       ...(contentType && { ContentType: contentType }),
+      // Note: Do NOT include ChecksumAlgorithm here - it causes Garage to validate
+      // the checksum strictly, and the SDK sends placeholder values that fail
     });
-    return await getSignedUrl(this.s3Client, command, { expiresIn });
+    // Use the client configured for public endpoint (ngrok) for presigned URLs
+    return await getSignedUrl(this.s3ClientForPresigning, command, { 
+      expiresIn,
+      // Only sign essential headers to avoid checksum validation issues
+      signableHeaders: new Set(['host']),
+    });
   }
 
   /**

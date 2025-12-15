@@ -11,10 +11,10 @@ import type {
 
 describe('DuplicateQueryService', () => {
   let service: DuplicateQueryService;
-  let mockIndexService: any;
-  let mockObjectStorage: any;
-  let mockDLRVerification: any;
-  let mockDIDResolution: any;
+  let mockIndexService: Record<string, unknown>;
+  let mockObjectStorage: Record<string, unknown>;
+  let mockDLRVerification: Record<string, unknown>;
+  let mockDIDResolution: Record<string, unknown>;
 
   beforeEach(() => {
     mockIndexService = {
@@ -66,7 +66,6 @@ describe('DuplicateQueryService', () => {
         created_at: '2025-01-01T00:00:00Z',
         updated_at: '2025-01-01T00:00:00Z',
         status: 'active',
-        storage_uri: 's3://bucket/key',
         payload_b64: Buffer.from(JSON.stringify({ credentialSubject: {} })).toString('base64'),
         crypto: {
           enc_alg: 'A256GCM',
@@ -135,7 +134,6 @@ describe('DuplicateQueryService', () => {
         created_at: '2025-01-01T00:00:00Z',
         updated_at: '2025-01-01T00:00:00Z',
         status: 'active',
-        storage_uri: 's3://bucket/key',
         payload_b64: Buffer.from(JSON.stringify({ credentialSubject: {} })).toString('base64'),
         crypto: {
           enc_alg: 'A256GCM',
@@ -182,7 +180,6 @@ describe('DuplicateQueryService', () => {
         created_at: '2025-01-01T00:00:00Z',
         updated_at: '2025-01-01T00:00:00Z',
         status: 'active',
-        storage_uri: 's3://bucket/key',
         payload_b64: Buffer.from(JSON.stringify({ credentialSubject: {} })).toString('base64'),
         crypto: {
           enc_alg: 'A256GCM',
@@ -242,7 +239,6 @@ describe('DuplicateQueryService', () => {
         created_at: '2025-01-01T00:00:00Z',
         updated_at: '2025-01-01T00:00:00Z',
         status: 'active',
-        storage_uri: 's3://bucket/key',
         payload_b64: Buffer.from(JSON.stringify({ credentialSubject: {} })).toString('base64'),
         crypto: {
           enc_alg: 'A256GCM',
@@ -303,7 +299,6 @@ describe('DuplicateQueryService', () => {
         created_at: '2025-01-01T00:00:00Z',
         updated_at: '2025-01-01T00:00:00Z',
         status: 'active',
-        storage_uri: 's3://bucket/key',
         payload_b64: Buffer.from(JSON.stringify({ credentialSubject: {} })).toString('base64'),
         crypto: {
           enc_alg: 'A256GCM',
@@ -329,5 +324,7 @@ describe('DuplicateQueryService', () => {
     });
   });
 });
+
+
 
 

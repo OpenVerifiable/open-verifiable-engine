@@ -39,7 +39,7 @@ export async function fetchIPTCConcept(uri: string): Promise<IPTCConcept | null>
     
     // Parse JSON-LD to extract concept information
     if (Array.isArray(data)) {
-      const concept = data.find((item: any) => item['@type'] === 'skos:Concept');
+      const concept = data.find((item: Record<string, unknown>) => item['@type'] === 'skos:Concept');
       if (concept) {
         const prefLabel = concept['skos:prefLabel'] || concept['prefLabel'];
         const definition = concept['skos:definition'] || concept['definition'];
@@ -118,6 +118,8 @@ export async function getDigitalSourceTypeInfo(digitalSourceType: string | strin
   
   return null;
 }
+
+
 
 
 

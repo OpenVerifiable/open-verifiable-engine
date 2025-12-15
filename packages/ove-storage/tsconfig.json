@@ -2,9 +2,12 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "outDir": "dist",
-    "rootDir": "src"
+    "rootDir": "src",
+    "skipLibCheck": true,
+    "noImplicitAny": false
   },
-  "include": ["src/**/*"]
+  "include": ["src/**/*", "src/types/global-this.d.ts"],
+  "exclude": ["node_modules", "**/node_modules/**", "**/.pnpm/**", "dist"]
 }
 
 

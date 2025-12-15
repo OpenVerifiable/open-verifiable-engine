@@ -134,6 +134,9 @@ describe('StudioSigner Integration Tests (Real Studio API)', () => {
     if (!studioAvailable) return;
 
     // Create VC with invalid subject DID (not a DID format)
+    if (!TEST_ISSUER_DID) {
+      throw new Error('TEST_ISSUER_DID is required for this test');
+    }
     const vc = vcBuilder.createPoU(
       'test-hash-789',
       'image/jpeg',
@@ -150,9 +153,9 @@ describe('StudioSigner Integration Tests (Real Studio API)', () => {
       const signedVc = await studioSigner.sign(vc);
       // If it succeeds, verify the subject was converted
       expect(signedVc.credentialSubject.id).toMatch(/^did:key:/);
-    } catch (error: any) {
+    } catch (error: unknown) {
       // If it fails, verify error message is helpful
-      expect(error.message).toBeDefined();
+      expect(error instanceof Error ? error.message : String(error)).toBeDefined();
       console.log('Expected error:', error.message);
     }
   });
@@ -175,4 +178,5 @@ describe('StudioSigner Integration Tests (Real Studio API)', () => {
     await expect(studioSigner.sign(vc)).rejects.toThrow();
   });
 });
+
 

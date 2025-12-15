@@ -22,7 +22,7 @@ vi.mock('survey-core', () => ({
     onComplete: {
       add: vi.fn((callback) => {
         // Store callback for testing
-        (Model as any).lastCallback = callback;
+        (Model as Record<string, unknown> & { lastCallback?: (data: unknown) => void }).lastCallback = callback;
       }),
     },
     clear: vi.fn(),
@@ -55,7 +55,7 @@ describe('FeedbackWidget', () => {
       getIdTokenClaims: vi.fn(),
       isLoading: false,
       error: undefined,
-    } as any);
+    } as Partial<typeof useLogto>);
   });
 
   describe('rendering', () => {
@@ -106,7 +106,7 @@ describe('FeedbackWidget', () => {
 
       // Simulate survey completion
       const { Model } = await import('survey-core');
-      const callback = (Model as any).lastCallback;
+      const callback = (Model as Record<string, unknown> & { lastCallback?: (data: unknown) => void }).lastCallback;
       if (callback) {
         callback({ data: { satisfaction: 'satisfied', title: 'Test', description: 'Test feedback' } });
       }
@@ -138,7 +138,7 @@ describe('FeedbackWidget', () => {
         getIdTokenClaims: vi.fn(),
         isLoading: false,
         error: undefined,
-      } as any);
+      } as Partial<typeof useLogto>);
 
       const mockSubmit = vi.mocked(feedbackApi.submitFeedback).mockResolvedValue({
         id: 'feedback-123',
@@ -157,7 +157,7 @@ describe('FeedbackWidget', () => {
 
       // Simulate survey completion
       const { Model } = await import('survey-core');
-      const callback = (Model as any).lastCallback;
+      const callback = (Model as Record<string, unknown> & { lastCallback?: (data: unknown) => void }).lastCallback;
       if (callback) {
         callback({ data: { title: 'Bug', description: 'Bug description', steps: 'Steps', severity: 'high' } });
       }
@@ -196,7 +196,7 @@ describe('FeedbackWidget', () => {
 
       // Simulate survey completion
       const { Model } = await import('survey-core');
-      const callback = (Model as any).lastCallback;
+      const callback = (Model as Record<string, unknown> & { lastCallback?: (data: unknown) => void }).lastCallback;
       if (callback) {
         callback({ data: { satisfaction: 'satisfied', title: 'Test', description: 'Test' } });
       }
@@ -222,7 +222,7 @@ describe('FeedbackWidget', () => {
 
       // Simulate survey completion
       const { Model } = await import('survey-core');
-      const callback = (Model as any).lastCallback;
+      const callback = (Model as Record<string, unknown> & { lastCallback?: (data: unknown) => void }).lastCallback;
       if (callback) {
         callback({ data: { satisfaction: 'satisfied', title: 'Test', description: 'Test' } });
       }
@@ -302,7 +302,7 @@ describe('FeedbackWidget', () => {
 
       // Simulate survey completion
       const { Model } = await import('survey-core');
-      const callback = (Model as any).lastCallback;
+      const callback = (Model as Record<string, unknown> & { lastCallback?: (data: unknown) => void }).lastCallback;
       if (callback) {
         callback({ data: { satisfaction: 'satisfied', title: 'Test', description: 'Test' } });
       }
@@ -317,4 +317,6 @@ describe('FeedbackWidget', () => {
     });
   });
 });
+
+
 

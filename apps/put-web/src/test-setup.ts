@@ -27,7 +27,7 @@ global.ResizeObserver = class ResizeObserver {
   observe = vi.fn();
   unobserve = vi.fn();
   disconnect = vi.fn();
-} as any;
+} as typeof ResizeObserver;
 
 // Setup crypto.subtle for Web Crypto API tests
 // Use Node.js crypto as polyfill for jsdom

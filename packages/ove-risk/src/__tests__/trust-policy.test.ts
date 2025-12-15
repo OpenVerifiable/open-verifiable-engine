@@ -32,7 +32,8 @@ describe('TrustPolicyEngine', () => {
         presence: { base: -1 },
         deviceBinding: { base: 15, aaguidBonus: {}, attestationBonus: {} },
         upload: { base: 5, c2paBonus: { min: 3, max: 8 } },
-        anchoring: { bonus: 10 }
+        anchoring: { bonus: 10 },
+        riskPenalties: {}
     });
     expect(validation.isValid).toBe(false);
     expect(validation.errors).toContain('Presence base < 0');
@@ -43,7 +44,8 @@ describe('TrustPolicyEngine', () => {
         presence: { base: -1 },
         deviceBinding: { base: -1, aaguidBonus: {}, attestationBonus: {} },
         upload: { base: -1, c2paBonus: { min: 3, max: 8 } },
-        anchoring: { bonus: 10 }
+        anchoring: { bonus: 10 },
+        riskPenalties: {}
     });
     expect(validation.isValid).toBe(false);
     expect(validation.errors).toContain('Presence base < 0');
@@ -56,7 +58,8 @@ describe('TrustPolicyEngine', () => {
         presence: { base: 1 },
         deviceBinding: { base: 15, aaguidBonus: {}, attestationBonus: {} },
         upload: { base: 5, c2paBonus: { min: 3, max: 8 } },
-        anchoring: { bonus: 10 }
+        anchoring: { bonus: 10 },
+        riskPenalties: {}
     });
     expect(validation.isValid).toBe(true);
     expect(validation.errors).toHaveLength(0);
@@ -67,7 +70,8 @@ describe('TrustPolicyEngine', () => {
         presence: { base: 1 },
         deviceBinding: { base: 15, aaguidBonus: {}, attestationBonus: {} },
         upload: { base: 5, c2paBonus: { min: 10, max: 5 } }, // min > max
-        anchoring: { bonus: 10 }
+        anchoring: { bonus: 10 },
+        riskPenalties: {}
     });
     expect(validation.isValid).toBe(false);
     expect(validation.errors).toContain('C2PA bonus min must be <= max');
@@ -78,7 +82,8 @@ describe('TrustPolicyEngine', () => {
         presence: { base: 1 },
         deviceBinding: { base: 15, aaguidBonus: {}, attestationBonus: {} },
         upload: { base: 5, c2paBonus: { min: 3, max: 8 } },
-        anchoring: { bonus: -5 }
+        anchoring: { bonus: -5 },
+        riskPenalties: {}
     });
     expect(validation.isValid).toBe(false);
     expect(validation.errors).toContain('Anchoring bonus < 0');

@@ -14,3 +14,5 @@ COMMENT ON COLUMN content_registration_index.upload_proof_dlr IS
   'Reference to upload proof DLR ID. Links content registration to its proof-of-upload credential.';
 
 
+
+

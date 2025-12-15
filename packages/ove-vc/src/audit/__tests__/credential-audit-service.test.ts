@@ -1,13 +1,16 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { CredentialAuditService, type AuditRecord } from '../credential-audit-service.js';
-import type { VeramoAgent } from '@veramo/core';
+import type { TAgent } from '@veramo/core';
+
+// Type alias for test compatibility
+type VeramoAgent = TAgent<Record<string, unknown>>;
 import type { W3CVerifiableCredential } from '@veramo/core';
 import type { Pool } from 'pg';
 
 describe('CredentialAuditService', () => {
   let mockAgent: VeramoAgent & {
-    cheqdCreateResource?: (args: any) => Promise<{ resourceId: string }>;
-    cheqdGetResource?: (args: any) => Promise<{ data: string }>;
+    cheqdCreateResource?: (args: Record<string, unknown>) => Promise<{ resourceId: string }>;
+    cheqdGetResource?: (args: Record<string, unknown>) => Promise<{ data: string }>;
     keyManagerGetKeyManagementSystems?: () => Promise<string[]>;
   };
   let mockPool: Pool;
@@ -24,6 +27,13 @@ describe('CredentialAuditService', () => {
       tenantId: 'patreon',
       role: 'creator',
     },
+    proof: {
+      type: 'Ed25519Signature2020',
+      created: '2025-01-15T00:00:00Z',
+      proofPurpose: 'assertionMethod',
+      verificationMethod: 'did:cheqd:patreon#key-1',
+      proofValue: 'test-proof-value',
+    },
   };
 
   beforeEach(() => {
@@ -31,28 +41,32 @@ describe('CredentialAuditService', () => {
       cheqdCreateResource: vi.fn(),
       cheqdGetResource: vi.fn(),
       keyManagerGetKeyManagementSystems: vi.fn().mockResolvedValue(['local']),
-    } as any;
+    } as VeramoAgent & {
+      cheqdCreateResource?: (args: Record<string, unknown>) => Promise<{ resourceId: string }>;
+      cheqdGetResource?: (args: Record<string, unknown>) => Promise<{ data: string }>;
+      keyManagerGetKeyManagementSystems?: () => Promise<string[]>;
+    };
 
     mockPool = {
       query: vi.fn(),
-    } as any;
+    } as Pool;
 
     service = new CredentialAuditService(mockAgent, mockPool);
   });
 
   describe('computeAuditHash (privacy-preserving)', () => {
     it('should compute hash excluding credentialSubject (PII)', () => {
-      const hash1 = (service as any).computeAuditHash(mockCredential);
+      const hash1 = (service as unknown as { computeAuditHash: (cred: W3CVerifiableCredential) => string }).computeAuditHash(mockCredential);
       
       // Hash should be same if only credentialSubject changes (privacy-preserving)
-      const credWithDifferentSubject = {
+      const credWithDifferentSubject: W3CVerifiableCredential = {
         ...mockCredential,
         credentialSubject: {
           id: 'did:logto:different-user',
           tenantId: 'different-tenant',
         },
-      };
-      const hash2 = (service as any).computeAuditHash(credWithDifferentSubject);
+      } as W3CVerifiableCredential;
+      const hash2 = (service as unknown as { computeAuditHash: (cred: W3CVerifiableCredential) => string }).computeAuditHash(credWithDifferentSubject);
 
       // Privacy: Hash should be same (excludes credentialSubject)
       // Only includes: id, issuer, issuanceDate, type
@@ -60,30 +74,30 @@ describe('CredentialAuditService', () => {
     });
 
     it('should include credential ID, issuer, issuance date, and type in hash', () => {
-      const hash1 = (service as any).computeAuditHash(mockCredential);
+      const hash1 = (service as unknown as { computeAuditHash: (cred: W3CVerifiableCredential) => string }).computeAuditHash(mockCredential);
       
       // Change credential ID (should change hash)
-      const credWithDifferentId = {
+      const credWithDifferentId: W3CVerifiableCredential = {
         ...mockCredential,
         id: 'urn:uuid:different-id',
-      };
-      const hash2 = (service as any).computeAuditHash(credWithDifferentId);
+      } as W3CVerifiableCredential;
+      const hash2 = (service as unknown as { computeAuditHash: (cred: W3CVerifiableCredential) => string }).computeAuditHash(credWithDifferentId);
 
       expect(hash1).not.toBe(hash2);
 
       // Change issuer (should change hash)
-      const credWithDifferentIssuer = {
+      const credWithDifferentIssuer: W3CVerifiableCredential = {
         ...mockCredential,
         issuer: 'did:cheqd:different',
-      };
-      const hash3 = (service as any).computeAuditHash(credWithDifferentIssuer);
+      } as W3CVerifiableCredential;
+      const hash3 = (service as unknown as { computeAuditHash: (cred: W3CVerifiableCredential) => string }).computeAuditHash(credWithDifferentIssuer);
 
       expect(hash1).not.toBe(hash3);
     });
 
     it('should produce same hash for same credential metadata', () => {
-      const hash1 = (service as any).computeAuditHash(mockCredential);
-      const hash2 = (service as any).computeAuditHash(mockCredential);
+      const hash1 = (service as unknown as { computeAuditHash: (cred: W3CVerifiableCredential) => string }).computeAuditHash(mockCredential);
+      const hash2 = (service as unknown as { computeAuditHash: (cred: W3CVerifiableCredential) => string }).computeAuditHash(mockCredential);
 
       expect(hash1).toBe(hash2);
     });
@@ -122,9 +136,10 @@ describe('CredentialAuditService', () => {
       expect(storedData.status).toBe('active');
       
       // Privacy: Should NOT include PII
-      expect((storedData as any).userId).toBeUndefined();
-      expect((storedData as any).tenantId).toBeUndefined();
-      expect((storedData as any).email).toBeUndefined();
+      const storedDataObj = storedData as Record<string, unknown>;
+      expect(storedDataObj.userId).toBeUndefined();
+      expect(storedDataObj.tenantId).toBeUndefined();
+      expect(storedDataObj.email).toBeUndefined();
 
       expect(result.resourceId).toBe(mockResourceId);
       expect(result.auditHash).toBeDefined();
@@ -175,7 +190,7 @@ describe('CredentialAuditService', () => {
 
   describe('verifyCredentialIssuance', () => {
     it('should verify credential against Cheqd audit log', async () => {
-      const auditHash = (service as any).computeAuditHash(mockCredential);
+      const auditHash = (service as unknown as { computeAuditHash: (cred: W3CVerifiableCredential) => string }).computeAuditHash(mockCredential);
       const mockAuditRecord: AuditRecord = {
         credentialHash: auditHash,
         issuedAt: '2025-01-15T00:00:00Z',
@@ -183,7 +198,7 @@ describe('CredentialAuditService', () => {
       };
 
       // Mock cache lookup (returns null - not cached)
-      vi.mocked(mockPool.query).mockResolvedValueOnce({ rows: [] } as any);
+      vi.mocked(mockPool.query).mockResolvedValueOnce({ rows: [] } as { rows: unknown[] });
 
       // Mock Cheqd lookup
       vi.mocked(mockAgent.cheqdGetResource!).mockResolvedValue({
@@ -200,7 +215,7 @@ describe('CredentialAuditService', () => {
     });
 
     it('should use cached pointer for fast lookup', async () => {
-      const auditHash = (service as any).computeAuditHash(mockCredential);
+      const auditHash = (service as unknown as { computeAuditHash: (cred: W3CVerifiableCredential) => string }).computeAuditHash(mockCredential);
       const mockResourceId = 'resource-123';
       const mockAuditRecord: AuditRecord = {
         credentialHash: auditHash,
@@ -215,7 +230,11 @@ describe('CredentialAuditService', () => {
           cheqd_resource_id: mockResourceId,
           cached_at: new Date().toISOString(), // Recent cache
         }],
-      } as any);
+      } as VeramoAgent & {
+        cheqdCreateResource?: (args: Record<string, unknown>) => Promise<{ resourceId: string }>;
+        cheqdGetResource?: (args: Record<string, unknown>) => Promise<{ data: string }>;
+        keyManagerGetKeyManagementSystems?: () => Promise<string[]>;
+      });
 
       // Mock Cheqd lookup using resource ID
       vi.mocked(mockAgent.cheqdGetResource!).mockResolvedValue({
@@ -237,14 +256,14 @@ describe('CredentialAuditService', () => {
     });
 
     it('should reject if hash mismatch', async () => {
-      const auditHash = (service as any).computeAuditHash(mockCredential);
+      const auditHash = (service as unknown as { computeAuditHash: (cred: W3CVerifiableCredential) => string }).computeAuditHash(mockCredential);
       const wrongAuditRecord: AuditRecord = {
         credentialHash: 'wrong-hash',
         issuedAt: '2025-01-15T00:00:00Z',
         status: 'active',
       };
 
-      vi.mocked(mockPool.query).mockResolvedValueOnce({ rows: [] } as any);
+      vi.mocked(mockPool.query).mockResolvedValueOnce({ rows: [] } as { rows: unknown[] });
       vi.mocked(mockAgent.cheqdGetResource!).mockResolvedValue({
         data: JSON.stringify(wrongAuditRecord),
       });
@@ -259,7 +278,7 @@ describe('CredentialAuditService', () => {
     });
 
     it('should reject if credential not found in audit log', async () => {
-      vi.mocked(mockPool.query).mockResolvedValueOnce({ rows: [] } as any);
+      vi.mocked(mockPool.query).mockResolvedValueOnce({ rows: [] } as { rows: unknown[] });
       vi.mocked(mockAgent.cheqdGetResource!).mockRejectedValue(
         new Error('Resource not found')
       );
@@ -274,7 +293,7 @@ describe('CredentialAuditService', () => {
     });
 
     it('should invalidate cache if older than 24 hours', async () => {
-      const auditHash = (service as any).computeAuditHash(mockCredential);
+      const auditHash = (service as unknown as { computeAuditHash: (cred: W3CVerifiableCredential) => string }).computeAuditHash(mockCredential);
       const mockAuditRecord: AuditRecord = {
         credentialHash: auditHash,
         issuedAt: '2025-01-15T00:00:00Z',
@@ -290,7 +309,11 @@ describe('CredentialAuditService', () => {
           cheqd_resource_id: 'resource-123',
           cached_at: oldDate.toISOString(),
         }],
-      } as any);
+      } as VeramoAgent & {
+        cheqdCreateResource?: (args: Record<string, unknown>) => Promise<{ resourceId: string }>;
+        cheqdGetResource?: (args: Record<string, unknown>) => Promise<{ data: string }>;
+        keyManagerGetKeyManagementSystems?: () => Promise<string[]>;
+      });
 
       // Should fetch fresh from Cheqd
       vi.mocked(mockAgent.cheqdGetResource!).mockResolvedValue({
@@ -315,7 +338,7 @@ describe('CredentialAuditService', () => {
 
   describe('revokeCredential', () => {
     it('should create new revoked version on Cheqd', async () => {
-      const auditHash = (service as any).computeAuditHash(mockCredential);
+      const auditHash = (service as unknown as { computeAuditHash: (cred: W3CVerifiableCredential) => string }).computeAuditHash(mockCredential);
       const mockAuditRecord: AuditRecord = {
         credentialHash: auditHash,
         issuedAt: '2025-01-15T00:00:00Z',
@@ -323,7 +346,7 @@ describe('CredentialAuditService', () => {
       };
 
       // Mock verification (get existing record)
-      vi.mocked(mockPool.query).mockResolvedValueOnce({ rows: [] } as any);
+      vi.mocked(mockPool.query).mockResolvedValueOnce({ rows: [] } as { rows: unknown[] });
       vi.mocked(mockAgent.cheqdGetResource!).mockResolvedValueOnce({
         data: JSON.stringify(mockAuditRecord),
       });
@@ -346,7 +369,7 @@ describe('CredentialAuditService', () => {
     });
 
     it('should update cache pointer to revoked status', async () => {
-      const auditHash = (service as any).computeAuditHash(mockCredential);
+      const auditHash = (service as unknown as { computeAuditHash: (cred: W3CVerifiableCredential) => string }).computeAuditHash(mockCredential);
       const mockAuditRecord: AuditRecord = {
         credentialHash: auditHash,
         issuedAt: '2025-01-15T00:00:00Z',
@@ -354,8 +377,8 @@ describe('CredentialAuditService', () => {
       };
 
       vi.mocked(mockPool.query)
-        .mockResolvedValueOnce({ rows: [] } as any) // Verification lookup
-        .mockResolvedValueOnce({ rowCount: 1 } as any); // Cache update
+        .mockResolvedValueOnce({ rows: [] } as { rows: unknown[] }) // Verification lookup
+        .mockResolvedValueOnce({ rowCount: 1 } as { rowCount: number }); // Cache update
 
       vi.mocked(mockAgent.cheqdGetResource!).mockResolvedValueOnce({
         data: JSON.stringify(mockAuditRecord),
@@ -375,7 +398,7 @@ describe('CredentialAuditService', () => {
     });
 
     it('should throw if credential not found in audit log', async () => {
-      vi.mocked(mockPool.query).mockResolvedValueOnce({ rows: [] } as any);
+      vi.mocked(mockPool.query).mockResolvedValueOnce({ rows: [] } as { rows: unknown[] });
       vi.mocked(mockAgent.cheqdGetResource!).mockRejectedValue(
         new Error('Resource not found')
       );
@@ -388,12 +411,12 @@ describe('CredentialAuditService', () => {
 
   describe('getCollectionId', () => {
     it('should extract collection ID from issuer DID', () => {
-      const collectionId = (service as any).getCollectionId('did:cheqd:testnet:patreon');
+      const collectionId = (service as unknown as { getCollectionId: (did: string) => string }).getCollectionId('did:cheqd:testnet:patreon');
       expect(collectionId).toBe('patreon-audit-log');
     });
 
     it('should hash DID if format is unexpected', () => {
-      const collectionId = (service as any).getCollectionId('did:example:issuer');
+      const collectionId = (service as unknown as { getCollectionId: (did: string) => string }).getCollectionId('did:example:issuer');
       expect(collectionId).toContain('audit-');
       expect(collectionId.length).toBeGreaterThan(10);
     });
@@ -402,7 +425,11 @@ describe('CredentialAuditService', () => {
   describe('Error Handling', () => {
     it('should throw if cheqdCreateResource not available when logging', async () => {
       const serviceWithoutCheqd = new CredentialAuditService(
-        {} as any, // No cheqdCreateResource
+        {} as VeramoAgent & {
+          cheqdCreateResource?: (args: Record<string, unknown>) => Promise<{ resourceId: string }>;
+          cheqdGetResource?: (args: Record<string, unknown>) => Promise<{ data: string }>;
+          keyManagerGetKeyManagementSystems?: () => Promise<string[]>;
+        }, // No cheqdCreateResource
         mockPool
       );
 
@@ -418,11 +445,15 @@ describe('CredentialAuditService', () => {
       const serviceWithoutCheqd = new CredentialAuditService(
         {
           keyManagerGetKeyManagementSystems: vi.fn().mockResolvedValue(['local']),
-        } as any, // No cheqdGetResource
+        } as VeramoAgent & {
+          cheqdCreateResource?: (args: Record<string, unknown>) => Promise<{ resourceId: string }>;
+          cheqdGetResource?: (args: Record<string, unknown>) => Promise<{ data: string }>;
+          keyManagerGetKeyManagementSystems?: () => Promise<string[]>;
+        }, // No cheqdGetResource
         mockPool
       );
 
-      vi.mocked(mockPool.query).mockResolvedValueOnce({ rows: [] } as any);
+      vi.mocked(mockPool.query).mockResolvedValueOnce({ rows: [] } as { rows: unknown[] });
 
       const result = await serviceWithoutCheqd.verifyCredentialIssuance(
         mockCredential,
@@ -434,7 +465,7 @@ describe('CredentialAuditService', () => {
     });
 
     it('should throw if cheqdCreateResource not available when revoking', async () => {
-      const auditHash = (service as any).computeAuditHash(mockCredential);
+      const auditHash = (service as unknown as { computeAuditHash: (cred: W3CVerifiableCredential) => string }).computeAuditHash(mockCredential);
       const mockAuditRecord: AuditRecord = {
         credentialHash: auditHash,
         issuedAt: '2025-01-15T00:00:00Z',
@@ -442,7 +473,7 @@ describe('CredentialAuditService', () => {
       };
 
       // Mock verification (get existing record)
-      vi.mocked(mockPool.query).mockResolvedValueOnce({ rows: [] } as any);
+      vi.mocked(mockPool.query).mockResolvedValueOnce({ rows: [] } as { rows: unknown[] });
       vi.mocked(mockAgent.cheqdGetResource!).mockResolvedValueOnce({
         data: JSON.stringify(mockAuditRecord),
       });
@@ -452,7 +483,11 @@ describe('CredentialAuditService', () => {
         {
           ...mockAgent,
           cheqdCreateResource: undefined, // Remove this method
-        } as any,
+        } as VeramoAgent & {
+          cheqdCreateResource?: (args: Record<string, unknown>) => Promise<{ resourceId: string }>;
+          cheqdGetResource?: (args: Record<string, unknown>) => Promise<{ data: string }>;
+          keyManagerGetKeyManagementSystems?: () => Promise<string[]>;
+        },
         mockPool
       );
 
@@ -480,7 +515,7 @@ describe('CredentialAuditService', () => {
 
     it('should handle missing pool when verifying (no cache lookup)', async () => {
       const serviceWithoutPool = new CredentialAuditService(mockAgent, undefined);
-      const auditHash = (serviceWithoutPool as any).computeAuditHash(mockCredential);
+      const auditHash = (serviceWithoutPool as unknown as { computeAuditHash: (cred: W3CVerifiableCredential) => string }).computeAuditHash(mockCredential);
       const mockAuditRecord: AuditRecord = {
         credentialHash: auditHash,
         issuedAt: '2025-01-15T00:00:00Z',

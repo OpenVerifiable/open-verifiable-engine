@@ -20,7 +20,7 @@ describe('Identity Routes', () => {
     app = Fastify();
     
     // Register swagger
-    await app.register(await import('@fastify/swagger'), {
+    await app.register((await import('@fastify/swagger')).default, {
       openapi: {
         info: {
           title: 'Test API',
@@ -72,7 +72,7 @@ describe('Identity Routes', () => {
       vi.mocked(unifiedAuth).mockResolvedValueOnce({
         userId: 'user-123',
         type: 'api-key', // Not JWT
-      } as any);
+      } as Partial<FastifyRequest & { auth?: { userId?: string; type?: string } }>);
 
       await registerIdentityRoutes(app, mockDbAdapter as PostgresAdapter, logtoIssuer);
 
@@ -92,7 +92,7 @@ describe('Identity Routes', () => {
       vi.mocked(unifiedAuth).mockResolvedValueOnce({
         userId: 'user-123',
         type: 'jwt',
-      } as any);
+      } as Partial<FastifyRequest & { auth?: { userId?: string; type?: string } }>);
 
       await registerIdentityRoutes(app, mockDbAdapter as PostgresAdapter, logtoIssuer);
 
@@ -114,7 +114,7 @@ describe('Identity Routes', () => {
       vi.mocked(unifiedAuth).mockResolvedValueOnce({
         userId: 'user-123',
         type: 'jwt',
-      } as any);
+      } as Partial<FastifyRequest & { auth?: { userId?: string; type?: string } }>);
 
       // Mock Logto API response
       const mockLogtoUser = {
@@ -163,7 +163,7 @@ describe('Identity Routes', () => {
       expect(body.verifiedIdentities.length).toBe(2);
 
       // Check first identity (Google)
-      const googleIdentity = body.verifiedIdentities.find((id: any) => id.provider.id === 'google');
+      const googleIdentity = body.verifiedIdentities.find((id: Record<string, unknown> & { provider?: { id?: string } }) => id.provider?.id === 'google');
       expect(googleIdentity).toBeDefined();
       expect(googleIdentity.type).toBe('cawg.social_media');
       expect(googleIdentity.name).toBe('John Doe');
@@ -176,7 +176,7 @@ describe('Identity Routes', () => {
       expect(googleIdentity.verifiedAt).toBeDefined();
 
       // Check second identity (GitHub)
-      const githubIdentity = body.verifiedIdentities.find((id: any) => id.provider.id === 'github');
+      const githubIdentity = body.verifiedIdentities.find((id: Record<string, unknown> & { provider?: { id?: string } }) => id.provider?.id === 'github');
       expect(githubIdentity).toBeDefined();
       expect(githubIdentity.provider.id).toBe('github');
       expect(githubIdentity.provider.name).toBe('Github');
@@ -187,7 +187,7 @@ describe('Identity Routes', () => {
       vi.mocked(unifiedAuth).mockResolvedValueOnce({
         userId: 'user-123',
         type: 'jwt',
-      } as any);
+      } as Partial<FastifyRequest & { auth?: { userId?: string; type?: string } }>);
 
       // Mock Logto API error response
       vi.mocked(global.fetch).mockResolvedValueOnce({
@@ -217,7 +217,7 @@ describe('Identity Routes', () => {
       vi.mocked(unifiedAuth).mockResolvedValueOnce({
         userId: 'user-123',
         type: 'jwt',
-      } as any);
+      } as Partial<FastifyRequest & { auth?: { userId?: string; type?: string } }>);
 
       // Mock fetch to throw an error
       vi.mocked(global.fetch).mockRejectedValueOnce(new Error('Network error'));
@@ -243,7 +243,7 @@ describe('Identity Routes', () => {
       vi.mocked(unifiedAuth).mockResolvedValueOnce({
         userId: 'user-123',
         type: 'jwt',
-      } as any);
+      } as Partial<FastifyRequest & { auth?: { userId?: string; type?: string } }>);
 
       // Mock Logto API response with no identities
       const mockLogtoUser = {
@@ -276,7 +276,7 @@ describe('Identity Routes', () => {
       vi.mocked(unifiedAuth).mockResolvedValueOnce({
         userId: 'user-123',
         type: 'jwt',
-      } as any);
+      } as Partial<FastifyRequest & { auth?: { userId?: string; type?: string } }>);
 
       const mockLogtoUser = {
         id: 'user-123',
@@ -312,4 +312,6 @@ describe('Identity Routes', () => {
     });
   });
 });
+
+
 

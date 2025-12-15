@@ -28,21 +28,6 @@ BEGIN
   END IF;
 END $$;
 
--- API Keys (Cheqd Studio compatible)
-CREATE TABLE IF NOT EXISTS "apiKey" (
-  "apiKeyHash" TEXT PRIMARY KEY,
-  "apiKey" TEXT NOT NULL,  -- Encrypted
-  "name" TEXT NOT NULL,
-  "revoked" BOOLEAN DEFAULT FALSE,
-  "expiresAt" TIMESTAMPTZ NOT NULL,
-  "createdAt" TIMESTAMPTZ DEFAULT NOW(),
-  "updatedAt" TIMESTAMPTZ,
-  "customerId" VARCHAR(255),  -- Optional, for Studio compatibility
-  "userId" VARCHAR(255),  -- Logto user ID
-  "tenantId" VARCHAR(255) REFERENCES tenants(id),
-  "fingerprint" VARCHAR(255) UNIQUE NOT NULL
-);
-
 -- Entities (operational controller mapping)
 CREATE TABLE IF NOT EXISTS entities (
   did TEXT PRIMARY KEY,
@@ -90,9 +75,6 @@ BEGIN
     CREATE INDEX IF NOT EXISTS idx_tenants_namespace_did ON tenants(namespace_did);
   END IF;
 END $$;
-CREATE INDEX IF NOT EXISTS idx_api_key_tenant_id ON "apiKey"("tenantId");
-CREATE INDEX IF NOT EXISTS idx_api_key_fingerprint ON "apiKey"("fingerprint");
-CREATE INDEX IF NOT EXISTS idx_api_key_user_id ON "apiKey"("userId");
 CREATE INDEX IF NOT EXISTS idx_entities_tenant_id ON entities(tenant_id);
 CREATE INDEX IF NOT EXISTS idx_entities_controller_user_id ON entities(controller_user_id);
 CREATE INDEX IF NOT EXISTS idx_trust_records_tenant_id ON trust_records(tenant_id);

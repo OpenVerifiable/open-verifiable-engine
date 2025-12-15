@@ -66,3 +66,4 @@ export function generateAnonymousDidKey(): string {
   return generateTestDidKey('anonymous');
 }
 
+

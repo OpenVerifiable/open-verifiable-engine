@@ -67,3 +67,5 @@ COMMENT ON FUNCTION hamming_distance(TEXT, TEXT) IS
   'Calculates Hamming distance (number of differing bits) between two hexadecimal hash strings. Returns NULL for invalid inputs or mismatched lengths.';
 
 
+
+

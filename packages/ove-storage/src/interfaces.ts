@@ -8,7 +8,7 @@ export interface IStorageProvider {
 }
 
 export interface ITrustStore {
-  saveRecord(record: TrustRecord): Promise<void>;
+  saveRecord(record: TrustRecord, tenantId?: string, controllerUserId?: string): Promise<void>;
   getRecord(hash: string): Promise<TrustRecord | null>;
   findSimilarByPHash(pHash: string, threshold: number): Promise<TrustRecord[]>;
 }

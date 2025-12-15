@@ -2,8 +2,8 @@ import { canonicalize } from 'json-canonicalize';
 import { PoUCredential } from '@ove/schemas';
 import { randomUUID, createPublicKey } from 'crypto';
 import { CheqdStudioClient } from '@ove/studio-client';
-import { KeyManager } from '../../../../open-verifiable-id-sdk/src/core/key-management/manager.js';
-import { KeyAlgorithm, KeyUsage } from '../../../../open-verifiable-id-sdk/src/core/key-management/types.js';
+import { KeyManager, KeyAlgorithm, KeyUsage } from '@openverifiable/open-verifiable-id-sdk';
+import type { RuntimePlatform } from '@openverifiable/open-verifiable-id-sdk';
 import { generateDidKeyFromUserId, generateAnonymousDidKey } from './utils/did-key-generator.js';
 
 /**
@@ -121,7 +121,7 @@ type CredentialProof = {
 };
 
 export interface ISigner {
-  sign(vc: PoUCredential): Promise<PoUCredential>;
+  sign(vc: PoUCredential, customerId?: string, customerName?: string, customerEmail?: string): Promise<PoUCredential>;
 }
 
 /**
@@ -148,8 +148,9 @@ export class LocalSigner implements ISigner {
 
   constructor(privateKeyPem?: string) {
     // Initialize SDK's KeyManager with Ed25519 as default
+    // Note: KeyManager will auto-detect platform, but we specify 'node' explicitly
     this.keyManager = new KeyManager({
-      platform: 'node' as 'node' | 'browser', // SDK will auto-detect, but explicit for clarity
+      platform: 'node' as RuntimePlatform,
       defaultAlgorithm: KeyAlgorithm.ED25519
     });
 
@@ -222,7 +223,7 @@ export class LocalSigner implements ISigner {
    * @param vc - The PoU credential to sign
    * @returns The signed credential with proof
    */
-  async sign(vc: PoUCredential): Promise<PoUCredential> {
+  async sign(vc: PoUCredential, customerId?: string, customerName?: string, customerEmail?: string): Promise<PoUCredential> {
     // Ensure we have a key initialized
     await this.ensureKey();
 
@@ -290,7 +291,7 @@ export class VaultSigner implements ISigner {
 
     try {
       // Get public key from Vault via platform manager
-      const platformManager = (this.keyManager as any).platformManager;
+      const platformManager = (this.keyManager as Record<string, unknown> & { platformManager?: { getPublicKey: (keyId: string) => Promise<Buffer> } }).platformManager;
       if (platformManager && typeof platformManager.getPublicKey === 'function') {
         const publicKeyDer = await platformManager.getPublicKey(this.keyId);
         // Create multibase-encoded public key (simplified - production should use proper multibase)
@@ -313,7 +314,7 @@ export class VaultSigner implements ISigner {
    * @param vc - The PoU credential to sign
    * @returns The signed credential with proof
    */
-  async sign(vc: PoUCredential): Promise<PoUCredential> {
+  async sign(vc: PoUCredential, customerId?: string, customerName?: string, customerEmail?: string): Promise<PoUCredential> {
     // Ensure we have the public key for verification method
     await this.ensurePublicKey();
 
@@ -332,7 +333,7 @@ export class VaultSigner implements ISigner {
     
     // Sign using SDK's KeyManager (which uses Vault's Transit engine)
     const signature = await this.keyManager.sign(this.keyId, new Uint8Array(message));
-    const signatureBase64 = Buffer.from(signature.signature).toString('base64url');
+    const signatureBase64 = Buffer.from(signature).toString('base64url');
     
     // Create proof object following Ed25519Signature2018 format
     const proof: CredentialProof = {
@@ -347,10 +348,23 @@ export class VaultSigner implements ISigner {
   }
 }
 
-export class StudioSigner implements ISigner {
-  constructor(private client: CheqdStudioClient) {}
+export interface DIDCommConfig {
+  manager: unknown; // DIDCommManager from @openverifiable/open-verifiable-id-sdk
+  studioNodeDid: string;
+  studioNodeUrl: string;
+}
 
-  async sign(vc: PoUCredential): Promise<PoUCredential> {
+export class StudioSigner implements ISigner {
+  private didcommConfig?: DIDCommConfig;
+
+  constructor(
+    private client: CheqdStudioClient,
+    didcommConfig?: DIDCommConfig
+  ) {
+    this.didcommConfig = didcommConfig;
+  }
+
+  async sign(vc: PoUCredential, customerId?: string, customerName?: string, customerEmail?: string): Promise<PoUCredential> {
     console.log(`[StudioSigner] Starting VC signing process`);
     console.log(`[StudioSigner] VC issuer from credential: ${vc.issuer}`);
     console.log(`[StudioSigner] VC issuer type: ${typeof vc.issuer}`);
@@ -391,25 +405,106 @@ export class StudioSigner implements ISigner {
     
     console.log(`[StudioSigner] ✅ Issuer DID validated: ${issuerDid}`);
     console.log(`[StudioSigner] Subject DID: ${vc.credentialSubject.id}`);
-    console.log(`[StudioSigner] Calling Studio API issueCredential...`);
     
-    // Extract attributes from our pre-built VC to pass to Studio
-    // Studio constructs the VC, so we might be rebuilding it there.
-    // Let's assume we pass attributes and let Studio build it, 
-    // OR we implement a 'sign' endpoint in Studio if it supports it (usually Issue is Sign).
-    
-    // For PoU:
-    try {
-      const result = await this.client.issueCredential({
-        issuerDid: issuerDid,
+    // Use DIDComm if configured, otherwise fall back to HTTP
+    if (this.didcommConfig) {
+      console.log(`[StudioSigner] Using DIDComm to communicate with studio-node`);
+      return await this.signViaDIDComm(vc, issuerDid, customerId, customerName, customerEmail);
+    } else {
+      console.log(`[StudioSigner] Using HTTP to communicate with Studio API`);
+      return await this.signViaHTTP(vc, issuerDid, customerId);
+    }
+  }
+
+  private async signViaDIDComm(vc: PoUCredential, issuerDid: string, customerId?: string, customerName?: string, customerEmail?: string): Promise<PoUCredential> {
+    if (!this.didcommConfig) {
+      throw new Error('DIDComm config not available');
+    }
+
+    const { manager, studioNodeDid, studioNodeUrl } = this.didcommConfig;
+
+    // Create DIDComm message
+    console.log(`[StudioSigner] Creating DIDComm message with customerId: ${customerId || 'NOT PROVIDED'}`);
+    const message = {
+      type: 'https://openverifiable.org/credential/issue/1.0/request',
+      id: `cred-issue-${Date.now()}-${Math.random().toString(36).substring(7)}`,
+      body: {
+        issuerDid,
         subjectDid: vc.credentialSubject.id,
         attributes: vc.credentialSubject,
         context: vc['@context'],
-        types: vc.type
-      });
-      
+        types: vc.type,
+        customerId, // Include customer ID for Studio API authentication
+        customerName, // Include customer name for token top-up if needed
+        customerEmail, // Include customer email for token top-up if needed
+      },
+      created_time: new Date().toISOString(),
+    };
+    console.log(`[StudioSigner] DIDComm message body keys: ${Object.keys(message.body).join(', ')}`);
+
+    // Pack message
+    const packedMessage = await manager.packMessage(message, studioNodeDid);
+
+    console.log(`[StudioSigner] Packed message type: ${typeof packedMessage}`);
+    console.log(`[StudioSigner] Packed message length: ${packedMessage?.length}`);
+    console.log(`[StudioSigner] Packed message preview: ${packedMessage?.substring(0, 100)}`);
+
+    // Send to studio-node DIDComm endpoint
+    // The packed message is a JSON-stringified JWE object
+    // Send it directly as the body (not wrapped in another JSON object)
+    const response = await fetch(`${studioNodeUrl}/didcomm`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/didcomm-encrypted+json',
+      },
+      body: packedMessage, // Send the JWE JSON string directly
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      throw new Error(`Studio-node DIDComm error (${response.status}): ${errorText}`);
+    }
+
+    // Unpack response
+    const responseBody = await response.json() as Record<string, unknown>;
+    const responseMessage = typeof responseBody === 'string' 
+      ? JSON.parse(responseBody).message || responseBody
+      : responseBody.message || responseBody;
+
+    const unpacked = await manager.unpackMessage(responseMessage);
+
+    if (unpacked.message.type !== 'https://openverifiable.org/credential/issue/1.0/response') {
+      throw new Error(`Unexpected response type: ${unpacked.message.type}`);
+    }
+
+    const credential = unpacked.message.body.credential as PoUCredential;
+    
+    if (!credential) {
+      console.error(`[StudioSigner] ❌ Credential is undefined in DIDComm response`);
+      console.error(`[StudioSigner] Response body keys:`, Object.keys(unpacked.message.body || {}));
+      console.error(`[StudioSigner] Full response body:`, JSON.stringify(unpacked.message.body, null, 2));
+      throw new Error('Credential is undefined in DIDComm response from studio-node');
+    }
+    
+    console.log(`[StudioSigner] ✅ Credential issued via DIDComm`);
+    return credential;
+  }
+
+  private async signViaHTTP(vc: PoUCredential, issuerDid: string, customerId?: string): Promise<PoUCredential> {
+    console.log(`[StudioSigner] Calling Studio API issueCredential...`);
+    
+    try {
+    const result = await this.client.issueCredential({
+        issuerDid: issuerDid,
+      subjectDid: vc.credentialSubject.id,
+      attributes: vc.credentialSubject,
+      context: vc['@context'],
+      types: vc.type,
+      customerId // Pass customer ID for Studio API authentication
+    });
+
       console.log(`[StudioSigner] ✅ Studio API call successful`);
-      return result as PoUCredential;
+    return result as PoUCredential;
     } catch (error) {
       console.error(`[StudioSigner] ❌ Studio API call failed:`, error);
       throw error;
@@ -418,7 +513,16 @@ export class StudioSigner implements ISigner {
 }
 
 export function computeVcHash(vc: PoUCredential): string {
-  return 'urn:hashlink:' + Buffer.from(JSON.stringify(vc)).toString('base64').substring(0, 32);
+  if (!vc) {
+    throw new Error('Cannot compute VC hash: VC is null or undefined');
+  }
+  
+  const vcString = JSON.stringify(vc);
+  if (!vcString || vcString === 'null' || vcString === 'undefined') {
+    throw new Error(`Cannot compute VC hash: JSON.stringify returned invalid value: ${vcString}. VC: ${JSON.stringify(vc)}`);
+  }
+  
+  return 'urn:hashlink:' + Buffer.from(vcString).toString('base64').substring(0, 32);
 }
 
 

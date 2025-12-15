@@ -1,11 +1,11 @@
-import { KeyManager, createKeyManager } from '@openverifiable/open-verifiable-id-sdk';
-import { RuntimePlatform, KeyAlgorithm } from '@openverifiable/open-verifiable-id-sdk';
+import { KeyManager, createKeyManager, KeyAlgorithm } from '@openverifiable/open-verifiable-id-sdk';
+import type { RuntimePlatform } from '@openverifiable/open-verifiable-id-sdk';
 import { readFile, writeFile, mkdir } from 'fs/promises';
 import { join } from 'path';
 import { existsSync } from 'fs';
 import chalk from 'chalk';
-import inquirer from 'inquirer';
-import type { VerifiableCredential_2_0 } from '@openverifiable/open-verifiable-id-sdk';
+// import inquirer from 'inquirer'; // TODO: Implement interactive prompts
+// import type { VerifiableCredential_2_0 } from '@openverifiable/open-verifiable-id-sdk'; // TODO: Use for credential typing
 import { promptForEnvFile, getSecrets } from '../utils/env-loader.js';
 
 interface AuthConfig {
@@ -63,7 +63,7 @@ async function getKeyManager(passphrase: string): Promise<KeyManager> {
   
   // Initialize SDK KeyManager with Node adapter
   const keyManager = createKeyManager({
-    platform: RuntimePlatform.NODE,
+    platform: 'node' as RuntimePlatform,
     defaultAlgorithm: KeyAlgorithm.ED25519,
     hardwareBacked: false,
   });
@@ -90,7 +90,7 @@ export async function loginCommand(engineUrl?: string): Promise<void> {
   const envFilePath = await promptForEnvFile();
   
   // Get secrets from .env or prompt for them
-  const secrets = await getSecrets(
+  const _secrets = await getSecrets(
     [
       {
         envKey: 'LOGTO_USERNAME',
@@ -111,8 +111,8 @@ export async function loginCommand(engineUrl?: string): Promise<void> {
     envFilePath || undefined
   );
   
-  const username = secrets.LOGTO_USERNAME;
-  const password = secrets.LOGTO_PASSWORD;
+  // const username = secrets.LOGTO_USERNAME; // TODO: Use for Logto authentication
+  // const password = secrets.LOGTO_PASSWORD; // TODO: Use for Logto authentication
   
   console.log(chalk.yellow('⏳ Authenticating with Logto...'));
   
@@ -137,7 +137,7 @@ export async function loginCommand(engineUrl?: string): Promise<void> {
       throw new Error(error.error || 'Authentication failed');
     }
     
-    const { credential, passphrase: walletPassphrase } = await response.json();
+    const { credential } = await response.json();
     
     // Get wallet passphrase from .env or prompt for it
     const passphraseSecrets = await getSecrets(
@@ -158,7 +158,7 @@ export async function loginCommand(engineUrl?: string): Promise<void> {
     const passphrase = passphraseSecrets.WALLET_PASSPHRASE;
     
     // Initialize KeyManager
-    const keyManager = await getKeyManager(passphrase);
+    const _keyManager = await getKeyManager(passphrase);
     
     // Store credential in wallet (encrypted)
     const credentialPath = join(WALLET_DIR, `credential-${Date.now()}.json`);

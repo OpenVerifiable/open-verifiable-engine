@@ -29,7 +29,7 @@ interface UserMenuProps {
 
 const UserMenu: React.FC<UserMenuProps> = ({ onSignIn }) => {
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
-  const [userInfo, setUserInfo] = useState<any>(null);
+  const [userInfo, setUserInfo] = useState<Record<string, unknown> | null>(null);
   const [isLoadingUserInfo, setIsLoadingUserInfo] = useState(false);
   const { isAuthenticated, signOut, getIdTokenClaims, isLoading: authLoading } = useLogto();
 
@@ -57,7 +57,6 @@ const UserMenu: React.FC<UserMenuProps> = ({ onSignIn }) => {
     };
 
     fetchUserInfo();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAuthenticated]);
 
   const handleMenuOpen = (event: React.MouseEvent<HTMLElement>) => {

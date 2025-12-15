@@ -9,8 +9,8 @@ import {
   sha256
 } from '../src/index.js';
 import { MockResolver } from '../../mock-registry/src/index.js';
-import validSnapshot from './fixtures/valid-snapshot.json';
-import invalidSnapshot from './fixtures/invalid-snapshot.json';
+import validSnapshot from './fixtures/valid-snapshot.json' with { type: 'json' };
+import invalidSnapshot from './fixtures/invalid-snapshot.json' with { type: 'json' };
 
 describe('Snapshot Parsing', () => {
   it('should parse valid snapshot', () => {

@@ -30,12 +30,13 @@ const getSeverityColor = (severity: string): 'error' | 'warning' | 'info' | 'suc
 
 export const RiskBadge = ({ flag }: { flag: RiskFlag }) => {
   // Handle both 'code' and 'flagId' fields for backward compatibility
-  const flagId = (flag as any).code || flag.flagId;
+  const flagObj = flag as Record<string, unknown> & { code?: string; flagId?: string };
+  const flagId = flagObj.code || flagObj.flagId;
   const flagDef = flagId ? getFlagDefinition(flagId, {
     severity: flag.severity,
     category: flag.category,
     details: flag.details,
-    registryReference: (flag as any).registryReference
+    registryReference: flagObj.registryReference as string | undefined
   }) : null;
   const displayName = flagDef 
     ? localizeFlag(flagDef, 'en').name 

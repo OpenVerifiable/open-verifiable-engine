@@ -40,7 +40,7 @@ describe('CredoConnectionManager', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    service = new CredoConnectionManager(mockAgent as any);
+    service = new CredoConnectionManager(mockAgent as Record<string, unknown>);
   });
 
   it('should populate recipientKeys from existing cheqd DID', async () => {
@@ -67,7 +67,7 @@ describe('CredoConnectionManager', () => {
       { did: 'did:key:z123', method: 'key' }
     ]);
 
-    await service.createInvitation('test-hash');
+    await service.createInvitation({ uploadHash: 'test-hash' });
     
     // Verify priority logic (should use did:key if no cheqd)
     expect(mockAgent.dids.getCreatedDids).toHaveBeenCalled();

@@ -561,7 +561,7 @@ export class RiskAnalyzer {
    * @param hasIngredients - Whether ingredient manifests were checked
    */
   private detectAIGeneration(
-    actions: Array<{ action?: string; digitalSourceType?: string; digital_source_type?: string; [key: string]: unknown }>,
+    actions: Array<{ action?: string; digitalSourceType?: string | string[]; digital_source_type?: string | string[]; softwareAgent?: string; [key: string]: unknown }>,
     hasIngredients: boolean = false
   ): RiskFlag[] {
     const flags: RiskFlag[] = [];

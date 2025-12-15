@@ -27,6 +27,7 @@ export async function sha256(data: ArrayBuffer): Promise<string> {
       .join('');
   } else if (typeof require !== 'undefined') {
     // Node.js environment
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
     const crypto = require('crypto');
     return crypto.createHash('sha256').update(new Uint8Array(data)).digest('hex');
   } else {

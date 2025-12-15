@@ -4,7 +4,6 @@
 import { FastifyRequest, FastifyReply } from 'fastify';
 import { DIDCommManager } from '@openverifiable/open-verifiable-id-sdk';
 import { randomBytes } from 'crypto';
-import type { IDIDComm } from '@veramo/core-types';
 
 /**
  * Create a DIDComm message ID
@@ -32,7 +31,7 @@ export async function didcommAuthMiddleware(
   request: FastifyRequest,
   reply: FastifyReply,
   didcommManager: DIDCommManager | null,
-  veramoAgent: IDIDComm
+  veramoAgent: Record<string, unknown> & { didManagerFind?: () => Promise<Array<Record<string, unknown>>>; didManagerGet?: (args: { did: string }) => Promise<Record<string, unknown>>; unpackDIDCommMessage?: (args: Record<string, unknown>) => Promise<Record<string, unknown>> }
 ): Promise<DIDCommData | null> {
   // Check if DIDComm is enabled
   if (!didcommManager) {
@@ -105,7 +104,7 @@ export async function didcommAuthMiddleware(
   }
 
   // Declare variables outside try block so they're accessible in catch block
-  let message: any;
+  let message: Record<string, unknown> | undefined;
   let senderDid: string = '';
   let recipientDid: string | null = null;
   let recipientKid: string | null = null;
@@ -117,15 +116,15 @@ export async function didcommAuthMiddleware(
     
     // Log managed DIDs and keys before unpacking, and ensure service DID is available
     try {
-      const managedDIDs = await veramoAgent.didManagerFind();
-      console.log(`📋 [Middleware] Veramo has ${managedDIDs.length} managed DIDs:`, managedDIDs.map(d => d.did));
+      const managedDIDs = await (veramoAgent.didManagerFind?.() || Promise.resolve([]));
+      console.log(`📋 [Middleware] Veramo has ${Array.isArray(managedDIDs) ? managedDIDs.length : 0} managed DIDs:`, Array.isArray(managedDIDs) ? managedDIDs.map((d: Record<string, unknown>) => d.did as string) : []);
       
       // If we have a service DID from the manager, ensure it's in Veramo
       if (didcommManager) {
         const serviceDid = didcommManager.getServiceDID();
         if (serviceDid) {
           console.log(`🔍 [Middleware] Service DID from manager: ${serviceDid}`);
-          const hasServiceDID = managedDIDs.some(d => d.did === serviceDid);
+          const hasServiceDID = Array.isArray(managedDIDs) && managedDIDs.some((d: Record<string, unknown>) => d.did === serviceDid);
           if (!hasServiceDID) {
             console.warn(`⚠️ [Middleware] Service DID ${serviceDid} not found in Veramo agent!`);
             console.warn(`⚠️ [Middleware] This will prevent decryption. Attempting to refresh...`);
@@ -137,11 +136,14 @@ export async function didcommAuthMiddleware(
               
               // Force a refresh by querying the database directly
               // The DID should be in the database, so try to find it by alias
-              const foundByIdentifier = await veramoAgent.didManagerFind({ alias: 'server-cloud' });
-              if (foundByIdentifier.length > 0) {
-                console.log(`✅ [Middleware] Found service DID by alias: ${foundByIdentifier[0].did}`);
+              const foundByIdentifier = await (veramoAgent.didManagerFind?.({ alias: 'server-cloud' }) || Promise.resolve([]));
+              if (Array.isArray(foundByIdentifier) && foundByIdentifier.length > 0) {
+                const firstDid = foundByIdentifier[0] as Record<string, unknown> & { did?: string };
+                console.log(`✅ [Middleware] Found service DID by alias: ${firstDid.did}`);
                 // Force refresh by getting it again
-                await veramoAgent.didManagerGet({ did: foundByIdentifier[0].did });
+                if (firstDid.did) {
+                  await veramoAgent.didManagerGet?.({ did: firstDid.did });
+                }
               } else {
                 console.warn(`⚠️ [Middleware] Service DID not found by alias either. This may indicate a database sync issue.`);
               }
@@ -150,9 +152,10 @@ export async function didcommAuthMiddleware(
               console.error(`❌ [Middleware] Failed to refresh service DID: ${errorMessage}`);
               // Last resort: try to find by alias
               try {
-                const foundByAlias = await veramoAgent.didManagerFind({ alias: 'server-cloud' });
-                if (foundByAlias.length > 0) {
-                  console.log(`✅ [Middleware] Found service DID by alias as fallback: ${foundByAlias[0].did}`);
+                const foundByAlias = await (veramoAgent.didManagerFind?.({ alias: 'server-cloud' }) || Promise.resolve([]));
+                if (Array.isArray(foundByAlias) && foundByAlias.length > 0) {
+                  const firstDid = foundByAlias[0] as Record<string, unknown> & { did?: string };
+                  console.log(`✅ [Middleware] Found service DID by alias as fallback: ${firstDid.did}`);
                 }
               } catch (aliasError) {
                 console.error(`❌ [Middleware] Failed to find service DID by alias: ${aliasError}`);
@@ -161,12 +164,13 @@ export async function didcommAuthMiddleware(
           } else {
             // Log keys for service DID
             try {
-              const serviceIdentifier = await veramoAgent.didManagerGet({ did: serviceDid });
-              console.log(`🔑 [Middleware] Service DID has ${serviceIdentifier.keys.length} keys:`, 
-                serviceIdentifier.keys.map(k => ({ kid: k.kid, type: k.type, kms: k.kms })));
+              const serviceIdentifier = await (veramoAgent.didManagerGet?.({ did: serviceDid }) || Promise.resolve({ keys: [] }));
+              const keys = (serviceIdentifier as Record<string, unknown> & { keys?: Array<Record<string, unknown>> }).keys || [];
+              console.log(`🔑 [Middleware] Service DID has ${keys.length} keys:`, 
+                keys.map((k: Record<string, unknown>) => ({ kid: k.kid, type: k.type, kms: k.kms })));
               
               // Verify X25519 key is present (required for decryption)
-              const x25519Key = serviceIdentifier.keys.find(k => k.type === 'X25519');
+              const x25519Key = keys.find((k: Record<string, unknown>) => k.type === 'X25519');
               if (!x25519Key) {
                 console.warn(`⚠️ [Middleware] Service DID missing X25519 key! This will prevent decryption.`);
               } else {
@@ -218,10 +222,13 @@ export async function didcommAuthMiddleware(
       console.warn(`⚠️ [Middleware] Could not parse JWE for inspection:`, errorMessage);
     }
     
-    // Check if recipient DID matches service DID and ensure encryption key is set up BEFORE unpacking
+    // Check if recipient DID matches service DID or is a relationship-specific pairwise DID
+    // and ensure encryption key is set up BEFORE unpacking
     if (recipientDid && didcommManager) {
       const serviceDid = didcommManager.getServiceDID();
+      
       if (serviceDid && recipientDid === serviceDid) {
+        // General operations - use SERVICE_DID
         console.log(`✅ [Middleware] Recipient DID matches service DID`);
         // CRITICAL: Ensure service DID encryption key is set up BEFORE unpacking
         // This is required for Veramo's mapIdentifierKeysToDoc to match keys correctly
@@ -236,9 +243,40 @@ export async function didcommAuthMiddleware(
           const keyErrorMessage = keyError instanceof Error ? keyError.message : String(keyError);
           console.warn(`⚠️ [Middleware] Could not ensure service DID encryption key: ${keyErrorMessage}`);
         }
-      } else if (serviceDid && recipientDid !== serviceDid) {
-        console.warn(`⚠️ [Middleware] Recipient DID (${recipientDid}) does NOT match service DID (${serviceDid})`);
-        console.warn(`⚠️ [Middleware] This may indicate the client is encrypting to the wrong DID`);
+      } else {
+        // Check if this is a relationship-specific pairwise DID
+        const relationship = didcommManager.findRelationshipByServerDid(recipientDid);
+        
+        if (relationship) {
+          console.log(`✅ [Middleware] Recipient DID is pairwise DID for relationship with ${relationship.peerDid}`);
+          console.log(`   → Relationship alias: ${relationship.alias}`);
+          console.log(`   → Relationship status: ${relationship.status}`);
+          
+          // Ensure pairwise DID is available in Veramo and has encryption keys
+          try {
+            const pairwiseIdentifier = await (veramoAgent.didManagerGet?.({ did: recipientDid }) || Promise.resolve({ keys: [] }));
+            const pairwiseKeysCount = (pairwiseIdentifier as Record<string, unknown> & { keys?: Array<unknown> }).keys?.length || 0;
+            console.log(`✅ [Middleware] Pairwise DID found in Veramo with ${pairwiseKeysCount} keys`);
+            
+            // Ensure encryption key is set up (similar to service DID)
+            const pairwiseKeys = (pairwiseIdentifier as Record<string, unknown> & { keys?: Array<Record<string, unknown>> }).keys || [];
+            const x25519Key = pairwiseKeys.find((k: Record<string, unknown>) => k.type === 'X25519');
+            if (!x25519Key) {
+              console.warn(`⚠️ [Middleware] Pairwise DID missing X25519 key! This will prevent decryption.`);
+            } else {
+              console.log(`✅ [Middleware] Pairwise DID has X25519 key: ${x25519Key.kid}`);
+            }
+          } catch (pairwiseError: unknown) {
+            const errorMessage = pairwiseError instanceof Error ? pairwiseError.message : String(pairwiseError);
+            console.warn(`⚠️ [Middleware] Pairwise DID not found in Veramo: ${errorMessage}`);
+            console.warn(`   → This may indicate the DID was not properly created or was deleted`);
+          }
+        } else {
+          // Neither SERVICE_DID nor pairwise DID
+          console.warn(`⚠️ [Middleware] Recipient DID (${recipientDid}) is not SERVICE_DID and not a known pairwise DID`);
+          console.warn(`   → SERVICE_DID: ${serviceDid || 'not set'}`);
+          console.warn(`   → This may indicate the client is encrypting to an invalid or deleted DID`);
+        }
       }
     }
     
@@ -265,18 +303,29 @@ export async function didcommAuthMiddleware(
       
       if (errorMsg.includes('unable to decrypt') || errorMsg.includes('unable to parse')) {
         // Try to provide more specific error information
-        let diagnosticInfo: Record<string, unknown> = {
+        const diagnosticInfo: Record<string, unknown> = {
           error: errorMsg,
           recipientDid: recipientDid || 'unknown',
         };
         
-        if (didcommManager) {
+        if (didcommManager && recipientDid) {
           const serviceDid = didcommManager.getServiceDID();
+          const relationship = didcommManager.findRelationshipByServerDid(recipientDid);
+          
           diagnosticInfo.serviceDid = serviceDid || 'not set';
-          diagnosticInfo.recipientMatchesService = recipientDid === serviceDid;
+          diagnosticInfo.isServiceDid = recipientDid === serviceDid;
+          diagnosticInfo.isPairwiseDid = !!relationship;
+          
+          if (relationship) {
+            diagnosticInfo.relationship = {
+              peerDid: relationship.peerDid,
+              alias: relationship.alias,
+              status: relationship.status,
+            };
+          }
           
           // If recipient DID matches service DID but decryption failed, try to refresh service DID
-          if (recipientDid && recipientDid === serviceDid && serviceDid) {
+          if (recipientDid === serviceDid && serviceDid) {
             console.log(`🔄 [Middleware] Recipient DID matches service DID but decryption failed. Refreshing service DID...`);
             try {
               // Ensure the service DID is initialized - this will refresh keys if needed

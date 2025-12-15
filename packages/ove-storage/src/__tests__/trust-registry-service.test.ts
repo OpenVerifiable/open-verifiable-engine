@@ -4,7 +4,7 @@ import { CheqdStudioClient } from '@ove/studio-client';
 
 // Mock global fetch
 const mockFetch = vi.fn();
-global.fetch = mockFetch as any;
+global.fetch = mockFetch as typeof fetch;
 
 describe('TrustRegistryService', () => {
   let service: TrustRegistryService;

@@ -6,8 +6,6 @@
 
 import { startVault } from './setup-vault.js';
 
-import { startVault } from './setup-vault.js';
-
 export async function setup() {
   // Always try to start Vault - it will check if already running
   // The integration tests will handle gracefully if Vault isn't available

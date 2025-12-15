@@ -50,7 +50,7 @@ describe('FeedbackAdminPage', () => {
       isAuthenticated: false,
       signIn: vi.fn(),
       getAccessToken: vi.fn(),
-    } as any);
+    } as Partial<typeof useLogto>);
 
     renderWithProviders(<FeedbackAdminPage />);
 
@@ -63,7 +63,7 @@ describe('FeedbackAdminPage', () => {
       isAuthenticated: true,
       signIn: vi.fn(),
       getAccessToken: vi.fn().mockResolvedValue('test-token'),
-    } as any);
+    } as Partial<typeof useLogto>);
 
     vi.mocked(feedbackApi.listFeedback).mockRejectedValueOnce(
       new Error('Access denied. Required role: FeedbackAdmin')
@@ -82,7 +82,7 @@ describe('FeedbackAdminPage', () => {
       isAuthenticated: true,
       signIn: vi.fn(),
       getAccessToken: vi.fn().mockResolvedValue('test-token'),
-    } as any);
+    } as Partial<typeof useLogto>);
 
     const mockFeedback = {
       feedback: [
@@ -137,7 +137,7 @@ describe('FeedbackAdminPage', () => {
       isAuthenticated: true,
       signIn: vi.fn(),
       getAccessToken: vi.fn().mockResolvedValue('test-token'),
-    } as any);
+    } as Partial<typeof useLogto>);
 
     const mockFeedback = {
       feedback: [],
@@ -175,7 +175,7 @@ describe('FeedbackAdminPage', () => {
       isAuthenticated: true,
       signIn: vi.fn(),
       getAccessToken: vi.fn().mockResolvedValue('test-token'),
-    } as any);
+    } as Partial<typeof useLogto>);
 
     const mockFeedback = {
       feedback: [
@@ -237,7 +237,7 @@ describe('FeedbackAdminPage', () => {
       isAuthenticated: true,
       signIn: vi.fn(),
       getAccessToken: vi.fn().mockResolvedValue('test-token'),
-    } as any);
+    } as Partial<typeof useLogto>);
 
     const mockFeedback = {
       feedback: [
@@ -315,7 +315,7 @@ describe('FeedbackAdminPage', () => {
       isAuthenticated: true,
       signIn: vi.fn(),
       getAccessToken: vi.fn().mockResolvedValue('test-token'),
-    } as any);
+    } as Partial<typeof useLogto>);
 
     vi.mocked(feedbackApi.listFeedback).mockRejectedValueOnce(
       new Error('Network error')
@@ -328,4 +328,6 @@ describe('FeedbackAdminPage', () => {
     });
   });
 });
+
+
 

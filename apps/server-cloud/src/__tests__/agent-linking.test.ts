@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { setupConnectionListeners, handleBasicMessage } from '../services/autonomous-agent';
+import { setupConnectionListeners, handleBasicMessage } from '../services/autonomous-agent.js';
 
 // Mock factories
 const createMockAgent = () => ({
@@ -18,11 +18,11 @@ const createMockConnectionService = () => ({
 });
 
 describe('Agent Metadata Linking Debug', () => {
-  let agent: any;
-  let connectionService: any;
-  let engine: any;
-  let fastify: any;
-  let didExchangeHandler: Function;
+  let agent: Record<string, unknown>;
+  let connectionService: Record<string, unknown>;
+  let engine: Record<string, unknown>;
+  let fastify: Record<string, unknown>;
+  let didExchangeHandler: (args: Record<string, unknown>) => Promise<void>;
 
   beforeEach(() => {
     agent = createMockAgent();
@@ -33,7 +33,7 @@ describe('Agent Metadata Linking Debug', () => {
     // Setup listener
     setupConnectionListeners(agent, connectionService, engine, fastify);
     // Capture the handler
-    const call = agent.events.on.mock.calls.find((c: any) => c[0] === 'ConnectionStateChanged');
+    const call = (agent.events as { on?: { mock?: { calls: Array<Array<unknown>> } } }).on?.mock?.calls.find((c: Array<unknown>) => c[0] === 'ConnectionStateChanged');
     if (call) didExchangeHandler = call[1];
   });
 

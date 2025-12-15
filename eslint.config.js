@@ -9,10 +9,17 @@ const tsconfigRootDir = fileURLToPath(new URL('.', import.meta.url));
 
 export default [
   {
-    ignores: ['**/dist/**', '**/coverage/**', '**/node_modules/**']
+    ignores: ['**/dist/**', '**/coverage/**', '**/node_modules/**', '**/generated/**']
   },
   js.configs.recommended,
-  ...tseslint.configs.recommended,
+  ...tseslint.configs.recommended.map(config => ({
+    ...config,
+    rules: {
+      ...config.rules,
+      // Override no-unused-vars from base configs to allow underscore-prefixed
+      '@typescript-eslint/no-unused-vars': 'off'
+    }
+  })),
   {
     files: ['packages/**/*.{ts,tsx}', 'apps/**/*.{ts,tsx}'],
     languageOptions: {
@@ -28,7 +35,15 @@ export default [
       // Disable TypeScript rules that have pre-existing violations
       '@typescript-eslint/explicit-module-boundary-types': 'off',
       '@typescript-eslint/no-explicit-any': 'off',
-      '@typescript-eslint/no-unused-vars': 'off'
+      // Allow underscore-prefixed unused variables (intentional placeholders)
+      '@typescript-eslint/no-unused-vars': ['warn', { 
+        argsIgnorePattern: '^_',
+        varsIgnorePattern: '^_',
+        caughtErrorsIgnorePattern: '^_',
+        ignoreRestSiblings: true
+      }],
+      // Also disable the base no-unused-vars rule to avoid conflicts
+      'no-unused-vars': 'off'
     }
   },
   {

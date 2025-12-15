@@ -131,7 +131,8 @@ export class OCAOverlayEngine {
     bundle: OCABundle,
     context: UserContext
   ): OverlayResult {
-    const cacheKey = this.getCacheKey(baseSchema.$id || 'unknown', context);
+    const schemaId = typeof baseSchema.$id === 'string' ? baseSchema.$id : 'unknown';
+    const cacheKey = this.getCacheKey(schemaId, context);
     
     if (this.appliedOverlayCache.has(cacheKey)) {
       return this.appliedOverlayCache.get(cacheKey)!;
@@ -203,7 +204,7 @@ export class OCAOverlayEngine {
         if (!uiSchema[key]) {
           uiSchema[key] = {};
         }
-        uiSchema[key]['ui:label'] = label;
+        (uiSchema[key] as Record<string, unknown>)['ui:label'] = label;
       }
     }
 
@@ -219,7 +220,7 @@ export class OCAOverlayEngine {
         if (!uiSchema[key]) {
           uiSchema[key] = {};
         }
-        uiSchema[key]['ui:help'] = info;
+        (uiSchema[key] as Record<string, unknown>)['ui:help'] = info;
       }
     }
 
@@ -235,7 +236,7 @@ export class OCAOverlayEngine {
         if (!uiSchema[key]) {
           uiSchema[key] = {};
         }
-        uiSchema[key]['ui:format'] = format;
+        (uiSchema[key] as Record<string, unknown>)['ui:format'] = format;
       }
     }
 
@@ -294,10 +295,11 @@ export class OCAOverlayEngine {
   private hideAttributes(schema: Record<string, unknown>, attributes: string[]): Record<string, unknown> {
     const result = { ...schema };
     
-    if (result.properties) {
-      result.properties = { ...result.properties };
+    const properties = result.properties as Record<string, unknown> | undefined;
+    if (properties) {
+      result.properties = { ...properties };
       for (const attr of attributes) {
-        delete result.properties[attr];
+        delete (result.properties as Record<string, unknown>)[attr];
       }
     }
 
@@ -314,9 +316,10 @@ export class OCAOverlayEngine {
       result.required = [];
     }
 
+    const required = result.required as string[];
     for (const attr of attributes) {
-      if (!result.required.includes(attr)) {
-        result.required.push(attr);
+      if (!required.includes(attr)) {
+        required.push(attr);
       }
     }
 

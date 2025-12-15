@@ -267,3 +267,5 @@ Prevents envelope tampering (metadata changes invalidate encryption)
 **This ADR establishes the Entity/Custodian Envelope Pattern that enables portable, encrypted, schema-agnostic content storage with clear identity separation.**
 
 
+
+

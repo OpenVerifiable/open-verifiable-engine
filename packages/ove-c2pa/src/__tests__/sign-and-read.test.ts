@@ -122,17 +122,21 @@ describe('Sign and Read Test', () => {
     });
 
     expect(reader).toBeDefined();
+    if (!reader) {
+      throw new Error('Failed to create reader');
+    }
 
     const activeManifest = reader.getActive();
     expect(activeManifest).toBeDefined();
 
     console.log(`✅ Manifest found:`);
-    console.log(`   Title: ${(activeManifest as any).title || 'N/A'}`);
-    console.log(`   Format: ${(activeManifest as any).format || 'N/A'}`);
+    const manifestObj = activeManifest as Record<string, unknown>;
+    console.log(`   Title: ${manifestObj.title || 'N/A'}`);
+    console.log(`   Format: ${manifestObj.format || 'N/A'}`);
 
     // Check assertions
-    const assertions = (activeManifest as any).assertions || [];
-    const assertionLabels = assertions.map((a: any) => a.label);
+    const assertions = (activeManifest as Record<string, unknown>).assertions as Array<unknown> || [];
+    const assertionLabels = assertions.map((a: { label?: string }) => a.label);
     console.log(`   Assertions: ${assertionLabels.join(', ')}`);
 
     // Note: Assertions may vary based on how c2pa-node processes them
@@ -142,24 +146,37 @@ describe('Sign and Read Test', () => {
     // Check validation status
     const manifestStore = reader.json();
     const validationStatus = manifestStore.validation_status;
-    const validationResults = manifestStore.validation_results;
+    interface ValidationResults {
+      active_manifest?: {
+        success?: Array<unknown>;
+        failure?: Array<{ code?: string; message?: string }>;
+      };
+    }
+    const validationResults = manifestStore.validation_results as ValidationResults | undefined;
 
     console.log('\n🔍 Step 3: Checking validation status...');
     
     if (validationStatus && Array.isArray(validationStatus) && validationStatus.length > 0) {
       console.log(`⚠️  Validation Status (${validationStatus.length} items):`);
-      validationStatus.forEach((status: any) => {
+      validationStatus.forEach((status: Record<string, unknown>) => {
         console.log(`   - ${status.code}: ${status.explanation || 'No explanation'}`);
       });
     } else {
       console.log(`✅ No validation errors found`);
     }
 
-    if (validationResults?.active_manifest?.failure) {
-      const failures = validationResults.active_manifest.failure;
+    interface ValidationResults {
+      active_manifest?: {
+        success?: Array<unknown>;
+        failure?: Array<{ code?: string; message?: string }>;
+      };
+    }
+    const validationResultsTyped = validationResults as ValidationResults | undefined;
+    if (validationResultsTyped?.active_manifest?.failure) {
+      const failures = validationResultsTyped.active_manifest.failure;
       if (failures.length > 0) {
         console.log(`⚠️  Validation Failures (${failures.length}):`);
-        failures.forEach((failure: any) => {
+        failures.forEach((failure: Record<string, unknown>) => {
           console.log(`   - ${failure.code}: ${failure.message || 'No message'}`);
         });
       }
@@ -168,9 +185,9 @@ describe('Sign and Read Test', () => {
     // Critical check: No hash mismatch error
     const hasHashMismatch = 
       (validationStatus && Array.isArray(validationStatus) && 
-       validationStatus.some((s: any) => s.code === 'assertion.dataHash.mismatch')) ||
-      (validationResults?.active_manifest?.failure &&
-       validationResults.active_manifest.failure.some((f: any) => f.code === 'assertion.dataHash.mismatch'));
+       validationStatus.some((s: Record<string, unknown>) => s.code === 'assertion.dataHash.mismatch')) ||
+      (validationResultsTyped?.active_manifest?.failure &&
+       validationResultsTyped.active_manifest.failure.some((f: Record<string, unknown>) => f.code === 'assertion.dataHash.mismatch'));
 
     if (hasHashMismatch) {
       console.log(`❌ Hash mismatch error still present - this indicates the format/mimeType fix may need more work`);
@@ -184,7 +201,7 @@ describe('Sign and Read Test', () => {
     console.log(`   Hash mismatch present: ${hasHashMismatch}`);
 
     // Check that format is set correctly
-    const manifestFormat = (activeManifest as any).format;
+    const manifestFormat = (activeManifest as Record<string, unknown>).format;
     if (manifestFormat) {
       console.log(`✅ Format is set in manifest: ${manifestFormat}`);
       expect(manifestFormat).toBe('image/jpeg');
@@ -273,24 +290,40 @@ describe('Sign and Read Test', () => {
       buffer: result.signedAsset,
       mimeType: 'image/jpeg',
     });
+    if (!reader) {
+      throw new Error('Failed to create reader');
+    }
 
     const manifestStore = reader.json();
     const validationStatus = manifestStore.validation_status || [];
-    const validationResults = manifestStore.validation_results;
+    interface ValidationResults {
+      active_manifest?: {
+        success?: Array<unknown>;
+        failure?: Array<{ code?: string; message?: string }>;
+      };
+    }
+    const validationResults = manifestStore.validation_results as ValidationResults | undefined;
 
     // Collect all error codes
     const errorCodes: string[] = [];
     
     if (Array.isArray(validationStatus)) {
-      validationStatus.forEach((status: any) => {
+      validationStatus.forEach((status: Record<string, unknown>) => {
         if (status.code) {
           errorCodes.push(status.code);
         }
       });
     }
 
-    if (validationResults?.active_manifest?.failure) {
-      validationResults.active_manifest.failure.forEach((failure: any) => {
+    interface ValidationResults {
+      active_manifest?: {
+        success?: Array<unknown>;
+        failure?: Array<{ code?: string; message?: string }>;
+      };
+    }
+    const validationResultsTyped = validationResults as ValidationResults | undefined;
+    if (validationResultsTyped?.active_manifest?.failure) {
+      validationResultsTyped.active_manifest.failure.forEach((failure: Record<string, unknown>) => {
         if (failure.code && !errorCodes.includes(failure.code)) {
           errorCodes.push(failure.code);
         }
@@ -361,11 +394,14 @@ describe('Sign and Read Test', () => {
         buffer: result.signedAsset,
         mimeType: 'image/jpeg',
       });
+      if (!reader) {
+        throw new Error('Failed to create reader');
+      }
 
       const activeManifest = reader.getActive();
       expect(activeManifest).toBeDefined();
       
-      const manifestTitle = (activeManifest as any).title;
+      const manifestTitle = (activeManifest as Record<string, unknown>).title;
       expect(manifestTitle).toBe(customTitle);
       
       console.log(`✅ Custom title preserved: "${manifestTitle}"`);
@@ -422,15 +458,18 @@ describe('Sign and Read Test', () => {
         buffer: result2.signedAsset,
         mimeType: 'image/jpeg',
       });
+      if (!reader1 || !reader2) {
+        throw new Error('Failed to create readers');
+      }
 
       const manifest1 = reader1.getActive();
       const manifest2 = reader2.getActive();
 
-      expect((manifest1 as any).title).toBe(firstTitle);
-      expect((manifest2 as any).title).toBe(secondTitle);
+      expect((manifest1 as Record<string, unknown>).title).toBe(firstTitle);
+      expect((manifest2 as Record<string, unknown>).title).toBe(secondTitle);
       
-      console.log(`✅ First title: "${(manifest1 as any).title}"`);
-      console.log(`✅ Second title: "${(manifest2 as any).title}"`);
+      console.log(`✅ First title: "${(manifest1 as Record<string, unknown>).title}"`);
+      console.log(`✅ Second title: "${(manifest2 as Record<string, unknown>).title}"`);
     });
 
     it('should use default title when title is not provided', async () => {
@@ -462,9 +501,12 @@ describe('Sign and Read Test', () => {
         buffer: result.signedAsset,
         mimeType: 'image/jpeg',
       });
+      if (!reader) {
+        throw new Error('Failed to create reader');
+      }
 
       const activeManifest = reader.getActive();
-      const manifestTitle = (activeManifest as any).title;
+      const manifestTitle = (activeManifest as Record<string, unknown>).title;
       
       // Should use default "OpenVerifiable Manifest"
       expect(manifestTitle).toBe('OpenVerifiable Manifest');

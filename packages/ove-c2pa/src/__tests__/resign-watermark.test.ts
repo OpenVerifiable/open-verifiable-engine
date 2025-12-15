@@ -79,7 +79,7 @@ function validateManifest(imagePath: string) {
       description,
       actions: actions ? actions.substring(0, 200) + '...' : null,
     };
-  } catch (error: any) {
+  } catch (error: unknown) {
     throw new Error(`c2patool validation failed: ${error.message}`);
   }
 }
@@ -110,7 +110,7 @@ describe('Re-sign TAY06399.jpg with watermark', () => {
       originalImageBuffer = await readFile(originalImagePath);
       console.log(`✅ Loaded original image: ${originalImagePath}`);
       console.log(`   Size: ${originalImageBuffer.length} bytes\n`);
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error(`❌ Failed to load original image: ${originalImagePath}`);
       console.error(`   Error: ${error.message}`);
       throw error;
@@ -133,7 +133,7 @@ describe('Re-sign TAY06399.jpg with watermark', () => {
         hasWatermark: true,
         trustmarkVariant: 'P',
         trustmarkSchema: 1, // BCH_5
-      } as any, // Type assertion to allow watermarkId
+      } as Record<string, unknown>, // Type assertion to allow watermarkId
       signerConfig: {
         certificatePath: DEFAULT_CERT_PATH,
         privateKeyPath: DEFAULT_KEY_PATH,
@@ -187,6 +187,8 @@ describe('Re-sign TAY06399.jpg with watermark', () => {
     console.log('   You can now upload this to Adobe\'s verifier to check the watermark action.');
   }, 60000); // 60 second timeout
 });
+
+
 
 
 

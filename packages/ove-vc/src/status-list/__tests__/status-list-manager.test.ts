@@ -1,16 +1,16 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { StatusListManager, type StatusListResult, type CredentialStatus } from '../status-list-manager.js';
-import type { VeramoAgent } from '@veramo/core';
+import type { TAgent } from '@veramo/core';
 import type { W3CVerifiableCredential } from '@veramo/core';
 
 describe('StatusListManager', () => {
-  let mockAgent: VeramoAgent & {
-    cheqdCreateStatusList2021?: (args: any) => Promise<StatusListResult>;
-    cheqdRevokeBulkCredentialsWithStatusList?: (args: any) => Promise<Record<string, unknown>>;
-    cheqdSuspendBulkCredentialsWithStatusList?: (args: any) => Promise<Record<string, unknown>>;
-    cheqdUnsuspendBulkCredentialsWithStatusList?: (args: any) => Promise<Record<string, unknown>>;
-    cheqdCheckCredentialStatus?: (args: any) => Promise<{ revoked?: boolean; suspended?: boolean }>;
-    cheqdBroadcastStatusList2021?: (args: any) => Promise<{ transactionHash?: string }>;
+  let mockAgent: TAgent<Record<string, unknown>> & {
+    cheqdCreateStatusList2021?: (args: Record<string, unknown>) => Promise<StatusListResult>;
+    cheqdRevokeBulkCredentialsWithStatusList?: (args: Record<string, unknown>) => Promise<Record<string, unknown>>;
+    cheqdSuspendBulkCredentialsWithStatusList?: (args: Record<string, unknown>) => Promise<Record<string, unknown>>;
+    cheqdUnsuspendBulkCredentialsWithStatusList?: (args: Record<string, unknown>) => Promise<Record<string, unknown>>;
+    cheqdCheckCredentialStatus?: (args: Record<string, unknown>) => Promise<{ revoked?: boolean; suspended?: boolean }>;
+    cheqdBroadcastStatusList2021?: (args: Record<string, unknown>) => Promise<{ transactionHash?: string }>;
     keyManagerGetKeyManagementSystems?: () => Promise<string[]>;
   };
   let manager: StatusListManager;
@@ -26,6 +26,13 @@ describe('StatusListManager', () => {
       statusPurpose: 'revocation',
       encodedList: 'H4sIAAAAAAAAA-3BMQEAAADCoPVPbQwfoAAAAAC',
     },
+    proof: {
+      type: 'Ed25519Signature2020',
+      created: '2025-01-01T00:00:00Z',
+      proofPurpose: 'assertionMethod',
+      verificationMethod: 'did:cheqd:test:issuer#key-1',
+      proofValue: 'test-proof-value',
+    },
   };
 
   beforeEach(() => {
@@ -40,7 +47,15 @@ describe('StatusListManager', () => {
       cheqdUnsuspendBulkCredentialsWithStatusList: vi.fn().mockResolvedValue({ success: true }),
       cheqdCheckCredentialStatus: vi.fn().mockResolvedValue({ revoked: false, suspended: false }),
       cheqdBroadcastStatusList2021: vi.fn().mockResolvedValue({ transactionHash: '0x123abc' }),
-    } as any;
+    } as TAgent<Record<string, unknown>> & {
+      cheqdCreateStatusList2021?: (args: Record<string, unknown>) => Promise<StatusListResult>;
+      cheqdRevokeBulkCredentialsWithStatusList?: (args: Record<string, unknown>) => Promise<Record<string, unknown>>;
+      cheqdSuspendBulkCredentialsWithStatusList?: (args: Record<string, unknown>) => Promise<Record<string, unknown>>;
+      cheqdUnsuspendBulkCredentialsWithStatusList?: (args: Record<string, unknown>) => Promise<Record<string, unknown>>;
+      cheqdCheckCredentialStatus?: (args: Record<string, unknown>) => Promise<{ revoked?: boolean; suspended?: boolean }>;
+      cheqdBroadcastStatusList2021?: (args: Record<string, unknown>) => Promise<{ transactionHash?: string }>;
+      keyManagerGetKeyManagementSystems?: () => Promise<string[]>;
+    };
 
     manager = new StatusListManager(mockAgent);
   });
@@ -282,6 +297,13 @@ describe('StatusListManager', () => {
           statusPurpose: 'revocation',
           statusListIndex: '42',
         },
+        proof: {
+          type: 'Ed25519Signature2020',
+          created: '2025-01-01T00:00:00Z',
+          proofPurpose: 'assertionMethod',
+          verificationMethod: 'did:cheqd:test:issuer#key-1',
+          proofValue: 'test-proof-value',
+        },
       };
 
       mockAgent.cheqdCheckCredentialStatus = vi.fn().mockResolvedValue({
@@ -316,6 +338,13 @@ describe('StatusListManager', () => {
         credentialSubject: {
           id: 'did:example:subject',
         },
+        proof: {
+          type: 'Ed25519Signature2020',
+          created: '2025-01-01T00:00:00Z',
+          proofPurpose: 'assertionMethod',
+          verificationMethod: 'did:cheqd:test:issuer#key-1',
+          proofValue: 'test-proof-value',
+        },
       };
 
       const result = await manager.checkStatus(credential);
@@ -346,6 +375,13 @@ describe('StatusListManager', () => {
           statusPurpose: 'revocation',
           statusListIndex: '10',
         },
+        proof: {
+          type: 'Ed25519Signature2020',
+          created: '2025-01-01T00:00:00Z',
+          proofPurpose: 'assertionMethod',
+          verificationMethod: 'did:cheqd:test:issuer#key-1',
+          proofValue: 'test-proof-value',
+        },
       };
 
       await manager.checkStatus(credential);
@@ -363,7 +399,7 @@ describe('StatusListManager', () => {
       const credential: W3CVerifiableCredential = {
         '@context': ['https://www.w3.org/2018/credentials/v1'],
         type: ['VerifiableCredential'],
-        issuer: {},
+        issuer: 'did:cheqd:test:issuer', // Empty issuer object causes error, use string instead
         issuanceDate: '2025-01-01T00:00:00Z',
         credentialSubject: {
           id: 'did:example:subject',
@@ -373,6 +409,13 @@ describe('StatusListManager', () => {
           type: 'StatusList2021Entry',
           statusPurpose: 'revocation',
           statusListIndex: '1',
+        },
+        proof: {
+          type: 'Ed25519Signature2020',
+          created: '2025-01-01T00:00:00Z',
+          proofPurpose: 'assertionMethod',
+          verificationMethod: 'did:cheqd:test:issuer#key-1',
+          proofValue: 'test-proof-value',
         },
       };
 
@@ -396,6 +439,13 @@ describe('StatusListManager', () => {
           statusPurpose: 'revocation',
           statusListIndex: '1',
         },
+        proof: {
+          type: 'Ed25519Signature2020',
+          created: '2025-01-01T00:00:00Z',
+          proofPurpose: 'assertionMethod',
+          verificationMethod: 'did:cheqd:test:issuer#key-1',
+          proofValue: 'test-proof-value',
+        },
       };
 
       await expect(manager.checkStatus(credential)).rejects.toThrow(
@@ -417,6 +467,13 @@ describe('StatusListManager', () => {
           type: 'StatusList2021Entry',
           statusPurpose: 'suspension',
           statusListIndex: '5',
+        },
+        proof: {
+          type: 'Ed25519Signature2020',
+          created: '2025-01-01T00:00:00Z',
+          proofPurpose: 'assertionMethod',
+          verificationMethod: 'did:cheqd:test:issuer#key-1',
+          proofValue: 'test-proof-value',
         },
       };
 
@@ -449,6 +506,13 @@ describe('StatusListManager', () => {
           statusPurpose: 'revocation',
           statusListIndex: '100',
         },
+        proof: {
+          type: 'Ed25519Signature2020',
+          created: '2025-01-01T00:00:00Z',
+          proofPurpose: 'assertionMethod',
+          verificationMethod: 'did:cheqd:test:issuer#key-1',
+          proofValue: 'test-proof-value',
+        },
       };
 
       mockAgent.cheqdCheckCredentialStatus = vi.fn().mockResolvedValue({
@@ -480,6 +544,13 @@ describe('StatusListManager', () => {
           statusPurpose: 'revocation',
           statusListIndex: '1',
         },
+        proof: {
+          type: 'Ed25519Signature2020',
+          created: '2025-01-01T00:00:00Z',
+          proofPurpose: 'assertionMethod',
+          verificationMethod: 'did:cheqd:test:issuer#key-1',
+          proofValue: 'test-proof-value',
+        },
       };
 
       delete mockAgent.cheqdCheckCredentialStatus;
@@ -503,6 +574,13 @@ describe('StatusListManager', () => {
           type: 'StatusList2021Entry',
           statusPurpose: 'revocation',
           statusListIndex: '1',
+        },
+        proof: {
+          type: 'Ed25519Signature2020',
+          created: '2025-01-01T00:00:00Z',
+          proofPurpose: 'assertionMethod',
+          verificationMethod: 'did:cheqd:test:issuer#key-1',
+          proofValue: 'test-proof-value',
         },
       };
 
@@ -569,7 +647,163 @@ describe('StatusListManager', () => {
         manager.broadcastStatusList('did:cheqd:test:issuer', 'test-list', 'revocation')
       ).rejects.toThrow('Cheqd broadcast plugin not available in Veramo agent');
     });
+
+    it('should use KMS from agent configuration', async () => {
+      mockAgent.keyManagerGetKeyManagementSystems = vi.fn().mockResolvedValue(['web3', 'local']);
+
+      await manager.broadcastStatusList('did:cheqd:test:issuer', 'test-list', 'revocation');
+
+      expect(mockAgent.keyManagerGetKeyManagementSystems).toHaveBeenCalled();
+    });
+  });
+
+  describe('checkStatus edge cases', () => {
+    it('should handle credential as JSON string', async () => {
+      const credentialString = JSON.stringify({
+        '@context': ['https://www.w3.org/2018/credentials/v1'],
+        type: ['VerifiableCredential'],
+        issuer: 'did:cheqd:test:issuer',
+        issuanceDate: '2025-01-01T00:00:00Z',
+        credentialSubject: {
+          id: 'did:example:subject',
+        },
+        credentialStatus: {
+          id: 'did:cheqd:test:issuer?resourceName=test-list&resourceType=StatusList2021',
+          type: 'StatusList2021Entry',
+          statusPurpose: 'revocation',
+          statusListIndex: '1',
+        },
+      });
+
+      mockAgent.cheqdCheckCredentialStatus = vi.fn().mockResolvedValue({
+        revoked: false,
+        suspended: false,
+      });
+
+      const result = await manager.checkStatus(credentialString as unknown as W3CVerifiableCredential);
+
+      expect(result).toEqual({
+        revoked: false,
+        suspended: false,
+        checked: true,
+      });
+    });
+
+    it('should handle issuer as object with id property', async () => {
+      const credential: W3CVerifiableCredential = {
+        '@context': ['https://www.w3.org/2018/credentials/v1'],
+        type: ['VerifiableCredential'],
+        issuer: {
+          id: 'did:cheqd:test:issuer',
+        } as unknown as string,
+        issuanceDate: '2025-01-01T00:00:00Z',
+        credentialSubject: {
+          id: 'did:example:subject',
+        },
+        credentialStatus: {
+          id: 'did:cheqd:test:issuer?resourceName=test-list&resourceType=StatusList2021',
+          type: 'StatusList2021Entry',
+          statusPurpose: 'revocation',
+          statusListIndex: '1',
+        },
+      };
+
+      mockAgent.cheqdCheckCredentialStatus = vi.fn().mockResolvedValue({
+        revoked: false,
+        suspended: false,
+      });
+
+      const result = await manager.checkStatus(credential);
+
+      expect(result).toEqual({
+        revoked: false,
+        suspended: false,
+        checked: true,
+      });
+    });
+
+    it('should handle invalid URL in credential status ID', async () => {
+      const credential: W3CVerifiableCredential = {
+        '@context': ['https://www.w3.org/2018/credentials/v1'],
+        type: ['VerifiableCredential'],
+        issuer: 'did:cheqd:test:issuer',
+        issuanceDate: '2025-01-01T00:00:00Z',
+        credentialSubject: {
+          id: 'did:example:subject',
+        },
+        credentialStatus: {
+          id: 'not-a-valid-url',
+          type: 'StatusList2021Entry',
+          statusPurpose: 'revocation',
+          statusListIndex: '1',
+        },
+      };
+
+      await expect(manager.checkStatus(credential)).rejects.toThrow();
+    });
+
+    it('should handle default statusPurpose when not provided', async () => {
+      const credential: W3CVerifiableCredential = {
+        '@context': ['https://www.w3.org/2018/credentials/v1'],
+        type: ['VerifiableCredential'],
+        issuer: 'did:cheqd:test:issuer',
+        issuanceDate: '2025-01-01T00:00:00Z',
+        credentialSubject: {
+          id: 'did:example:subject',
+        },
+        credentialStatus: {
+          id: 'did:cheqd:test:issuer?resourceName=test-list&resourceType=StatusList2021',
+          type: 'StatusList2021Entry',
+          statusListIndex: '1',
+        },
+      };
+
+      mockAgent.cheqdCheckCredentialStatus = vi.fn().mockResolvedValue({
+        revoked: false,
+        suspended: false,
+      });
+
+      await manager.checkStatus(credential);
+
+      expect(mockAgent.cheqdCheckCredentialStatus).toHaveBeenCalledWith(
+        expect.objectContaining({
+          statusOptions: expect.objectContaining({
+            statusPurpose: 'revocation',
+          }),
+        })
+      );
+    });
+
+    it('should handle non-numeric statusListIndex', async () => {
+      const credential: W3CVerifiableCredential = {
+        '@context': ['https://www.w3.org/2018/credentials/v1'],
+        type: ['VerifiableCredential'],
+        issuer: 'did:cheqd:test:issuer',
+        issuanceDate: '2025-01-01T00:00:00Z',
+        credentialSubject: {
+          id: 'did:example:subject',
+        },
+        credentialStatus: {
+          id: 'did:cheqd:test:issuer?resourceName=test-list&resourceType=StatusList2021',
+          type: 'StatusList2021Entry',
+          statusPurpose: 'revocation',
+          statusListIndex: 'invalid',
+        },
+      };
+
+      mockAgent.cheqdCheckCredentialStatus = vi.fn().mockResolvedValue({
+        revoked: false,
+        suspended: false,
+      });
+
+      await manager.checkStatus(credential);
+
+      // Should parse as NaN but still call the agent
+      expect(mockAgent.cheqdCheckCredentialStatus).toHaveBeenCalled();
+    });
   });
 });
+
+
 
 

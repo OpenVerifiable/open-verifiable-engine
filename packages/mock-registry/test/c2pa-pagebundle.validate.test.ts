@@ -26,7 +26,6 @@ describe('C2PA page bundle via schema-driven VC', () => {
     const validate = ajv.compile(bundle.schema as any);
     const valid = validate(content);
     if (!valid) {
-      // eslint-disable-next-line no-console
       console.error(validate.errors?.[0]);
     }
     expect(valid).toBe(true);

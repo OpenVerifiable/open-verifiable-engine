@@ -22,11 +22,12 @@ open-verifiable-engine/
 │   └── ove-engine-core/   # Main orchestration + services (ImageProcessor, Encryption)
 ├── apps/                  # Deployment Targets (The Runners)
 │   ├── server-cloud/      # Fastify API (Swagger, validation, error handling)
-│   └── put-web/           # React/Vite (Drag/Drop, Progress, Identity CTA)
+│   ├── put-web/           # React/Vite (Drag/Drop, Progress, Identity CTA)
+│   └── studio-node/       # DIDComm wrapper for Cheqd Studio (sidecar)
 ├── governance/
-│   └── adrs/              # Architecture Decision Records (001-008)
+│   └── adrs/              # Architecture Decision Records (001-032)
 └── tools/
-    └── dev-cluster/       # Docker Compose (Postgres, SeaweedFS, Logto, Studio)
+    └── dev-cluster/       # Docker Compose (Postgres, SeaweedFS, Logto, Studio, Studio Node)
 ```
 
 ### EPIC 1: Evidence Ingestion & Proof-of-Upload (COMPLETE)
@@ -95,8 +96,18 @@ cd apps/put-web && npm run dev
 - **API Docs**: http://localhost:3000/docs (Swagger UI)
 - **Logto Admin**: http://localhost:3002
 - **Logto Core**: http://localhost:3001
+- **Studio Node**: http://localhost:3004 (DIDComm wrapper for Studio)
 
 **Admin Credentials**: Run `ove config --show-password` to view
+
+## Studio Node Architecture
+
+Studio Node is a DIDComm-enabled sidecar service that wraps Cheqd Studio, providing:
+- **Payload Transformation**: Converts Logto webhooks to Studio's expected format
+- **DIDComm Interface**: Enables secure inter-node communication
+- **Relationship Protocol**: Enforces trust handshakes before processing requests
+
+See [Studio Node Migration Guide](workingDocs/STUDIO_NODE_MIGRATION.md) for details.
 
 ## Features
 

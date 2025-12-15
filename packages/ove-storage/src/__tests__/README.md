@@ -17,7 +17,7 @@ Mocks can give a false sense of security. If your mocks don't accurately reflect
 ### 1. Start Test Infrastructure
 
 ```bash
-# Start Postgres and S3 (MinIO) services
+# Start Postgres and S3 (Garage) services
 cd tools/dev-cluster
 docker compose up -d postgres s3
 ```
@@ -26,9 +26,9 @@ docker compose up -d postgres s3
 
 ```bash
 export TEST_DB_URL="postgres://postgres:password@localhost:5432/ove_test"
-export TEST_S3_ENDPOINT="http://localhost:8333"
-export TEST_S3_ACCESS_KEY="minioadmin"
-export TEST_S3_SECRET_KEY="minioadmin"
+export TEST_S3_ENDPOINT="http://localhost:3900"
+export TEST_S3_ACCESS_KEY="<from-vault>"
+export TEST_S3_SECRET_KEY="<from-vault>"
 ```
 
 Or create a `.env.test` file in the package directory.
@@ -63,7 +63,7 @@ If services aren't available, tests gracefully skip with a warning.
 ## What Gets Tested
 
 - ✅ **PostgresAdapter**: Real SQL queries, transactions, RLS policies
-- ✅ **S3Adapter**: Real S3 operations with MinIO
+- ✅ **S3Adapter**: Real S3 operations with Garage (S3-compatible)
 - ✅ **TenantService**: Real database CRUD operations
 - ✅ **TrustFrameworkRegistry**: Real framework validation
 - ✅ **APIKeyService**: Real encryption/decryption with SecretBox
@@ -75,8 +75,8 @@ If services aren't available, tests gracefully skip with a warning.
 - Check connection string matches docker-compose settings
 
 ### "Failed to create test S3 bucket"
-- Make sure MinIO is running: `docker compose -f tools/dev-cluster/docker-compose.yml ps s3`
-- Check S3 endpoint is accessible: `curl http://localhost:8333/minio/health/live`
+- Make sure Garage is running: `docker compose -f tools/dev-cluster/docker-compose.yml ps garage`
+- Check S3 endpoint is accessible: `curl http://localhost:3900`
 
 ### Tests are slow
 - That's expected! Real dependencies are slower than mocks
@@ -94,12 +94,12 @@ services:
       POSTGRES_DB: ove_test
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: password
-  s3:
-    image: minio/minio:latest
-    environment:
-      MINIO_ROOT_USER: minioadmin
-      MINIO_ROOT_PASSWORD: minioadmin
+  garage:
+    image: dxflrs/garage:v1.0.1
+    ports:
+      - "3900:3900"
 ```
+
 
 
 

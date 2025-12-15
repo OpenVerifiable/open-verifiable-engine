@@ -440,15 +440,17 @@ async function main() {
     }
   }
 
-  console.log('📦 Installing c2pie in editable mode from local development version...');
+  console.log('📦 Installing c2pie from local development version...');
   try {
     await runCommand(venvPip, ['install', '-r', REQUIREMENTS_FILE], { stdio: 'inherit', shell: false });
-    console.log('✅ c2pie installed successfully in editable mode!\n');
+    console.log('✅ c2pie installed successfully!\n');
+    console.log('   Note: Poetry-based packages don\'t support editable installs via pip.');
+    console.log('   To update after changes, run: .venv/bin/pip install --force-reinstall --no-deps ../../../open-verifiable-c2pie\n');
   } catch (error) {
     console.error('❌ Failed to install c2pie.');
     console.error('   Install manually:');
     console.error(`   cd ${PACKAGE_ROOT}`);
-    console.error('   .venv/bin/pip install c2pie\n');
+    console.error('   .venv/bin/pip install ../../../open-verifiable-c2pie\n');
     process.exit(0);
   }
 

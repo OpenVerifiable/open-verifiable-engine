@@ -4,7 +4,7 @@ Storage services for Open Verifiable Engine, including object storage, index ser
 
 ## Features
 
-- **Object Storage**: MinIO/S3-compatible storage for OVE envelopes
+- **Object Storage**: S3-compatible storage for OVE envelopes (Garage, AWS S3, MinIO, etc.)
 - **Index Service**: Fast Postgres-based queries for content registrations
 - **Trust Registry Service**: Manage Engine DID, registry accreditations, and status lists
 - **Upload Registry Service**: Proof-of-upload credentials and DLRs
@@ -140,5 +140,6 @@ npm test
 ## License
 
 See main project LICENSE file.
+
 
 

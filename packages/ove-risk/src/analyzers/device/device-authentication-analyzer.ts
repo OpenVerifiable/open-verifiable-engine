@@ -221,7 +221,7 @@ export class DeviceAuthenticationAnalyzer {
   ): Promise<boolean> {
     try {
       // Parse the public key from JWK format
-      let publicKeyJwk: JsonWebKey;
+      let publicKeyJwk: Record<string, unknown>;
       
       try {
         publicKeyJwk = JSON.parse(

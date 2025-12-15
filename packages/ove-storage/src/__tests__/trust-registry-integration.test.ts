@@ -9,7 +9,7 @@ import type { IObjectStorageService, IIndexService } from '../interfaces.js';
 
 // Mock global fetch
 const mockFetch = vi.fn();
-global.fetch = mockFetch as any;
+global.fetch = mockFetch as typeof fetch;
 
 /**
  * Integration test for full upload → registration flow

@@ -17,7 +17,7 @@
     "@fastify/multipart": "^9.3.0",
     "@fastify/swagger": "^9.6.1",
     "@fastify/swagger-ui": "^5.2.3",
-    "@openverifiable/open-verifiable-id-sdk": "file:../../../open-verifiable-id-sdk",
+    "@openverifiable/open-verifiable-id-sdk": "0.0.5",
     "@ove/c2pa": "workspace:*",
     "@ove/engine-core": "workspace:*",
     "@ove/risk": "workspace:*",
@@ -32,6 +32,8 @@
     "typeorm": "^0.3.0"
   },
   "devDependencies": {
+    "@cosmjs/proto-signing": "^0.32.0",
+    "@cosmjs/stargate": "^0.32.0",
     "@ngrok/ngrok": "^1.6.0",
     "@vitest/coverage-v8": "^4.0.0",
     "dotenv": "^16.0.0",

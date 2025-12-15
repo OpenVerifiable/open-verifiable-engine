@@ -48,11 +48,16 @@ describe('unifiedAuth', () => {
     };
 
     vi.mocked(apiKeyService.get).mockResolvedValueOnce({
+      apiKeyHash: 'hash',
+      apiKey: 'key',
+      name: 'test',
       userId: 'user-123',
       tenantId: 'patreon',
       revoked: false,
       expiresAt: new Date('2025-01-01'),
-    });
+      createdAt: new Date(),
+      fingerprint: 'fp'
+    } as Partial<Record<string, unknown>>);
 
     const result = await unifiedAuth(
       mockRequest as FastifyRequest,
@@ -105,15 +110,17 @@ describe('unifiedAuth', () => {
       authorization: `VP ${Buffer.from(JSON.stringify(mockVP)).toString('base64')}`,
     };
 
-    vi.mocked(vpVerifier.verifyPresentation).mockResolvedValueOnce({
-      verified: true,
-      revealedAttributes: {
-        userId: 'user-123',
-        tenantId: 'patreon',
-        scopes: '["read"]',
-        tier: 'pro',
-      },
-    });
+    if (vpVerifier?.verifyPresentation) {
+      vi.mocked(vpVerifier.verifyPresentation).mockResolvedValueOnce({
+        verified: true,
+        revealedAttributes: {
+          userId: 'user-123',
+          tenantId: 'patreon',
+          scopes: '["read"]',
+          tier: 'pro',
+        },
+      });
+    }
 
     const result = await unifiedAuth(
       mockRequest as FastifyRequest,
@@ -158,10 +165,12 @@ describe('unifiedAuth', () => {
       authorization: `VP ${Buffer.from(JSON.stringify(mockVP)).toString('base64')}`,
     };
 
-    vi.mocked(vpVerifier.verifyPresentation).mockResolvedValueOnce({
-      verified: true,
-      revealedAttributes: {},
-    });
+    if (vpVerifier?.verifyPresentation) {
+      vi.mocked(vpVerifier.verifyPresentation).mockResolvedValueOnce({
+        verified: true,
+        revealedAttributes: {},
+      });
+    }
 
     const result = await unifiedAuth(
       mockRequest as FastifyRequest,
@@ -198,13 +207,15 @@ describe('unifiedAuth', () => {
       authorization: `VP ${Buffer.from(JSON.stringify(mockVP)).toString('base64')}`,
     };
 
-    vi.mocked(vpVerifier.verifyPresentation).mockResolvedValueOnce({
-      verified: true,
-      revealedAttributes: {
-        tenantId: 'patreon',
-        capabilities: '["upload","verify"]',
-      },
-    });
+    if (vpVerifier?.verifyPresentation) {
+      vi.mocked(vpVerifier.verifyPresentation).mockResolvedValueOnce({
+        verified: true,
+        revealedAttributes: {
+          tenantId: 'patreon',
+          capabilities: '["upload","verify"]',
+        },
+      });
+    }
 
     const result = await unifiedAuth(
       mockRequest as FastifyRequest,

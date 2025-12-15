@@ -23,7 +23,7 @@ describe('Training-Mining Assertion Builder', () => {
 
       const manifest = builder.getManifestDefinition();
       const trainingMiningAssertion = manifest.assertions?.find(
-        (a: any) => a.label === 'cawg.training-mining'
+        (a: { label?: string }) => a.label === 'cawg.training-mining'
       );
 
       expect(trainingMiningAssertion).toBeDefined();
@@ -48,7 +48,7 @@ describe('Training-Mining Assertion Builder', () => {
 
       const manifest = builder.getManifestDefinition();
       const trainingMiningAssertion = manifest.assertions?.find(
-        (a: any) => a.label === 'cawg.training-mining'
+        (a: { label?: string }) => a.label === 'cawg.training-mining'
       );
 
       expect(trainingMiningAssertion).toBeDefined();
@@ -68,7 +68,7 @@ describe('Training-Mining Assertion Builder', () => {
 
       const manifest = builder.getManifestDefinition();
       const trainingMiningAssertion = manifest.assertions?.find(
-        (a: any) => a.label === 'cawg.training-mining'
+        (a: { label?: string }) => a.label === 'cawg.training-mining'
       );
 
       expect(trainingMiningAssertion).toBeDefined();
@@ -88,7 +88,7 @@ describe('Training-Mining Assertion Builder', () => {
 
       const manifest = builder.getManifestDefinition();
       const trainingMiningAssertion = manifest.assertions?.find(
-        (a: any) => a.label === 'cawg.training-mining'
+        (a: { label?: string }) => a.label === 'cawg.training-mining'
       );
 
       expect(trainingMiningAssertion).toBeDefined();
@@ -102,7 +102,7 @@ describe('Training-Mining Assertion Builder', () => {
 
       const manifest = builder.getManifestDefinition();
       const trainingMiningAssertion = manifest.assertions?.find(
-        (a: any) => a.label === 'cawg.training-mining'
+        (a: { label?: string }) => a.label === 'cawg.training-mining'
       );
 
       expect(trainingMiningAssertion).toBeUndefined();
@@ -120,7 +120,7 @@ describe('Training-Mining Assertion Builder', () => {
 
       const manifest = builder.getManifestDefinition();
       const trainingMiningAssertion = manifest.assertions?.find(
-        (a: any) => a.label === 'cawg.training-mining'
+        (a: { label?: string }) => a.label === 'cawg.training-mining'
       );
 
       expect(trainingMiningAssertion).toBeDefined();
@@ -141,7 +141,7 @@ describe('Training-Mining Assertion Builder', () => {
 
       const manifest = builder.getManifestDefinition();
       const trainingMiningAssertion = manifest.assertions?.find(
-        (a: any) => a.label === 'cawg.training-mining'
+        (a: { label?: string }) => a.label === 'cawg.training-mining'
       );
 
       expect(trainingMiningAssertion).toBeDefined();
@@ -165,22 +165,24 @@ describe('Training-Mining Assertion Builder', () => {
       
       // Should have training-mining assertion
       const trainingMiningAssertion = manifest.assertions?.find(
-        (a: any) => a.label === 'cawg.training-mining'
+        (a: { label?: string }) => a.label === 'cawg.training-mining'
       );
       expect(trainingMiningAssertion).toBeDefined();
 
       // Should have creative work assertion
       const creativeWorkAssertion = manifest.assertions?.find(
-        (a: any) => a.label === 'stds.schema-org.CreativeWork'
+        (a: { label?: string }) => a.label === 'stds.schema-org.CreativeWork'
       );
       expect(creativeWorkAssertion).toBeDefined();
 
       // Should have actions assertion (default)
       const actionsAssertion = manifest.assertions?.find(
-        (a: any) => a.label === 'c2pa.actions'
+        (a: { label?: string }) => a.label === 'c2pa.actions'
       );
       expect(actionsAssertion).toBeDefined();
     });
   });
 });
+
+
 

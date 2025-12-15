@@ -255,7 +255,7 @@ export class RegistryService {
   async getRegistriesByOwner(ownerDid: string, type?: RegistryType): Promise<Registry[]> {
     try {
       // Search for all registry resources for this DID
-      const searchParams: any = { resourceType: this.resourceType };
+      const searchParams: Record<string, unknown> = { resourceType: this.resourceType };
       const searchResult = await this.studioClient.searchResources(ownerDid, searchParams);
 
       if (!searchResult.resources || searchResult.resources.length === 0) {

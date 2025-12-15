@@ -1,3 +1,6 @@
+// Import type declarations to fix @cheqd/ts-proto globalThis errors
+import './types/global-this.js';
+
 export * from './interfaces.js';
 export * from './adapters/s3.js';
 export * from './adapters/postgres.js';

@@ -7,7 +7,7 @@ import { fileURLToPath } from 'url';
 
 // Handle ESM/CJS interop for Ajv
 // Ajv2020 is exported as default, but we need to extract the class
-type AjvClass = typeof Ajv2020.default extends new (...args: any[]) => any 
+type AjvClass = typeof Ajv2020.default extends new (...args: unknown[]) => unknown 
   ? typeof Ajv2020.default 
   : typeof Ajv2020;
 const Ajv: AjvClass = ('default' in Ajv2020 && typeof Ajv2020.default === 'function') 
@@ -126,7 +126,7 @@ export class SchemaRegistry {
         return; // Schema file doesn't exist
       }
 
-      const schemaContent = await response.json();
+      const schemaContent = await response.json() as Record<string, unknown>;
 
       // Use the schema's $id as the primary identifier (this is what AJV uses internally)
       const schemaId = schemaContent.$id || schemaUrl || schemaPath.split('/').pop() || 'unknown';

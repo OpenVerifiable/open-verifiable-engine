@@ -20,7 +20,11 @@ vi.mock('node-vault', () => {
 
 describe('VaultConfigManager', () => {
   let manager: VaultConfigManager;
-  let mockVaultClient: any;
+  let mockVaultClient: {
+    status: ReturnType<typeof vi.fn>;
+    read: ReturnType<typeof vi.fn>;
+    write: ReturnType<typeof vi.fn>;
+  };
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -335,6 +339,8 @@ describe('VaultConfigManager', () => {
     });
   });
 });
+
+
 
 
 

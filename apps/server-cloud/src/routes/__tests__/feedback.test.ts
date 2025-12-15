@@ -16,14 +16,14 @@ vi.mock('../../middleware/tenant-context.js', () => ({
 describe('Feedback Routes', () => {
   let app: FastifyInstance;
   let mockDbAdapter: Partial<PostgresAdapter>;
-  let mockPool: any;
+  let mockPool: Record<string, unknown>;
   const logtoIssuer = 'http://localhost:3001';
 
   beforeEach(async () => {
     app = Fastify();
     
     // Register swagger
-    await app.register(await import('@fastify/swagger'), {
+    await app.register((await import('@fastify/swagger')).default, {
       openapi: {
         info: {
           title: 'Test API',
@@ -116,7 +116,7 @@ describe('Feedback Routes', () => {
         userId: 'user-123',
         tenantId: 'tenant-456',
         type: 'jwt',
-      } as any);
+      } as Partial<FastifyRequest & { auth?: { userId?: string; roles?: string[] } }>);
 
       const mockFeedback = {
         id: 'feedback-123',
@@ -158,7 +158,7 @@ describe('Feedback Routes', () => {
       expect(params).toContain('Found a bug');
       expect(params).toContain('high');
       // Metadata should contain assetHash
-      const metadataParam = params.find((p: any) => typeof p === 'string' && p.includes('assetHash'));
+      const metadataParam = params.find((p: unknown) => typeof p === 'string' && p.includes('assetHash'));
       expect(metadataParam).toBeDefined();
       const metadata = JSON.parse(metadataParam);
       expect(metadata).toHaveProperty('assetHash', 'abc123');
@@ -211,7 +211,7 @@ describe('Feedback Routes', () => {
         tenantId: 'tenant-456',
         roles: ['FeedbackAdmin'],
         type: 'jwt',
-      } as any);
+      } as Partial<FastifyRequest & { auth?: { userId?: string; roles?: string[] } }>);
 
       const mockFeedback = [
         {
@@ -274,7 +274,7 @@ describe('Feedback Routes', () => {
         tenantId: 'tenant-456',
         roles: ['FeedbackAdmin'],
         type: 'jwt',
-      } as any);
+      } as Partial<FastifyRequest & { auth?: { userId?: string; roles?: string[] } }>);
 
       mockPool.query.mockResolvedValueOnce({
         rows: [{ count: '1' }],
@@ -315,7 +315,7 @@ describe('Feedback Routes', () => {
         tenantId: 'tenant-456',
         roles: ['FeedbackAdmin'],
         type: 'jwt',
-      } as any);
+      } as Partial<FastifyRequest & { auth?: { userId?: string; roles?: string[] } }>);
 
       mockPool.query.mockResolvedValueOnce({
         rows: [{ count: '0' }],
@@ -346,7 +346,7 @@ describe('Feedback Routes', () => {
         tenantId: 'tenant-456',
         roles: ['User'], // Not FeedbackAdmin
         type: 'jwt',
-      } as any);
+      } as Partial<FastifyRequest & { auth?: { userId?: string; roles?: string[] } }>);
 
       const response = await app.inject({
         method: 'GET',
@@ -385,7 +385,7 @@ describe('Feedback Routes', () => {
         tenantId: 'tenant-456',
         roles: ['FeedbackAdmin'],
         type: 'jwt',
-      } as any);
+      } as Partial<FastifyRequest & { auth?: { userId?: string; roles?: string[] } }>);
 
       const feedbackId = '123e4567-e89b-12d3-a456-426614174000';
       const mockFeedback = {
@@ -437,7 +437,7 @@ describe('Feedback Routes', () => {
         tenantId: 'tenant-456',
         roles: ['FeedbackAdmin'],
         type: 'jwt',
-      } as any);
+      } as Partial<FastifyRequest & { auth?: { userId?: string; roles?: string[] } }>);
 
       mockPool.query.mockResolvedValueOnce({
         rows: [],
@@ -464,7 +464,7 @@ describe('Feedback Routes', () => {
         tenantId: 'tenant-456',
         roles: ['User'], // Not FeedbackAdmin
         type: 'jwt',
-      } as any);
+      } as Partial<FastifyRequest & { auth?: { userId?: string; roles?: string[] } }>);
 
       const feedbackId = '123e4567-e89b-12d3-a456-426614174000';
       const response = await app.inject({
@@ -490,7 +490,7 @@ describe('Feedback Routes', () => {
         tenantId: 'tenant-456',
         roles: ['User'], // Not FeedbackAdmin, but owner
         type: 'jwt',
-      } as any);
+      } as Partial<FastifyRequest & { auth?: { userId?: string; roles?: string[] } }>);
 
       const feedbackId = '123e4567-e89b-12d3-a456-426614174000';
 
@@ -534,7 +534,7 @@ describe('Feedback Routes', () => {
         tenantId: 'tenant-456',
         roles: ['FeedbackAdmin'], // Has FeedbackAdmin role
         type: 'jwt',
-      } as any);
+      } as Partial<FastifyRequest & { auth?: { userId?: string; roles?: string[] } }>);
 
       // Mock check query - user is not owner but is FeedbackAdmin
       mockPool.query.mockResolvedValueOnce({
@@ -574,7 +574,7 @@ describe('Feedback Routes', () => {
         tenantId: 'tenant-999',
         roles: ['User'], // Not FeedbackAdmin and not owner
         type: 'jwt',
-      } as any);
+      } as Partial<FastifyRequest & { auth?: { userId?: string; roles?: string[] } }>);
 
       const feedbackId = '123e4567-e89b-12d3-a456-426614174000';
 
@@ -650,7 +650,7 @@ describe('Feedback Routes', () => {
         userId: 'user-123',
         tenantId: 'tenant-456',
         type: 'jwt',
-      } as any);
+      } as Partial<FastifyRequest & { auth?: { userId?: string; roles?: string[] } }>);
 
       mockPool.query.mockResolvedValueOnce({
         rows: [{

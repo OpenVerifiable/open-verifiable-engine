@@ -1,81 +1,46 @@
-# ove-studio-client
+# @ove/studio-client
 
-HTTP client for interacting with cheqd-studio, which provides DID, VC, and DLR (DID Linked Resource) operations on cheqd-testnet.
+TypeScript client for Cheqd Studio API.
 
-## Testing
+## OpenAPI Spec
 
-### Unit Tests (Mocked)
+The `swagger-api.json` file is the Cheqd Studio API OpenAPI specification. It's included in this package and used to generate the TypeScript client via Orval.
 
-Run unit tests with mocked Studio API:
+## Generating Client Code
 
-```bash
-npm test
-# or
-npm run test:unit
-```
-
-These tests use mocked `fetch` calls and don't require a running Studio instance.
-
-### Integration Tests (Real cheqd-studio)
-
-Integration tests connect to a real cheqd-studio instance connected to cheqd-testnet.
-
-#### Prerequisites
-
-1. **Start cheqd-studio** (via docker-compose or standalone):
-   ```bash
-   cd tools/dev-cluster
-   docker-compose up studio
-   ```
-
-2. **Verify Studio is running**:
-   ```bash
-   curl http://localhost:3003/swagger/json
-   ```
-
-3. **Optional: Set TEST_ISSUER_DID** for anchoring tests:
-   ```bash
-   export TEST_ISSUER_DID="did:cheqd:testnet:your-issuer-did"
-   ```
-
-#### Running Integration Tests
+**Note:** Generation is a separate step and should only be run when the OpenAPI spec changes. The generated files are committed to the repository.
 
 ```bash
-# Set Studio URL (defaults to http://localhost:3003)
-export CHEQD_STUDIO_URL=http://localhost:3003
-
-# Run integration tests
-npm run test:integration
+pnpm generate
 ```
 
-Integration tests will automatically skip if Studio is not available.
+This generates TypeScript client code from the OpenAPI spec using Orval. The generated files are in `src/generated/`.
 
-## Environment Variables
+**Note:** Orval may show warnings about duplicate schema names in the OpenAPI spec. This is expected and the generated code still works correctly.
 
-- `CHEQD_STUDIO_URL`: Base URL for cheqd-studio (default: `http://localhost:3003`)
-- `TEST_ISSUER_DID`: DID to use for anchoring tests (optional)
+## Building
 
-## API Methods
+```bash
+pnpm build
+```
 
-### `issueCredential(options)`
-Issues a Verifiable Credential via Studio.
+This compiles TypeScript to JavaScript. It does NOT regenerate the client code - use `pnpm generate` for that.
 
-### `anchorProof(options)`
-Anchors a proof (PoU or C2PA) as a DLR on cheqd-testnet.
+## Usage
 
-### `getTrustList(listName)`
-Fetches a trust list from Studio (e.g., trusted C2PA signers).
+```typescript
+import { CheqdStudioClient } from '@ove/studio-client';
 
-### `resolveDid(did)`
-Resolves a DID (placeholder implementation).
+const client = new CheqdStudioClient({
+  baseUrl: 'https://studio-api.cheqd.net',
+  customerId: 'your-customer-id',
+  apiKey: 'your-api-key'
+});
 
-
-
-
-
-
-
-
-
-
-
+// Or with OAuth token
+const client = new CheqdStudioClient({
+  baseUrl: 'https://studio-api.cheqd.net',
+  customerId: 'your-customer-id',
+  accessToken: 'your-access-token'
+});
+```

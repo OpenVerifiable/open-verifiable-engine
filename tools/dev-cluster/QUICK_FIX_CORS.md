@@ -78,3 +78,4 @@ Browser uploads will now work because:
 - [Configuration Update Required](./CONFIGURATION_UPDATE_REQUIRED.md) - This file
 - [CORS Testing Guide](./CORS_TESTING.md) - Manual testing instructions
 
+

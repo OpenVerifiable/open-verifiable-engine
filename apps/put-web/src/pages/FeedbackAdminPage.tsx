@@ -68,7 +68,7 @@ export const FeedbackAdminPage = () => {
 
     try {
       const token = await getAccessToken();
-      const params: any = {};
+      const params: Record<string, string> = {};
       if (filterStatus) params.status = filterStatus;
       if (filterType) params.type = filterType;
       
@@ -290,7 +290,7 @@ export const FeedbackAdminPage = () => {
                     <Chip
                       label={item.type}
                       size="small"
-                      color={getTypeColor(item.type) as any}
+                      color={getTypeColor(item.type) as 'default' | 'primary' | 'secondary' | 'error' | 'info' | 'success' | 'warning'}
                     />
                   </TableCell>
                   <TableCell>
@@ -302,14 +302,14 @@ export const FeedbackAdminPage = () => {
                     <Chip
                       label={item.status.replace('_', ' ')}
                       size="small"
-                      color={getStatusColor(item.status) as any}
+                      color={getStatusColor(item.status) as 'default' | 'primary' | 'secondary' | 'error' | 'info' | 'success' | 'warning'}
                     />
                   </TableCell>
                   <TableCell>
                     <Chip
                       label={item.priority}
                       size="small"
-                      color={getPriorityColor(item.priority) as any}
+                      color={getPriorityColor(item.priority) as 'default' | 'primary' | 'secondary' | 'error' | 'info' | 'success' | 'warning'}
                     />
                   </TableCell>
                   <TableCell>{item.category || '-'}</TableCell>
@@ -359,17 +359,17 @@ export const FeedbackAdminPage = () => {
               <Chip
                 label={selectedFeedback.type}
                 size="small"
-                color={getTypeColor(selectedFeedback.type) as any}
+                color={getTypeColor(selectedFeedback.type) as 'default' | 'primary' | 'secondary' | 'error' | 'info' | 'success' | 'warning'}
               />
               <Chip
                 label={selectedFeedback.status.replace('_', ' ')}
                 size="small"
-                color={getStatusColor(selectedFeedback.status) as any}
+                color={getStatusColor(selectedFeedback.status) as 'default' | 'primary' | 'secondary' | 'error' | 'info' | 'success' | 'warning'}
               />
               <Chip
                 label={selectedFeedback.priority}
                 size="small"
-                color={getPriorityColor(selectedFeedback.priority) as any}
+                color={getPriorityColor(selectedFeedback.priority) as 'default' | 'primary' | 'secondary' | 'error' | 'info' | 'success' | 'warning'}
               />
             </Box>
           )}

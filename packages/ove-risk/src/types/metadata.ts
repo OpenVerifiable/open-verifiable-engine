@@ -48,7 +48,12 @@ export interface AssetMetadata {
   deviceSignature?: DeviceSignatureMetadata;
   previousDeviceKey?: string;  // Device key thumbprint from previous upload (for continuity)
   uploaderIP?: string;  // IP address of uploader (for geolocation)
+  pHash?: string;  // 16x16 perceptual hash (medium entropy, balanced) - primary hash for duplicate detection
+  pHashSoft?: string;    // 8x8 perceptual hash (low entropy, fast matching)
+  pHashPrecise?: string; // 24x24 perceptual hash (high entropy, precise matching)
 }
+
+
 
 
 

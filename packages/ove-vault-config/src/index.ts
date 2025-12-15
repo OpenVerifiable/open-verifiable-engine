@@ -12,11 +12,10 @@
  */
 
 import Vault from 'node-vault';
-import { config } from 'dotenv';
-import { resolve } from 'path';
-import { fileURLToPath } from 'url';
-import { dirname } from 'path';
 import { existsSync } from 'fs';
+import { readFileSync } from 'fs';
+import { dirname, resolve } from 'path';
+import { fileURLToPath } from 'url';
 
 export interface VaultConfigOptions {
   /** Vault server address (default: http://localhost:8200) */
@@ -48,21 +47,32 @@ export interface ConfigValue {
  */
 export class VaultConfigManager {
   private client: Vault.client | null = null;
-  private options: Required<Omit<VaultConfigOptions, 'vaultToken'>> & { vaultToken?: string };
+  private options: Required<Omit<VaultConfigOptions, 'vaultToken' | 'envPath'>> & { vaultToken?: string; envPath?: string };
   private vaultAvailable: boolean = false;
   private cache: Map<string, ConfigValue> = new Map();
+  private envFallback: Map<string, string> = new Map(); // Store .env values separately
 
   constructor(options: VaultConfigOptions = {}) {
+    // In dev mode, auto-use the dev-root-token if VAULT_TOKEN is not set
+    const isDev = process.env.NODE_ENV !== 'production';
+    const autoDevToken = isDev && !options.vaultToken && !process.env.VAULT_TOKEN
+      ? 'dev-root-token'
+      : undefined;
+    
+    if (autoDevToken) {
+      console.log('🔑 Auto-injecting dev-root-token for Vault in dev mode');
+    }
+    
     this.options = {
       vaultAddr: options.vaultAddr || process.env.VAULT_ADDR || 'http://localhost:8200',
-      vaultToken: options.vaultToken || process.env.VAULT_TOKEN,
+      vaultToken: options.vaultToken || process.env.VAULT_TOKEN || autoDevToken,
       kvMount: options.kvMount || 'kv',
       configPath: options.configPath || 'ove/config',
-      enableEnvFallback: options.enableEnvFallback ?? (process.env.NODE_ENV !== 'production'),
+      enableEnvFallback: options.enableEnvFallback ?? isDev,
       envPath: options.envPath,
     };
 
-    // Load .env file if fallback is enabled
+    // Load .env file into separate map (DON'T pollute process.env)
     if (this.options.enableEnvFallback) {
       this.loadEnvFile();
     }
@@ -73,7 +83,11 @@ export class VaultConfigManager {
    */
   async initialize(): Promise<boolean> {
     if (!this.options.vaultToken) {
-      console.warn('⚠️  VAULT_TOKEN not set, Vault config will be unavailable');
+      if (this.options.enableEnvFallback) {
+        console.log('ℹ️  VAULT_TOKEN not set, using .env fallback for configuration');
+      } else {
+        console.warn('⚠️  VAULT_TOKEN not set, Vault config will be unavailable');
+      }
       this.vaultAvailable = false;
       return false;
     }
@@ -92,6 +106,7 @@ export class VaultConfigManager {
       }
       this.vaultAvailable = true;
       console.log(`✅ Vault config manager initialized (${this.options.vaultAddr})`);
+      console.log(`🔐 Vault available: ${this.vaultAvailable}`);
       return true;
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : String(error);
@@ -124,28 +139,47 @@ export class VaultConfigManager {
     // Try Vault first
     if (this.vaultAvailable && this.client) {
       try {
+        // Strategy 1: Try to read from individual path (new format)
         const vaultPath = secret 
           ? `${this.options.configPath}/${key}`
           : `${this.options.configPath}/public/${key}`;
         
-        // KV v2 API: /kv/data/{path} (not /kv/data/data/{path})
+        // KV v2 API: /kv/data/{path}
         const response = await this.client.read(`${this.options.kvMount}/data/${vaultPath}`);
         if (response?.data?.data?.value) {
           value = String(response.data.data.value);
           source = 'vault';
         }
-      } catch (error) {
-        // Vault read failed, continue to fallback
+      } catch {
+        // Strategy 2: Try to read from base path as a field (legacy format)
+        // Many values are stored as fields in kv/ove/config instead of individual paths
+        try {
+          const basePath = secret 
+            ? `${this.options.configPath}`
+            : `${this.options.configPath}/public`;
+          
+          const response = await this.client.read(`${this.options.kvMount}/data/${basePath}`);
+          if (response?.data?.data?.[key]) {
+            value = String(response.data.data[key]);
+            source = 'vault';
+          }
+        } catch {
+          // Both strategies failed, continue to fallback
+        }
       }
     }
 
-    // Fall back to environment variable
-    if (!value && this.options.enableEnvFallback) {
-      if (process.env[key]) {
-        value = process.env[key];
-        source = 'env';
-      }
+  // Fall back to .env file (stored in our map, not process.env)
+  if (!value && this.options.enableEnvFallback) {
+    if (this.envFallback.has(key)) {
+      value = this.envFallback.get(key);
+      source = 'env';
+    } else if (process.env[key]) {
+      // Also check process.env for values set by docker-compose or shell
+      value = process.env[key];
+      source = 'env';
     }
+  }
 
     // Use default if provided
     if (!value && defaultValue !== undefined) {
@@ -216,14 +250,41 @@ export class VaultConfigManager {
   }
 
   /**
-   * Load .env file for fallback
+   * Load .env file for fallback (into separate map, not process.env)
    */
   private loadEnvFile(): void {
     const envPath = this.options.envPath || this.findEnvFile();
     if (envPath && existsSync(envPath)) {
-      const result = config({ path: envPath });
-      if (result.parsed) {
-        console.log(`✅ Loaded .env from ${envPath}`);
+      try {
+        const envContent = readFileSync(envPath, 'utf-8');
+        const lines = envContent.split('\n');
+        
+        for (const line of lines) {
+          // Skip empty lines and comments
+          if (!line.trim() || line.trim().startsWith('#')) {
+            continue;
+          }
+          
+          // Parse KEY=VALUE
+          const match = line.match(/^([^=]+)=(.*)$/);
+          if (match) {
+            const key = match[1].trim();
+            let value = match[2].trim();
+            
+            // Remove quotes if present
+            if ((value.startsWith('"') && value.endsWith('"')) || 
+                (value.startsWith("'") && value.endsWith("'"))) {
+              value = value.slice(1, -1);
+            }
+            
+            this.envFallback.set(key, value);
+          }
+        }
+        
+        console.log(`✅ Loaded .env from ${envPath} (${this.envFallback.size} keys for fallback)`);
+        console.log(`   🔐 Vault will be checked first for all credentials`);
+      } catch (error) {
+        console.warn(`⚠️  Could not read .env file: ${error}`);
       }
     }
   }

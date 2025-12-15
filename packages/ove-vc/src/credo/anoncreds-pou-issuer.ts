@@ -37,7 +37,7 @@ export class AnonCredsPoUIssuer {
       try {
         console.log(`🔄 Creating AnonCreds offer with cred def: ${this.credentialDefinitionId}`);
         // The service usually has createCredentialOffer
-        const offer = await (this.agent.modules.anoncreds as any).anonCredsIssuerService.createCredentialOffer(
+        const offer = await (this.agent.modules.anoncreds as Record<string, unknown> & { anonCredsIssuerService?: { createCredentialOffer: (context: unknown, args: unknown) => Promise<unknown> } }).anonCredsIssuerService?.createCredentialOffer(
           this.agent.context,
           {
             credentialDefinitionId: this.credentialDefinitionId,
@@ -46,17 +46,21 @@ export class AnonCredsPoUIssuer {
         );
         console.log(`✅ AnonCreds offer created: ${JSON.stringify(offer).substring(0, 100)}...`);
         return offer;
-      } catch (error: any) {
+      } catch (error: unknown) {
         // If the record is not found, it means the server hasn't been provisioned with this Cred Def ID
         // We should not crash the request, but log a warning
-        if (error.name === 'RecordNotFoundError' || error.message?.includes('No record found') || error.message?.includes('not found')) {
+        const errorMessage = error instanceof Error ? error.message : String(error);
+        const errorName = error instanceof Error && 'name' in error ? String(error.name) : '';
+        if (errorName === 'RecordNotFoundError' || errorMessage?.includes('No record found') || errorMessage?.includes('not found')) {
           console.warn(`⚠️ PoU Credential Offer skipped: Credential Definition ${this.credentialDefinitionId} not found in wallet.`);
           console.warn('   Run "pnpm generate-cred-def" to provision a new one and update your .env');
-          console.warn(`   Error details: ${error.message}`);
+          console.warn(`   Error details: ${errorMessage}`);
           return undefined;
         }
-        console.error(`❌ Error creating AnonCreds offer: ${error.message}`);
-        console.error(`   Stack: ${error.stack}`);
+        console.error(`❌ Error creating AnonCreds offer: ${errorMessage}`);
+        if (error instanceof Error) {
+          console.error(`   Stack: ${error.stack}`);
+        }
         throw error;
       }
     } else {

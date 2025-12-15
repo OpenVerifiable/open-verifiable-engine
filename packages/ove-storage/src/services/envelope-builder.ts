@@ -62,7 +62,6 @@ export class EnvelopeBuilder {
       updated_at: now,
       status: 'active',
       content_hash: contentHash,
-      storage_uri: '', // Will be set after storage
       payload_b64: Buffer.from(JSON.stringify(credentialObj)).toString('base64'),
       crypto: {
         enc_alg: 'none', // Phase 2: unencrypted
@@ -95,14 +94,39 @@ export class EnvelopeBuilder {
   }
 
   /**
-   * Extract index metadata from credential
+   * Extract metadata from credential for both envelope and index entry
    */
-  extractMetadata(credential: any): Partial<ContentRegistrationIndexEntry> {
+  extractMetadata(credential: Record<string, unknown> & { credentialSubject?: Record<string, unknown> }): {
+    content_hash?: string;
+    content_type?: string;
+    size?: number;
+    tags?: string[];
+    labels?: Record<string, unknown>;
+    projection?: Record<string, unknown>;
+    // ContentRegistrationIndexEntry specific fields
+    perceptual_hash_soft?: string;
+    perceptual_hash_medium?: string;
+    perceptual_hash_precise?: string;
+    is_publicly_accessible?: boolean;
+    public_url?: string;
+    storage_path?: string;
+    registration_status?: 'pending' | 'verified' | 'published';
+    account_id?: string;
+    registered_at?: Date;
+  } {
     const subject = credential.credentialSubject || {};
     const now = new Date();
 
-    const metadata: Partial<ContentRegistrationIndexEntry> = {
+    return {
+      // Content hash (used by both envelope and index)
       content_hash: this.extractContentHash(credential) || undefined,
+      // OVEEnvelope fields
+      content_type: subject['schema:encodingFormat'] || subject.mediaType || undefined,
+      size: subject['schema:contentSize'] || subject.size || undefined,
+      tags: subject['ov:tags'] || subject.tags || undefined,
+      labels: subject['ov:labels'] || subject.labels || undefined,
+      projection: subject['ov:projection'] || subject.projection || undefined,
+      // ContentRegistrationIndexEntry specific fields
       perceptual_hash_soft: subject['ov:softPerceptualHash'] || undefined,
       perceptual_hash_medium: subject['ov:mediumPerceptualHash'] || undefined,
       perceptual_hash_precise: subject['ov:precisePerceptualHash'] || undefined,
@@ -115,14 +139,12 @@ export class EnvelopeBuilder {
         ? new Date(subject['schema:dateCreated']) 
         : now,
     };
-
-    return metadata;
   }
 
   /**
    * Extract content hash from credential
    */
-  private extractContentHash(credential: any): string | null {
+  private extractContentHash(credential: Record<string, unknown> & { credentialSubject?: Record<string, unknown> }): string | null {
     const subject = credential.credentialSubject || {};
     
     // Try schema:identifier.value first (schema:identifier is an object with schema:value)

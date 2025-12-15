@@ -39,10 +39,10 @@ export async function registerAPIKeyRoutes(
       walletId: 'ove_wallet_sqlite_api_keys',
       label: 'OVE-Engine-API-Keys',
       endpoint: process.env.OVE_PUBLIC_ENDPOINT,
-    } as any);
+    } as Record<string, unknown>);
     fastify.log.info('Credo agent initialized for API key credentials');
   } catch (error) {
-    fastify.log.warn('Failed to initialize Credo agent, VP-based API keys will be unavailable:', error);
+    fastify.log.warn({ err: error }, 'Failed to initialize Credo agent, VP-based API keys will be unavailable:');
   }
 
   /**
@@ -168,7 +168,7 @@ export async function registerAPIKeyRoutes(
       };
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Failed to issue credential';
-      fastify.log.error('Error issuing API key credential:', error);
+      fastify.log.error({ err: error }, 'Error issuing API key credential:');
       return reply.code(500).send({
         error: message,
         code: 'CREDENTIAL_ISSUE_ERROR'
@@ -244,7 +244,7 @@ export async function registerAPIKeyRoutes(
       };
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Failed to process credential request';
-      fastify.log.error('Error processing credential request:', error);
+      fastify.log.error({ err: error }, 'Error processing credential request:');
       return reply.code(500).send({
         error: message,
         code: 'CREDENTIAL_REQUEST_ERROR'
@@ -326,7 +326,7 @@ export async function registerAPIKeyRoutes(
       };
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Failed to create API key';
-      fastify.log.error('Error creating API key:', error);
+      fastify.log.error({ err: error }, 'Error creating API key:');
       return reply.code(500).send({
         error: message,
         code: 'API_KEY_CREATE_ERROR'

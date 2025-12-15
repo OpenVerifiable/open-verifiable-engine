@@ -51,7 +51,7 @@ import { FeedbackWidget } from '../components/FeedbackWidget.js';
 
 // Dynamic imports for specialized renderers (loaded on demand)
 let reactPdfLoaded = false;
-let reactPdfModule: any = null; // Store the module reference
+let reactPdfModule: unknown = null; // Store the module reference
 let reactPlayerLoaded = false;
 let reactReaderLoaded = false;
 let mammothLoaded = false;
@@ -135,7 +135,7 @@ const formatDateStringToLocal = (dateString?: string) => {
   return formatter.format(date);
 };
 
-const getDisclosureLabel = (manifest?: Record<string, any>): string | undefined => {
+const getDisclosureLabel = (manifest?: Record<string, unknown>): string | undefined => {
   try {
     // Handle both array and object formats for assertions
     const assertions = manifest?.assertions;
@@ -148,7 +148,7 @@ const getDisclosureLabel = (manifest?: Record<string, any>): string | undefined 
     if (!assertionsArray.length) return undefined;
 
     const actionsAssertion = assertionsArray.find(
-      (assertion: any) =>
+      (assertion: Record<string, unknown>) =>
         assertion?.label === 'stds.schema-org.CreativeWork' ||
         assertion?.label === 'c2pa.actions' ||
         assertion?.label === 'c2pa.actions.v2' ||
@@ -169,7 +169,7 @@ const getDisclosureLabel = (manifest?: Record<string, any>): string | undefined 
   return undefined;
 };
 
-const extractAuthors = (manifest?: Record<string, any>): string[] => {
+const extractAuthors = (manifest?: Record<string, unknown>): string[] => {
   try {
     // Handle both array and object formats for assertions
     const assertions = manifest?.assertions;
@@ -181,12 +181,15 @@ const extractAuthors = (manifest?: Record<string, any>): string[] => {
     
     if (!assertionsArray.length) return [];
     
-    const creativeWork = assertionsArray.find((assertion: any) => 
+    const creativeWork = assertionsArray.find((assertion: Record<string, unknown>) => 
       assertion?.label === 'stds.schema-org.CreativeWork'
     );
     const authors = creativeWork?.data?.author;
     if (!Array.isArray(authors)) return [];
-    return authors.map((author: any) => author?.name || author).filter(Boolean);
+    return authors.map((author: Record<string, unknown> | string) => {
+      if (typeof author === 'string') return author;
+      return (author as Record<string, unknown>).name as string | undefined || author as string;
+    }).filter(Boolean) as string[];
   } catch {
     return [];
   }
@@ -207,7 +210,7 @@ interface ValidationMessage {
   iptcUri?: string; // IPTC NewsCodes URI for digitalSourceType
 }
 
-const parseValidationMessages = (provenance?: Record<string, any>): ValidationMessage[] => {
+const parseValidationMessages = (provenance?: Record<string, unknown>): ValidationMessage[] => {
   const messages: ValidationMessage[] = [];
   const seen = new Set<string>();
   const manifestStore = provenance?.manifestStore;
@@ -223,7 +226,7 @@ const parseValidationMessages = (provenance?: Record<string, any>): ValidationMe
 
   const validationStatus = manifestStore.validationStatus;
   if (Array.isArray(validationStatus)) {
-    validationStatus.forEach((entry: any) => {
+    validationStatus.forEach((entry: Record<string, unknown>) => {
       if (!entry?.code) return;
       pushMessage({
         code: entry.code,
@@ -245,7 +248,7 @@ const parseValidationMessages = (provenance?: Record<string, any>): ValidationMe
     Object.entries(mappings).forEach(([group, severity]) => {
       const entries = resultGroups[group];
       if (!Array.isArray(entries)) return;
-      entries.forEach((entry: any) => {
+      entries.forEach((entry: Record<string, unknown>) => {
         if (!entry?.code) return;
         pushMessage({
           code: entry.code,
@@ -286,15 +289,16 @@ const mapRiskFlagsToValidationMessages = (riskFlags?: RiskFlag[]): ValidationMes
 
   for (const flag of riskFlags) {
     // Handle both 'code' and 'flagId' fields for backward compatibility
-    const flagId = (flag as any).code || (flag as any).flagId;
+    const flagObj = flag as Record<string, unknown> & { code?: string; flagId?: string };
+    const flagId = flagObj.code || flagObj.flagId;
     if (!flagId) continue;
 
     // Get flag definition (handles external flags)
     const flagDef = getFlagDefinition(flagId, {
       severity: flag.severity,
       category: flag.category,
-      details: (flag as any).details,
-      registryReference: (flag as any).registryReference
+      details: flagObj.details as string | undefined,
+      registryReference: flagObj.registryReference as string | undefined
     });
     const normalizedFlagId = flagDef?.flagId || flagId;
 
@@ -305,14 +309,15 @@ const mapRiskFlagsToValidationMessages = (riskFlags?: RiskFlag[]): ValidationMes
     const localized = flagDef ? localizeFlag(flagDef, 'en') : null;
     const isExternal = flagDef?.namespace && flagDef.namespace !== 'ove';
     // Registry reference: prefer from flag object (for external flags), fallback to flag definition
-    const registryRef = (flag as any).registryReference || flagDef?.registryReference;
+    const registryRef = flagObj.registryReference as string | undefined || flagDef?.registryReference;
     
     // Extract IPTC URI from metadata if present
-    const iptcUri = (flag as any).metadata?.iptcUri || (flag as any).metadata?.digitalSourceType;
+    const flagMetadata = flagObj.metadata as Record<string, unknown> | undefined;
+    const iptcUri = flagMetadata?.iptcUri as string | undefined || flagMetadata?.digitalSourceType as string | undefined;
     
     messages.push({
       code: normalizedFlagId,
-      explanation: localized?.description || (flag as any).message || (flag as any).details || getFlagDisplayName(flagId),
+      explanation: localized?.description || flagObj.message as string | undefined || flagObj.details as string | undefined || getFlagDisplayName(flagId),
       severity: severityMap[flag.severity] ?? 'warning',
       remediation: localized?.remediation,
       flagIcon: flagDef?.icon,
@@ -386,7 +391,7 @@ const PDFViewer = ({ url }: { url: string }) => {
   const [numPages, setNumPages] = useState<number | null>(null);
   const [pageNumber, setPageNumber] = useState(1);
   const [error, setError] = useState<string | null>(null);
-  const [reactPdf, setReactPdf] = useState<any>(null);
+  const [reactPdf, setReactPdf] = useState<unknown>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -468,7 +473,7 @@ const PDFViewer = ({ url }: { url: string }) => {
 };
 
 const EPUBViewer = ({ url }: { url: string }) => {
-  const [reactReader, setReactReader] = useState<any>(null);
+  const [reactReader, setReactReader] = useState<unknown>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -560,7 +565,7 @@ const WordViewer = ({ url }: { url: string }) => {
 };
 
 const ExcelViewer = ({ url }: { url: string }) => {
-  const [data, setData] = useState<any[][] | null>(null);
+  const [data, setData] = useState<Array<Array<unknown>> | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -579,7 +584,7 @@ const ExcelViewer = ({ url }: { url: string }) => {
           const workbook = XLSX.read(arrayBuffer, { type: 'array' });
           const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
           const jsonData = XLSX.utils.sheet_to_json(firstSheet, { header: 1, defval: '' });
-          setData(jsonData as any[][]);
+          setData(jsonData as Array<Array<unknown>>);
           setLoading(false);
         })
         .catch((err: Error) => {
@@ -656,7 +661,7 @@ const C2paSignPanel = ({
   engineName
 }: { 
   file: File;
-  onSignComplete: (result: any) => void;
+  onSignComplete: (result: Record<string, unknown>) => void;
   uploadHash?: string;
   isAuthenticated?: boolean;
   onSignIn?: () => void;
@@ -666,7 +671,7 @@ const C2paSignPanel = ({
   const [signing, setSigning] = useState(false);
   const [signedUrl, setSignedUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [anchorInfo, setAnchorInfo] = useState<any>(null);
+  const [anchorInfo, setAnchorInfo] = useState<Record<string, unknown> | null>(null);
   const [customTitle, setCustomTitle] = useState<string>(file.name);
   const [trainingPreferences, setTrainingPreferences] = useState({
     aiInference: 'notAllowed' as 'notAllowed' | 'allowed',
@@ -794,7 +799,7 @@ const C2paSignPanel = ({
       setAnchorInfo(data.anchor);
       onSignComplete(data);
       
-    } catch (err: any) {
+    } catch (err: unknown) {
       setError(err.message);
     } finally {
       setSigning(false);
@@ -1085,8 +1090,7 @@ const ConnectWalletSection = ({ uploadHash }: { uploadHash: string }) => {
 };
 
 // New Component: CredentialOfferSection (unused but kept for future use)
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-const CredentialOfferSection = ({ credentialOffer }: { credentialOffer: any }) => {
+const CredentialOfferSection = ({ credentialOffer }: { credentialOffer: Record<string, unknown> }) => {
   const [offerUrl, setOfferUrl] = useState<string | null>(null);
   const [qrLoading, setQrLoading] = useState(true);
   const offerJson = JSON.stringify(credentialOffer);
@@ -1150,8 +1154,8 @@ const CredentialOfferSection = ({ credentialOffer }: { credentialOffer: any }) =
       const protocol = 'openid4vci';
 
       if (
-        (window as any).DigitalCredential?.userAgentAllowsProtocol &&
-        !(window as any).DigitalCredential.userAgentAllowsProtocol(protocol)
+        (window as Window & { DigitalCredential?: { userAgentAllowsProtocol?: (protocol: string) => boolean } }).DigitalCredential?.userAgentAllowsProtocol &&
+        !(window as Window & { DigitalCredential?: { userAgentAllowsProtocol?: (protocol: string) => boolean } }).DigitalCredential?.userAgentAllowsProtocol?.(protocol)
       ) {
         console.warn(`User agent does not allow protocol: ${protocol}. Attempting anyway...`);
       }
@@ -1164,7 +1168,7 @@ const CredentialOfferSection = ({ credentialOffer }: { credentialOffer: any }) =
               data: credentialOffer,
             },
           ],
-        } as any, // until TS types catch up
+        } as { digital: { requests: Array<{ protocol: string; data: unknown }> } },
       });
 
       alert('Credential issuance initiated! Please check your digital wallet.');
@@ -1304,7 +1308,7 @@ const PreviewPanel = ({
     c2paData.manifest?.signatureInfo?.time || c2paData.manifest?.signature_info?.time
   );
   // Extract app/device name from manifest - check all possible locations
-  const getAppOrDevice = (manifest?: Record<string, any>): string => {
+  const getAppOrDevice = (manifest?: Record<string, unknown>): string => {
     if (!manifest) return 'Unknown tool';
     
     // Check claim_generator_info array (most common in newer manifests)
@@ -1335,10 +1339,10 @@ const PreviewPanel = ({
     : [];
   
   // Extract actions from manifest
-  const extractActions = (manifest?: Record<string, any>): any[] => {
+  const extractActions = (manifest?: Record<string, unknown>): Array<Record<string, unknown>> => {
     if (!manifest) return [];
     const assertions = manifest.assertions || [];
-    const actionsAssertion = assertions.find((a: any) => 
+    const actionsAssertion = assertions.find((a: Record<string, unknown>) => 
       a.label === 'c2pa.actions' || a.label === 'c2pa.actions.v2'
     );
     if (actionsAssertion?.data?.actions && Array.isArray(actionsAssertion.data.actions)) {
@@ -1364,14 +1368,14 @@ const PreviewPanel = ({
     format?: string;
     thumbnail?: string;
     validationStatus?: string;
-    actions: any[];
-    ingredients: any[];
+    actions: Array<Record<string, unknown>>;
+    ingredients: Array<Record<string, unknown>>;
     isActive: boolean;
-    signatureInfo?: any;
+    signatureInfo?: Record<string, unknown>;
   }
 
   // Helper function to extract full manifest chain recursively
-  const extractManifestChain = (provenance?: any): ManifestChainItem[] => {
+  const extractManifestChain = (provenance?: Record<string, unknown>): ManifestChainItem[] => {
     if (!provenance) return [];
 
     const manifestStore = provenance.manifestStore || provenance;
@@ -1396,7 +1400,7 @@ const PreviewPanel = ({
 
       // Extract actions from this manifest
       const assertions = manifest.assertions || [];
-      const actionsAssertion = assertions.find((a: any) => 
+      const actionsAssertion = assertions.find((a: Record<string, unknown>) => 
         a.label === 'c2pa.actions' || a.label === 'c2pa.actions.v2'
       );
       const manifestActions = actionsAssertion?.data?.actions || [];
@@ -1540,9 +1544,9 @@ const PreviewPanel = ({
             {formatSupport.message || 
               `This file format is defined in the C2PA specification but is not yet supported by the C2PA library. The file has been uploaded and stored, but C2PA manifest validation cannot be performed until library support is added.`}
           </Typography>
-          {(formatSupport as any).specSection && (
+          {(formatSupport as Record<string, unknown> & { specSection?: string }).specSection && (
             <Typography variant="caption" sx={{ mt: 0.5, display: 'block', fontStyle: 'italic' }}>
-              C2PA Specification: Section {(formatSupport as any).specSection}
+              C2PA Specification: Section {(formatSupport as Record<string, unknown> & { specSection?: string }).specSection}
             </Typography>
           )}
         </Alert>
@@ -1576,7 +1580,7 @@ const PreviewPanel = ({
               (() => {
                 const VideoPlayer = () => {
                   const [usePlayer, setUsePlayer] = useState(false);
-                  const [reactPlayer, setReactPlayer] = useState<any>(null);
+                  const [reactPlayer, setReactPlayer] = useState<unknown>(null);
 
                   useEffect(() => {
                     const commonFormats = ['video/mp4', 'video/webm', 'video/quicktime'];
@@ -1719,7 +1723,7 @@ const PreviewPanel = ({
                     Actions
                   </Typography>
                   <Stack spacing={0.5}>
-                    {actions.map((action: any, index: number) => (
+                    {actions.map((action: Record<string, unknown>, index: number) => (
                       <Box key={`action-${index}`} sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
                         <Chip 
                           label={formatActionName(action.action || 'unknown')} 
@@ -1872,7 +1876,7 @@ const PreviewPanel = ({
                                     Actions:
                                   </Typography>
                                   <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
-                                    {manifestItem.actions.map((action: any, actionIndex: number) => (
+                                    {manifestItem.actions.map((action: Record<string, unknown>, actionIndex: number) => (
                                       <Chip
                                         key={`action-${index}-${actionIndex}`}
                                         label={formatActionName(action.action || 'unknown')}
@@ -1915,7 +1919,7 @@ const PreviewPanel = ({
                     Ingredients
                   </Typography>
                   <Stack direction="row" spacing={1} flexWrap="wrap">
-                    {ingredients.slice(0, 4).map((ingredient: any, index: number) => (
+                    {ingredients.slice(0, 4).map((ingredient: Record<string, unknown>, index: number) => (
                       <Card
                         key={`${ingredient?.title ?? ingredient?.manifest?.title ?? 'ingredient'}-${index}`}
                         variant="outlined"
@@ -1957,13 +1961,14 @@ const PreviewPanel = ({
           <Stack direction="row" spacing={1} flexWrap="wrap">
             {riskFlags.map((flag, index) => {
               // Handle both 'code' and 'flagId' fields for backward compatibility
-              const flagId = (flag as any).code || (flag as any).flagId;
+              const flagObj = flag as Record<string, unknown> & { code?: string; flagId?: string; message?: string; details?: string };
+              const flagId = flagObj.code || flagObj.flagId;
               const flagDef = flagId ? getFlagDefinition(flagId) : null;
               return (
                 <Chip
                   key={`flag-${flagId || index}-${index}`}
                   icon={<Box component="span">{flagDef?.icon || '⚠️'}</Box>}
-                  label={flagDef ? localizeFlag(flagDef, 'en').name : getFlagDisplayName(flagId) || (flag as any).message || (flag as any).details || 'Unknown Flag'}
+                  label={flagDef ? localizeFlag(flagDef, 'en').name : getFlagDisplayName(flagId) || flagObj.message || flagObj.details || 'Unknown Flag'}
                   variant="outlined"
                   size="small"
                 />
@@ -2081,7 +2086,7 @@ export const UploadPage = () => {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [engineName, setEngineName] = useState<string>('Open Verifiable Engine');
-  const { isAuthenticated, signIn, signOut, isLoading: authLoading } = useLogto();
+  const { isAuthenticated, signIn, signOut, isLoading: authLoading, getAccessToken, getIdTokenClaims } = useLogto();
   
   // Always use DIDComm - no HTTP fallback
   const { client: didcommClient, isReady: didcommReady, error: didcommError } = useDIDComm(true);
@@ -2145,7 +2150,24 @@ export const UploadPage = () => {
           ? didcommClient.getClientDid()!
           : 'did:key:z6Mkanonymous'; // Ephemeral did:key for anonymous users
 
-        const didcommResponse = await didcommClient.ingestFile(file, entityId);
+        // Get user ID from ID token claims to send to backend
+        // Backend will use this to fetch customer ID from Logto Management API
+        let userId: string | null = null;
+        if (isAuthenticated) {
+          try {
+            const claims = await getIdTokenClaims();
+            userId = claims?.sub || null;
+            if (userId) {
+              console.log('✅ Extracted user ID from ID token:', userId);
+            } else {
+              console.warn('⚠️ No sub claim found in ID token');
+            }
+          } catch (err) {
+            console.warn('Failed to get ID token claims:', err);
+          }
+        }
+
+        const didcommResponse = await didcommClient.ingestFile(file, entityId, userId);
         setProgress(100);
         
         // Type assertion here is safer now that we share types
@@ -2154,7 +2176,7 @@ export const UploadPage = () => {
           flags: didcommResponse.flags as RiskFlag[] | undefined,
           error: didcommResponse.error,
           anonCredsOffer: didcommResponse.anonCredsOffer,
-        } as UploadResult & { anonCredsOffer?: any };
+        } as UploadResult & { anonCredsOffer?: Record<string, unknown> };
       } else {
         // Use presigned URL for direct S3 upload (avoids body size limits)
         console.log('Using presigned S3 upload');

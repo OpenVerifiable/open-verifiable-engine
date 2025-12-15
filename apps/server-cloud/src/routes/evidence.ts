@@ -4,6 +4,7 @@ import { PresentationHandler } from '@ove/vc';
 import { unifiedAuth } from '../middleware/unified-auth.js';
 import type { PostgresAdapter } from '@ove/storage';
 import { generateTestDidKey } from '@ove/storage/src/utils/did-key-generator.js';
+import type { VerifiablePresentation } from '@openverifiable/open-verifiable-id-sdk';
 
 /**
  * Evidence Access Routes
@@ -85,7 +86,7 @@ export async function registerEvidenceRoutes(
 
     // Validate VP
     const validation = await presentationHandler.validatePresentation(
-      presentation,
+      presentation as unknown as VerifiablePresentation,
       request
     );
 
@@ -98,7 +99,7 @@ export async function registerEvidenceRoutes(
 
     // Check if VP grants access to this hash
     const accessCheck = presentationHandler.checkResourceAccess(
-      presentation,
+      presentation as unknown as VerifiablePresentation,
       hash,
       ['CustodyCredential', 'UseRightsCredential']
     );

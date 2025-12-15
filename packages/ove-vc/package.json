@@ -6,6 +6,8 @@
   "scripts": {
     "build": "tsc",
     "test": "vitest run",
+    "test:coverage": "vitest run && vitest run --coverage",
+    "test:validate": "vitest run",
     "typecheck": "tsc --noEmit",
     "lint": "cross-env ESLINT_USE_FLAT_CONFIG=true eslint --config ../../eslint.config.js \"src/**/*.{ts,tsx}\"",
     "generate-cred-def": "tsx scripts/generate-cred-def.ts",
@@ -29,15 +31,17 @@
     "@noble/hashes": "^2.0.1",
     "@ove/schemas": "workspace:*",
     "@ove/studio-client": "workspace:^",
+    "@veramo/core": "^6.0.0",
     "@veramo/data-store": "^6.0.0",
     "@veramo/kms-local": "^6.0.0",
     "json-canonicalize": "^1.0.3",
-    "open-verifiable-id-sdk": "link:../../../open-verifiable-id-sdk",
+    "@openverifiable/open-verifiable-id-sdk": "0.0.5",
     "ora": "^8.2.0",
     "typeorm": "^0.3.27"
   },
   "devDependencies": {
     "@types/node": "^20.0.0",
+    "@types/pg": "^8.0.0",
     "dotenv": "^16.6.1",
     "tsx": "^4.0.0",
     "typescript": "^5.0.0",

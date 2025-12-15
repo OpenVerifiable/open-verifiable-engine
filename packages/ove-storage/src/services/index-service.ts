@@ -412,7 +412,7 @@ export class IndexService implements IIndexService {
   /**
    * Map database row to OVEObjectIndexEntry
    */
-  private mapRowToOVEObject(row: any): OVEObjectIndexEntry {
+  private mapRowToOVEObject(row: Record<string, unknown>): OVEObjectIndexEntry {
     return {
       id: row.id,
       entity_id: row.entity_id,
@@ -435,7 +435,7 @@ export class IndexService implements IIndexService {
   /**
    * Map database row to ContentRegistrationIndexEntry
    */
-  private mapRowToContentRegistration(row: any): ContentRegistrationIndexEntry {
+  private mapRowToContentRegistration(row: Record<string, unknown>): ContentRegistrationIndexEntry {
     return {
       id: row.id,
       entity_id: row.entity_id,

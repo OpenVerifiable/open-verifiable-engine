@@ -10,7 +10,6 @@ import type { FastifyInstance } from 'fastify';
 // 5. Verify tenant_id propagates correctly
 
 describe('Ingest and Verify E2E', () => {
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   let app: FastifyInstance;
 
   beforeEach(() => {

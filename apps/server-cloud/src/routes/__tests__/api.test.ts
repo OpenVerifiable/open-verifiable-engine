@@ -12,7 +12,7 @@ describe('API Routes (Well-Known & Whoami)', () => {
     app = Fastify();
     
     // Register swagger
-    await app.register(await import('@fastify/swagger'), {
+    await app.register((await import('@fastify/swagger')).default, {
       openapi: {
         info: {
           title: 'Test API',
@@ -128,7 +128,7 @@ describe('API Routes (Well-Known & Whoami)', () => {
       await app.close();
       app = Fastify();
       
-      await app.register(await import('@fastify/swagger'), {
+      await app.register((await import('@fastify/swagger')).default, {
         openapi: {
           info: {
             title: 'Test API',
@@ -176,7 +176,7 @@ describe('API Routes (Well-Known & Whoami)', () => {
         txHash: '0x1234567890abcdef',
       };
 
-      vi.mocked(mockStudioClient.anchorProof).mockResolvedValueOnce(mockAnchorResult);
+      vi.mocked(mockStudioClient.anchorProof!).mockResolvedValueOnce(mockAnchorResult);
 
       const response = await app.inject({
         method: 'POST',

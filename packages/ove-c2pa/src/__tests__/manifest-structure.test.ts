@@ -83,7 +83,7 @@ function validateManifestWithC2patool(imagePath: string): {
       validationState,
       errors,
     };
-  } catch (error: any) {
+  } catch (error: unknown) {
     throw new Error(`c2patool validation failed: ${error.message}`);
   }
 }

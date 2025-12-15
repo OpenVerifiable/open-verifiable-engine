@@ -56,10 +56,10 @@ export async function cleanupTestDatabase(pool: Pool): Promise<void> {
  */
 export function getTestS3Config() {
   return {
-    endpoint: process.env.TEST_S3_ENDPOINT || process.env.OVE_S3_ENDPOINT || 'http://localhost:8333',
+    endpoint: process.env.TEST_S3_ENDPOINT || process.env.OVE_S3_ENDPOINT || 'http://localhost:3900',
     region: process.env.TEST_S3_REGION || 'us-east-1',
-    accessKeyId: process.env.TEST_S3_ACCESS_KEY || process.env.OVE_S3_ACCESS_KEY || 'minioadmin',
-    secretAccessKey: process.env.TEST_S3_SECRET_KEY || process.env.OVE_S3_SECRET_KEY || 'minioadmin',
+    accessKeyId: process.env.TEST_S3_ACCESS_KEY || process.env.OVE_S3_ACCESS_KEY || '',
+    secretAccessKey: process.env.TEST_S3_SECRET_KEY || process.env.OVE_S3_SECRET_KEY || '',
     bucket: process.env.TEST_S3_BUCKET || 'ove-test-bucket',
     forcePathStyle: true,
   };

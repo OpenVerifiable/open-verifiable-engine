@@ -88,6 +88,22 @@ export interface ManifestBuilderInput {
   identityAssertion?: IdentityAssertionInput;
   metadataAssertion?: MetadataAssertionInput;
   originVaultProofOfUpload?: OriginVaultProofOfUploadInput;
+  /** Watermark ID (binary string or identifier) */
+  watermarkId?: string;
+  /** Whether the asset has a watermark */
+  hasWatermark?: boolean;
+  /** Watermark data */
+  watermark?: string;
+  /** Soft binding indicator */
+  softBinding?: boolean;
+  /** TrustMark variant: P (Original), Q (Quality), or B (Compact) */
+  trustmarkVariant?: 'P' | 'Q' | 'B';
+  /** TrustMark schema (0-3). Defaults to 1 (BCH_5) */
+  trustmarkSchema?: 0 | 1 | 2 | 3;
+  /** TrustMark instance number for multiple soft bindings */
+  trustmarkInstance?: number;
+  /** Watermark encoding strength (0-1) */
+  watermarkStrength?: number;
 }
 
 export class ManifestBuilderFactory {

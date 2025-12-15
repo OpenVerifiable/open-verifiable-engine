@@ -12,6 +12,9 @@ build/
 coverage/
 *.lcov
 
+# Test results (per ADR 0042)
+test-results/
+
 # Environment
 .env
 .env.local

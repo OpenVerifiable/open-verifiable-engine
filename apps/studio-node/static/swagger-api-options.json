@@ -1,0 +1,58 @@
+{
+	"openapi": "3.0.0",
+	"info": {
+		"title": "OriginVault's Cheqd Studio API for cheqd network",
+		"version": "2.0.0",
+		"description": "API service to create and manage DIDs, Verifiable Credentials, and DID-Linked Resources through OriginVault's Cheqd Studio",
+		"contact": {
+			"name": "OriginVault",
+			"url": "https://originvault.com",
+			"email": "support@originvault.com"
+		},
+		"license": {
+			"name": "Apache 2.0",
+      		"url": "https://github.com/originvault/cheqd-studio/blob/main/LICENSE"
+		}
+	},
+	"tags": [
+		{
+			"name": "Account"
+		},
+		{
+			"name": "Key"
+		},
+		{
+			"name": "DID"
+		},
+		{
+			"name": "Resource"
+		},
+		{
+			"name": "Credential"
+		},
+		{
+			"name": "Presentation"
+		},
+		{
+			"name": "Credential Status"
+		}
+	],
+	"externalDocs": {
+		"description": "cheqd Studio API Documentation",
+		"url": "https://docs.cheqd.io/identity"
+	},
+	"components": {
+		"securitySchemes": {
+			"ApiKeyAuth": {
+				"type": "apiKey",
+				"name": "x-api-key",
+				"in": "header"
+			}
+		}
+	},
+	"security": [
+		{
+			"ApiKeyAuth": []
+		}
+	]
+}

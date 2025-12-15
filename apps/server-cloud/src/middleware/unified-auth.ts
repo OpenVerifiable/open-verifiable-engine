@@ -12,12 +12,6 @@ export interface AuthContext {
   type: 'vp_api_key' | 'studio_api_key' | 'jwt';
 }
 
-declare module 'fastify' {
-  interface FastifyRequest {
-    auth?: AuthContext;
-  }
-}
-
 /**
  * Unified Authentication Middleware
  * 
@@ -81,7 +75,7 @@ export async function unifiedAuth(
 async function requireVPAuth(
   req: FastifyRequest,
   reply: FastifyReply,
-  vpVerifier?: APIKeyCredentialIssuer
+  vpVerifier?: CredoIssuer
 ): Promise<AuthContext | null> {
   if (!vpVerifier) {
     reply.code(503).send({
@@ -161,7 +155,7 @@ async function requireVPAuth(
 
     // Grant access based on AccessCredential
     const auth: AuthContext = {
-      userId: revealed.userId || subject?.id as string || 'anonymous',
+      userId: revealed.userId || (subject as Record<string, unknown> & { id?: string })?.id as string || 'anonymous',
       tenantId: revealed.tenantId || subject?.tenantId,
       scopes: revealed.capabilities ? JSON.parse(revealed.capabilities as string) : (subject?.capabilities || []),
       tier: revealed.tier || (subject?.roles?.includes('admin') ? 'admin' : 'user'),
@@ -208,8 +202,8 @@ async function requireAPIKey(
     const keyEntity = await apiKeyService.get(apiKey, { decryptionNeeded: false });
 
     const auth: AuthContext = {
-      userId: keyEntity.userId,
-      tenantId: keyEntity.tenantId,
+      userId: keyEntity!.userId,
+      tenantId: keyEntity!.tenantId,
       scopes: [], // API keys don't have scopes in Studio format
       tier: 'pro', // Default tier
       type: 'studio_api_key'

@@ -1,11 +1,11 @@
 #!/bin/bash
-# Comprehensive CORS testing for SeaweedFS S3
+# Comprehensive CORS testing for Garage S3
 # Tests both localhost and ngrok endpoints
 
 set -e
 
 echo "╔════════════════════════════════════════════════════════════════╗"
-echo "║      Comprehensive CORS Testing for SeaweedFS S3              ║"
+echo "║      Comprehensive CORS Testing for Garage S3                ║"
 echo "╚════════════════════════════════════════════════════════════════╝"
 echo ""
 
@@ -15,7 +15,7 @@ GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
 NC='\033[0m' # No Color
 
-LOCALHOST_ENDPOINT="http://localhost:8333"
+LOCALHOST_ENDPOINT="http://localhost:3900"
 NGROK_ENDPOINT="${NGROK_S3_ENDPOINT:-https://open-verifiable-storage.ngrok.app}"
 BUCKET="uploads"
 
@@ -45,7 +45,7 @@ if echo "$RESPONSE" | grep -qi "access-control-allow-origin"; then
   done
 else
   echo -e "${RED}❌ CORS headers NOT FOUND on localhost${NC}"
-  echo -e "${YELLOW}   This means SeaweedFS CORS is not configured properly${NC}"
+  echo -e "${YELLOW}   This means Garage CORS is not configured properly${NC}"
   echo ""
   echo "   Fix by:"
   echo "   1. Verify -allowedOrigins=* flag in docker-compose.yml"
@@ -198,4 +198,5 @@ echo ""
 
 # Cleanup
 rm -f /tmp/test-cors.txt
+
 

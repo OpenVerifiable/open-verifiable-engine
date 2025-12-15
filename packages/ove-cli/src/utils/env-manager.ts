@@ -8,7 +8,7 @@ import { readFileSync, writeFileSync, existsSync } from 'fs';
 import { join, resolve } from 'path';
 import { execa } from 'execa';
 import chalk from 'chalk';
-import { SHARED_VARIABLES, SERVICE_CONFIGS, type SharedVariable, type ServiceConfig } from '../config/service-env-mappings.js';
+import { SHARED_VARIABLES, SERVICE_CONFIGS, type SharedVariable } from '../config/service-env-mappings.js';
 import { getSecret } from './env-loader.js';
 
 /**
@@ -203,13 +203,14 @@ export async function queryLogtoRoleIds(
         grant_type: 'client_credentials',
         client_id: m2mAppId,
         client_secret: m2mAppSecret,
-        resource: `${logtoEndpoint}/api`,
+        resource: 'https://default.logto.app/api',
         scope: 'all'
       })
     });
     
     if (!tokenResponse.ok) {
-      throw new Error(`Failed to get access token: ${tokenResponse.statusText}`);
+      const errorText = await tokenResponse.text();
+      throw new Error(`Failed to get access token: ${tokenResponse.status} ${tokenResponse.statusText} - ${errorText}`);
     }
     
     const tokenData = await tokenResponse.json();
@@ -295,11 +296,10 @@ export function deriveNgrokUrls(
     derived.set('OVE_S3_ENDPOINT', `https://${s3Domain}`);
   }
   
-  // Derive LOGTO_DEFAULT_RESOURCE_URL from CHEQD_STUDIO_URL
-  const studioUrl = derived.get('CHEQD_STUDIO_URL') || sharedValues.get('CHEQD_STUDIO_URL');
-  if (studioUrl) {
-    derived.set('LOGTO_DEFAULT_RESOURCE_URL', studioUrl);
-  }
+  // LOGTO_DEFAULT_RESOURCE_URL should be the Management API resource URL
+  // Studio uses this resource to authenticate with Logto's Management API
+  // Default is https://default.logto.app/api (the standard Management API resource)
+  // This is set by the user or defaults in docker-compose, not derived
   
   return derived;
 }
@@ -370,10 +370,10 @@ export async function syncSharedVariables(
         let transformedValue = canonicalValue;
         if (sharedVar.transformer && currentValue !== canonicalValue) {
           // Find which service has the current value to determine transformation direction
-          let fromService = '';
+          let _fromService = '';
           for (const [svcName, varName] of Object.entries(sharedVar.services)) {
             if (varName === serviceVarName) {
-              fromService = svcName;
+              _fromService = svcName;
               break;
             }
           }
@@ -464,4 +464,5 @@ export async function promptForMissingVariables(
   
   return updatedValues;
 }
+
 
