@@ -12,22 +12,22 @@
 import { C2paSigner, C2paReader, AssetProcessor, getFormatSupport } from '@ove/c2pa';
 import type { ManifestBuilderInput, SignerConfig } from '@ove/c2pa';
 
-export interface C2PAEngineConfig {
+export interface OVEngineConfig {
   signer: C2paSigner;
 }
 
 /**
- * Minimal C2PA Engine
+ * Open Verifiable Engine
  * 
- * Provides C2PA signing and validation without storage dependencies.
- * Suitable for stateless C2PA operations and conformance testing.
+ * Currently provides C2PA signing and validation (c2pa-minimal branch).
+ * Full engine with storage, VCs, and risk analysis will be added in main branch.
  * 
  * @conformance C2PA Generator Product
  */
-export class C2PAEngine {
+export class OVEngine {
   private reader = new C2paReader();
   
-  constructor(private config: C2PAEngineConfig) {}
+  constructor(private config: OVEngineConfig) {}
 
   /**
    * Sign an asset with C2PA manifest
@@ -76,11 +76,11 @@ export class C2PAEngine {
  * Helper to create engine with signer config
  * 
  * @param signerConfig - C2PA signer configuration
- * @returns Initialized C2PAEngine instance
+ * @returns Initialized OVEngine instance
  */
-export async function createC2PAEngine(signerConfig: SignerConfig): Promise<C2PAEngine> {
+export async function createOVEngine(signerConfig: SignerConfig): Promise<OVEngine> {
   const signer = await C2paSigner.create(signerConfig);
-  return new C2PAEngine({ signer });
+  return new OVEngine({ signer });
 }
 
 // Re-export C2PA types for convenience
