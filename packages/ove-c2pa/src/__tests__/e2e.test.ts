@@ -79,14 +79,6 @@ describe('Minimal C2PA signing workflow', () => {
           'schema:keywords': ['ove', 'c2pa'],
         },
       },
-      originVaultProofOfUpload: {
-        contentId: 'urn:ove:test:asset',
-        hashPropertyId: 'sha256',
-        uploadDate: new Date('2024-01-03T00:00:00Z').toISOString(),
-        contentUrl: 'https://storage.example/test.jpg',
-        encodingFormat: fixtureMime || 'image/jpeg',
-        name: 'Test Upload',
-      },
     };
 
     const result = await AssetProcessor.signAsset({

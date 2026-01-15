@@ -26,7 +26,7 @@ export {
   type ManifestBuilderInput,
   type IdentityAssertionInput,
   type MetadataAssertionInput,
-  type OriginVaultProofOfUploadInput,
+  type OpenVerifiableProofOfUploadInput,
 } from './builder.js';
 export {
   AssetProcessor,
@@ -65,7 +65,6 @@ export interface C2paManifestResult {
   };
   c2paHash?: string;
   formatSupport?: FormatSupportInfo;
-  // Additional data for compound flag generation (derived from C2PA manifest)
   actions?: Array<{
     action?: string;
     softwareAgent?: string;
@@ -73,7 +72,6 @@ export interface C2paManifestResult {
     digital_source_type?: string | string[];
     [key: string]: unknown;
   }>;
-  // Actions from ingredient manifests (previous manifests in the chain)
   ingredientActions?: Array<{
     action?: string;
     softwareAgent?: string;
@@ -193,32 +191,6 @@ export class C2paReader {
       'image/dng': '.dng',
       'image/heic': '.heic',
       'image/heif': '.heif',
-      // Videos (BMFF-based - C2PA spec A.5)
-      'video/mp4': '.mp4',
-      'video/quicktime': '.mov',
-      'video/x-msvideo': '.avi',
-      'video/webm': '.webm',
-      // Audio (BMFF-based for MP4, ID3 for MP3/FLAC - C2PA spec A.5, A.3.4)
-      'audio/mp4': '.m4a', // BMFF-based audio (AAC in MP4 container)
-      'audio/mpeg': '.mp3', // ID3-based
-      'audio/mp3': '.mp3',
-      'audio/flac': '.flac', // ID3-based
-      'audio/wav': '.wav', // RIFF-based (C2PA spec A.3.6)
-      'audio/x-wav': '.wav',
-      'audio/aac': '.aac', // BMFF-based
-      // Documents
-      'application/pdf': '.pdf',
-      // ZIP-based formats (C2PA spec A.6 - manifest in META-INF/content_credential.c2pa)
-      'application/zip': '.zip',
-      'application/epub+zip': '.epub',
-      'application/vnd.openxmlformats-officedocument.wordprocessingml.document': '.docx',
-      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': '.xlsx',
-      'application/vnd.openxmlformats-officedocument.presentationml.presentation': '.pptx',
-      'application/vnd.oasis.opendocument.text': '.odt',
-      'application/vnd.oasis.opendocument.spreadsheet': '.ods',
-      'application/vnd.oasis.opendocument.presentation': '.odp',
-      'application/oxps': '.oxps',
-      'application/vnd.ms-xpsdocument': '.xps',
     };
     return mimeMap[mimeType.toLowerCase()] || '.bin';
   }
@@ -232,11 +204,7 @@ export class C2paReader {
       
       // If format is not library-supported, return early with support info
       if (!formatSupport.librarySupported) {
-        if (formatSupport.status === 'spec_only') {
-          console.log(`⚠️ C2PA: Format ${mimeType} is in C2PA spec ${formatSupport.specSection} but not yet supported by library`);
-        } else {
-          console.log(`⚠️ C2PA: Format ${mimeType} is not supported`);
-        }
+        console.log(`⚠️ C2PA: Format ${mimeType} is not supported (images only in minimal build)`);
         return { 
           hasManifest: false,
           formatSupport

@@ -57,7 +57,7 @@ export interface MetadataAssertionInput {
   metadata: Record<string, unknown>;
 }
 
-export interface OriginVaultProofOfUploadInput {
+export interface OpenVerifiableProofOfUploadInput {
   contentId: string;
   hashPropertyId: string;
   hashValue?: string;
@@ -87,7 +87,7 @@ export interface ManifestBuilderInput {
   trainingMining?: TrainingMiningInput;
   identityAssertion?: IdentityAssertionInput;
   metadataAssertion?: MetadataAssertionInput;
-  originVaultProofOfUpload?: OriginVaultProofOfUploadInput;
+  openVerifiableProofOfUpload?: OpenVerifiableProofOfUploadInput;
   /** Watermark ID (binary string or identifier) */
   watermarkId?: string;
   /** Whether the asset has a watermark */
@@ -152,9 +152,9 @@ export class ManifestBuilderFactory {
       builder.addAssertion('cawg.metadata', metadataPayload, 'Cbor');
     }
 
-    if (options.originVaultProofOfUpload) {
+    if (options.openVerifiableProofOfUpload) {
       const pouPayload = buildProofOfUploadAssertion(
-        options.originVaultProofOfUpload,
+        options.openVerifiableProofOfUpload,
       );
       addJsonAssertion(
         builder,
@@ -245,7 +245,7 @@ function buildMetadataAssertion(input: MetadataAssertionInput) {
 }
 
 function buildProofOfUploadAssertion(
-  input: OriginVaultProofOfUploadInput,
+  input: OpenVerifiableProofOfUploadInput,
 ) {
   const uploader =
     input.uploader &&

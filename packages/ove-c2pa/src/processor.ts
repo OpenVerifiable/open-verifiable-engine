@@ -116,19 +116,8 @@ function prepareManifestOptions(
       }
     : undefined;
 
-  const pouAssertion = options.originVaultProofOfUpload
-    ? {
-        ...options.originVaultProofOfUpload,
-        hashValue:
-          options.originVaultProofOfUpload.hashValue ?? assetHashBase64,
-        hashPropertyId:
-          options.originVaultProofOfUpload.hashPropertyId ?? 'sha256',
-      }
-    : undefined;
-
   return {
     ...options,
     identityAssertion,
-    originVaultProofOfUpload: pouAssertion,
   };
 }
