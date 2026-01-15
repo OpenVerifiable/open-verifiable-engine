@@ -68,12 +68,18 @@ function resolvePythonPath(providedPath?: string): string {
 export interface SignerConfig {
   /** Path to the certificate file (PEM format) */
   certificatePath?: string;
-  /** Path to the private key file (PEM format, PKCS#8) */
+  /** Path to the private key file (PEM format, PKCS#8) - DEV ONLY */
   privateKeyPath?: string;
+  /** Path to encrypted private key file (Level 1 compliant) */
+  encryptedKeyPath?: string;
   /** Raw PEM contents for certificate */
   certificatePem?: Buffer | string;
   /** Raw PEM contents for private key */
   privateKeyPem?: Buffer | string;
+  /** Vault key ID for loading from HashiCorp Vault (Level 1+ compliant) */
+  vaultKeyId?: string;
+  /** Vault manager instance for key retrieval */
+  vaultManager?: any;  // VaultConfigManager type (avoid circular dependency)
   /** Signing algorithm to use */
   algorithm?: SigningAlg;
   /** Optional TSA (Time Stamping Authority) URL for timestamping */
@@ -140,18 +146,102 @@ export class C2paSigner {
   /**
    * Creates a new C2PA signer instance
    * @param config Signer configuration with certificate and key paths
+   * 
+   * Key Loading Priority (highest to lowest):
+   * 1. Vault (vaultKeyId + vaultManager) - Production recommended
+   * 2. Encrypted file (encryptedKeyPath) - Production acceptable
+   * 3. Plaintext file (privateKeyPath) - Development only
+   * 4. Direct PEM (privateKeyPem) - For pre-decrypted keys
+   * 
+   * @conformance O.2
    */
   static async create(config: SignerConfig): Promise<C2paSigner> {
-    const certificate = await resolvePemInput({
-      direct: config.certificatePem,
-      filePath: config.certificatePath,
-      fallbackPath: DEFAULT_CERT_PATH,
-    });
-    const privateKey = await resolvePemInput({
-      direct: config.privateKeyPem,
-      filePath: config.privateKeyPath,
-      fallbackPath: DEFAULT_PRIVATE_KEY_PATH,
-    });
+    let certificate: Buffer;
+    let privateKey: Buffer;
+
+    // Priority 1: Load from Vault (Level 1+ compliant)
+    if (config.vaultKeyId && config.vaultManager) {
+      const { VaultC2PAKeyStorage } = await import('./security/vault-storage.js');
+      const vaultStorage = new VaultC2PAKeyStorage(config.vaultManager);
+      
+      const privateKeyPem = await vaultStorage.getPrivateKey(config.vaultKeyId);
+      const certPem = await vaultStorage.getCertificate(config.vaultKeyId);
+      
+      privateKey = Buffer.from(privateKeyPem, 'utf8');
+      certificate = Buffer.from(certPem, 'utf8');
+      
+      console.log('✅ Loaded C2PA keys from Vault (Level 1 compliant)');
+    }
+    // Priority 2: Load from encrypted file (Level 1 compliant)
+    else if (config.encryptedKeyPath) {
+      const { loadEncryptedKey, decryptKey } = await import('./security/key-storage.js');
+      
+      const password = process.env.C2PA_KEY_PASSWORD;
+      if (!password) {
+        throw new Error('C2PA_KEY_PASSWORD environment variable required for encrypted keys');
+      }
+      
+      const encryptedData = await loadEncryptedKey(config.encryptedKeyPath);
+      const privateKeyPem = await decryptKey(encryptedData, password);
+      
+      privateKey = Buffer.from(privateKeyPem, 'utf8');
+      certificate = await resolvePemInput({
+        direct: config.certificatePem,
+        filePath: config.certificatePath,
+        fallbackPath: DEFAULT_CERT_PATH,
+      });
+      
+      console.log('✅ Loaded C2PA key from encrypted file (Level 1 compliant)');
+    }
+    // Priority 3: Plaintext files (development only)
+    else if (config.privateKeyPath || config.certificatePath) {
+      // Production safeguard
+      if (process.env.NODE_ENV === 'production') {
+        throw new Error(
+          'Plaintext key files not allowed in production. ' +
+          'Use encryptedKeyPath or Vault (vaultKeyId + vaultManager)'
+        );
+      }
+      
+      certificate = await resolvePemInput({
+        direct: config.certificatePem,
+        filePath: config.certificatePath,
+        fallbackPath: DEFAULT_CERT_PATH,
+      });
+      privateKey = await resolvePemInput({
+        direct: config.privateKeyPem,
+        filePath: config.privateKeyPath,
+        fallbackPath: DEFAULT_PRIVATE_KEY_PATH,
+      });
+      
+      console.warn('⚠️  Using plaintext keys (development only, not Level 1 compliant)');
+    }
+    // Priority 4: Direct PEM (for pre-decrypted keys)
+    else if (config.privateKeyPem && config.certificatePem) {
+      certificate = Buffer.isBuffer(config.certificatePem) 
+        ? config.certificatePem 
+        : Buffer.from(config.certificatePem, 'utf8');
+      privateKey = Buffer.isBuffer(config.privateKeyPem) 
+        ? config.privateKeyPem 
+        : Buffer.from(config.privateKeyPem, 'utf8');
+    }
+    // No key source provided - use defaults (dev/test only)
+    else {
+      if (process.env.NODE_ENV === 'production') {
+        throw new Error('No key source provided in production');
+      }
+      
+      certificate = await resolvePemInput({
+        direct: config.certificatePem,
+        filePath: config.certificatePath,
+        fallbackPath: DEFAULT_CERT_PATH,
+      });
+      privateKey = await resolvePemInput({
+        direct: config.privateKeyPem,
+        filePath: config.privateKeyPath,
+        fallbackPath: DEFAULT_PRIVATE_KEY_PATH,
+      });
+    }
     
     const signer = LocalSigner.newSigner(
       certificate,
