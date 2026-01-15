@@ -34,13 +34,18 @@ export {
   type ProcessAssetResult,
 } from './processor.js';
 export {
-  CheqdAnchorService,
-  type CheqdAnchorOptions,
-} from './anchor.js';
-export {
   checkPythonAndC2pie,
   type PythonCheckResult,
 } from './python-check.js';
+
+// Re-export security features
+export {
+  encryptKey,
+  decryptKey,
+  saveEncryptedKey,
+  loadEncryptedKey,
+  type EncryptedKeyData,
+} from './security/key-storage.js';
 
 export interface C2paSummary {
   signer: string | null;
