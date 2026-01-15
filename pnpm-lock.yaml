@@ -103,11 +103,11 @@ importers:
   packages/ove-c2pa:
     dependencies:
       '@contentauth/c2pa-node':
-        specifier: ^0.4.0
+        specifier: ^0.4.2
         version: 0.4.2
       '@contentauth/c2pa-types':
-        specifier: ^0.3.1
-        version: 0.3.1
+        specifier: ^0.4.1
+        version: 0.4.1
       '@ove/hashicorp-vault':
         specifier: workspace:*
         version: link:../ove-hashicorp-vault
@@ -284,8 +284,8 @@ packages:
     resolution: {integrity: sha512-nUOK+ouiiyUErSFS0usuKBUm4MO5lNQKB/fc98TXRtHWJx8GvLJhoeKgsQtDACCmRR/kiNx27ZvlWDycGF/Gdg==}
     engines: {node: '>=18.20.2'}
 
-  '@contentauth/c2pa-types@0.3.1':
-    resolution: {integrity: sha512-Y+hVZpPcBfK0iFbAphxX7vxbZnSV7GtqDD9PsmBGckeNC309MylABcyGQnv3VlXoORAZfLeEqWutKI2Q9XMPjA==}
+  '@contentauth/c2pa-types@0.4.1':
+    resolution: {integrity: sha512-jg1CEkdBDaYqSvUG2odZav7HXWTeZ97ZQp4f2nzoFCQkGbUFDa/CKvope+gEXfsPhJb968mew+BIWRHiV9+U8w==}
 
   '@esbuild/aix-ppc64@0.27.2':
     resolution: {integrity: sha512-GZMB+a0mOMZs4MpDbj8RJp4cw+w1WV5NYD6xzgvzUJ5Ek2jerwfO2eADyI6ExDSUED+1X8aMbegahsJi+8mgpw==}
@@ -3626,7 +3626,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@contentauth/c2pa-types@0.3.1':
+  '@contentauth/c2pa-types@0.4.1':
     dependencies:
       json-schema-to-typescript: 15.0.4
       rimraf: 6.1.2
