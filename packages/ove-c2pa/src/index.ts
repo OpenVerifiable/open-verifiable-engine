@@ -45,7 +45,8 @@ export {
   saveEncryptedKey,
   loadEncryptedKey,
   type EncryptedKeyData,
-} from './security/key-storage.js';
+  VaultC2PAKeyStorage,
+} from './security/index.js';
 
 export interface C2paSummary {
   signer: string | null;
