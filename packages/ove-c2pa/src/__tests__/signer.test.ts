@@ -10,7 +10,7 @@ import path from 'node:path';
 import { tmpdir } from 'node:os';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { patchVerifyConfig } from '@contentauth/c2pa-node';
+import { createVerifySettings } from '@contentauth/c2pa-node';
 import { C2paSigner } from '../signer.js';
 import { C2paReader } from '../index.js';
 

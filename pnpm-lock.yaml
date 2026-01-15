@@ -103,8 +103,8 @@ importers:
   packages/ove-c2pa:
     dependencies:
       '@contentauth/c2pa-node':
-        specifier: ^0.4.2
-        version: 0.4.2
+        specifier: ^0.5.0
+        version: 0.5.0
       '@contentauth/c2pa-types':
         specifier: ^0.4.1
         version: 0.4.1
@@ -280,8 +280,8 @@ packages:
   '@braintree/sanitize-url@6.0.4':
     resolution: {integrity: sha512-s3jaWicZd0pkP0jf5ysyHUI/RE7MHos6qlToFcGWXVp+ykHOy77OUMrfbgJ9it2C5bow7OIQwYYaHjk9XlBQ2A==}
 
-  '@contentauth/c2pa-node@0.4.2':
-    resolution: {integrity: sha512-nUOK+ouiiyUErSFS0usuKBUm4MO5lNQKB/fc98TXRtHWJx8GvLJhoeKgsQtDACCmRR/kiNx27ZvlWDycGF/Gdg==}
+  '@contentauth/c2pa-node@0.5.0':
+    resolution: {integrity: sha512-b4dAoc2sYzTDg03+PyAeuYdPbIovzrjNlEK5DRCdpXtYBW/UZnJq7YDV1OFOklAzQkbak+1ojLrrPJ6MJG8zAg==}
     engines: {node: '>=18.20.2'}
 
   '@contentauth/c2pa-types@0.4.1':
@@ -3612,7 +3612,7 @@ snapshots:
 
   '@braintree/sanitize-url@6.0.4': {}
 
-  '@contentauth/c2pa-node@0.4.2':
+  '@contentauth/c2pa-node@0.5.0':
     dependencies:
       cargo-cp-artifact: 0.1.9
       cli-progress: 3.12.0
