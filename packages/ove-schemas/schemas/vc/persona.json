@@ -1,0 +1,71 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Persona",
+  "description": "A self-asserted profile linking a DID to human-readable attributes and roles.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "The DID associated with this persona (e.g., did:key:..., did:cheqd:...)"
+    },
+    "name": {
+      "type": "string",
+      "description": "Display name for this persona (e.g., 'Luke - Creative')"
+    },
+    "description": {
+      "type": "string",
+      "description": "Short bio or description"
+    },
+    "avatar": {
+      "type": "string",
+      "format": "uri",
+      "description": "URI to an avatar image"
+    },
+    "roles": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "List of roles or attributes this persona represents (e.g., 'Photographer', 'Engineer')"
+    },
+    "accounts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "service": { "type": "string" },
+          "identifier": { "type": "string" },
+          "url": { "type": "string", "format": "uri" }
+        },
+        "required": ["service", "identifier"]
+      },
+      "description": "Linked accounts relevant to this persona"
+    },
+    "paymentAddress": {
+      "type": "string",
+      "description": "Payment address (e.g. Lightning, Cheqd) for royalties/payments"
+    },
+    "theme": {
+      "type": "object",
+      "properties": {
+        "color": { "type": "string" },
+        "icon": { "type": "string" }
+      },
+      "description": "UI theme preferences for this persona"
+    }
+  },
+  "required": ["id", "name"]
+}
+
+
+
+
+
+
+
+
+
+
+
+
+

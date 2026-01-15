@@ -1,0 +1,47 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "SigningInstruction",
+  "description": "Request payload sent to the signing service to create a C2PA manifest.",
+  "type": "object",
+  "properties": {
+    "targetFile": {
+      "type": "string",
+      "description": "Path or reference to the file to be signed"
+    },
+    "manifest": {
+      "$ref": "manifest-definition.json",
+      "description": "The manifest definition to apply"
+    },
+    "ingredientPaths": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Paths to ingredient files referenced in the manifest"
+    },
+    "signerInfo": {
+      "type": "object",
+      "properties": {
+        "alg": { "type": "string", "enum": ["es256", "ps256", "ed25519"] },
+        "keyId": { "type": "string", "description": "ID of the key to sign with" },
+        "issuer": { "type": "string", "description": "Issuer name" },
+        "personaId": { "type": "string", "description": "The Persona DID this signature represents" }
+      },
+      "required": ["alg"]
+    },
+    "profileId": {
+        "type": "string",
+        "description": "Optional ID of the SigningProfile used"
+    },
+    "outputFormat": {
+      "type": "string",
+      "description": "Desired output format (e.g. 'image/jpeg')",
+      "default": "image/jpeg"
+    },
+    "outputPath": {
+        "type": "string",
+        "description": "Optional path to save the signed file"
+    }
+  },
+  "required": ["targetFile", "manifest", "signerInfo"]
+}
