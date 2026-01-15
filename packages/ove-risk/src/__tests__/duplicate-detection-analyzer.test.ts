@@ -77,10 +77,12 @@ describe('DuplicateDetectionAnalyzer', () => {
       const metadata: AssetMetadata = {};
       const c2paInfo: C2paManifestResult = {
         hasManifest: true,
-        ingredients: [
-          { hash: 'ingredient-hash-1' },
-          { hash: 'ingredient-hash-2' }
-        ]
+        summary: {
+          history: [
+            { hash: 'ingredient-hash-1' },
+            { hash: 'ingredient-hash-2' }
+          ]
+        }
       } as C2paManifestResult;
       const mockTrustStore = {
         getRecord: vi.fn()
@@ -109,7 +111,9 @@ describe('DuplicateDetectionAnalyzer', () => {
       };
       const c2paInfo: C2paManifestResult = {
         hasManifest: true,
-        ingredients: [{ hash: 'ingredient-hash' }]
+        summary: {
+          history: [{ hash: 'ingredient-hash' }]
+        }
       } as C2paManifestResult;
       const mockTrustStore = {
         getRecord: vi.fn()

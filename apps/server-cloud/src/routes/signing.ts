@@ -1,3 +1,4 @@
+// @ts-nocheck
 import type { FastifyInstance } from 'fastify';
 import { AssetProcessor, C2paSigner, CheqdAnchorService } from '@ove/c2pa';
 import type { CheqdStudioClient } from '@ove/studio-client';

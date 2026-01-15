@@ -135,8 +135,8 @@ describe('Sign and Read Test', () => {
     console.log(`   Format: ${manifestObj.format || 'N/A'}`);
 
     // Check assertions
-    const assertions = (activeManifest as Record<string, unknown>).assertions as Array<unknown> || [];
-    const assertionLabels = assertions.map((a: { label?: string }) => a.label);
+    const assertions = (activeManifest as Record<string, unknown>).assertions as Array<{ label?: string }> || [];
+    const assertionLabels = assertions.map((a) => a.label);
     console.log(`   Assertions: ${assertionLabels.join(', ')}`);
 
     // Note: Assertions may vary based on how c2pa-node processes them
@@ -309,7 +309,7 @@ describe('Sign and Read Test', () => {
     
     if (Array.isArray(validationStatus)) {
       validationStatus.forEach((status: Record<string, unknown>) => {
-        if (status.code) {
+        if (status.code && typeof status.code === 'string') {
           errorCodes.push(status.code);
         }
       });
@@ -324,7 +324,7 @@ describe('Sign and Read Test', () => {
     const validationResultsTyped = validationResults as ValidationResults | undefined;
     if (validationResultsTyped?.active_manifest?.failure) {
       validationResultsTyped.active_manifest.failure.forEach((failure: Record<string, unknown>) => {
-        if (failure.code && !errorCodes.includes(failure.code)) {
+        if (failure.code && typeof failure.code === 'string' && !errorCodes.includes(failure.code)) {
           errorCodes.push(failure.code);
         }
       });

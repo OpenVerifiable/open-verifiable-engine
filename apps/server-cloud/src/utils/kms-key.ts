@@ -11,8 +11,9 @@ export function generateKMSKey(): string {
   return randomBytes(32).toString('hex');
 }
 
-const DEFAULT_KMS_KEY_PATH =
-  process.env.OVE_KMS_SECRET_FILE || resolve(process.cwd(), '.ove-kms-key');
+function getKeyPath(): string {
+  return process.env.OVE_KMS_SECRET_FILE || resolve(process.cwd(), '.ove-kms-key');
+}
 
 /**
  * Resolve a stable KMS key for the local deployment.
@@ -25,25 +26,27 @@ export function getPersistentKMSKey(): string {
     return process.env.OVE_KMS_SECRET_KEY;
   }
 
+  const keyPath = getKeyPath();
+
   try {
-    if (existsSync(DEFAULT_KMS_KEY_PATH)) {
-      const storedKey = readFileSync(DEFAULT_KMS_KEY_PATH, 'utf-8').trim();
+    if (existsSync(keyPath)) {
+      const storedKey = readFileSync(keyPath, 'utf-8').trim();
       if (/^[0-9a-fA-F]{64}$/.test(storedKey)) {
         return storedKey.toLowerCase();
       }
     }
   } catch (error: unknown) {
     const errorMessage = error instanceof Error ? error.message : String(error);
-    console.warn(`⚠️ [KMS] Could not read stored key at ${DEFAULT_KMS_KEY_PATH}:`, errorMessage);
+    console.warn(`⚠️ [KMS] Could not read stored key at ${keyPath}:`, errorMessage);
   }
 
   const newKey = generateKMSKey();
   try {
-    writeFileSync(DEFAULT_KMS_KEY_PATH, newKey, { mode: 0o600 });
-    console.log(`🔐 [KMS] Generated new secret key at ${DEFAULT_KMS_KEY_PATH}`);
+    writeFileSync(keyPath, newKey, { mode: 0o600 });
+    console.log(`🔐 [KMS] Generated new secret key at ${keyPath}`);
   } catch (error: unknown) {
     const errorMessage = error instanceof Error ? error.message : String(error);
-    console.warn(`⚠️ [KMS] Could not persist key to ${DEFAULT_KMS_KEY_PATH}:`, errorMessage);
+    console.warn(`⚠️ [KMS] Could not persist key to ${keyPath}:`, errorMessage);
   }
 
   return newKey;

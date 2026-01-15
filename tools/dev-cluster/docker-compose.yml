@@ -137,7 +137,15 @@ services:
     environment:
       TRUST_PROXY_HEADER: 1
       DB_URL: postgres://postgres:password@postgres:5432/logto
-      ENDPOINT: http://localhost:3001
+      # ENDPOINT = Public URL for OAuth callbacks, issuer metadata, and OIDC discovery.
+      #
+      # IMPORTANT: Logto derives issuer/redirect metadata from ENDPOINT. If ENDPOINT is loopback,
+      # external OAuth providers will fail.
+      #
+      # We intentionally set ENDPOINT from canonical domain vars:
+      #   - PUBLIC_LOGTO_DOMAIN (prod)
+      #   - NGROK_LOGTO_DOMAIN (dev)
+      ENDPOINT: https://${PUBLIC_LOGTO_DOMAIN:-${NGROK_LOGTO_DOMAIN:-localhost:3001}}
       ADMIN_ENDPOINT: http://localhost:3002
       # Development credentials (change for production)
       LOGTO_ADMIN_USERNAME: admin
@@ -154,6 +162,15 @@ services:
         echo "Starting Logto initialization..."
         npm run cli db seed || echo "Seed completed or skipped"
         npm run cli db alteration deploy latest || echo "Alterations completed or skipped"
+        # Normalize ENDPOINT if someone passed a bare domain.
+        # Note: We escape $ as $$ so Docker Compose doesn't try to interpolate shell variables.
+        if [ -n "$${ENDPOINT:-}" ] && ! echo "$${ENDPOINT}" | grep -qE '^https?://'; then
+          export ENDPOINT="https://$${ENDPOINT}"
+        fi
+        # Warn loudly if ENDPOINT is loopback (external OAuth providers will reject localhost redirects).
+        if echo "$${ENDPOINT:-}" | grep -qE '^https?://(localhost|127\.0\.0\.1|::1|\\[::1\\])([:/]|$)'; then
+          echo "WARNING: Logto ENDPOINT is loopback ($${ENDPOINT}). External OAuth providers will fail. Set PUBLIC_LOGTO_DOMAIN/NGROK_LOGTO_DOMAIN and recreate the logto container."
+        fi
         echo "Starting Logto server..."
         npm start
 

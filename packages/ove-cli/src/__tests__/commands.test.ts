@@ -45,7 +45,7 @@ describe('CLI Commands', () => {
         all: undefined,
         stdio: [undefined, 'success', ''],
         timedOut: false
-      });
+      } as any);
 
       const { execa: execaFn } = await import('execa');
       const result = await execaFn('bash', ['-c', 'echo test']);

@@ -303,7 +303,7 @@ describe('Connector Setup', () => {
       vi.mocked(fs.access).mockResolvedValue(undefined);
       
       // Mock docker commands
-      vi.mocked(execa)
+      vi.mocked(_execa)
         .mockResolvedValueOnce({ stdout: 'container-id-123', stderr: '', exitCode: 0 } as any) // ps -q
         .mockResolvedValueOnce({ stdout: '', stderr: '', exitCode: 0 } as any) // mkdir
         .mockResolvedValueOnce({ stdout: '', stderr: '', exitCode: 0 } as any) // cp
@@ -314,7 +314,7 @@ describe('Connector Setup', () => {
 
       await setupCustomConnectors(mockEngineRoot);
 
-      expect(execa).toHaveBeenCalledWith(
+      expect(_execa).toHaveBeenCalledWith(
         'docker',
         ['compose', 'ps', '-q', 'logto'],
         expect.objectContaining({ cwd: mockComposeDir })

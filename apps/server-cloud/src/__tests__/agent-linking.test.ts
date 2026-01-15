@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { setupConnectionListeners, handleBasicMessage } from '../services/autonomous-agent.js';
 
@@ -14,6 +15,7 @@ const createMockAgent = () => ({
 const createMockConnectionService = () => ({
   getConnection: vi.fn(),
   getInvitation: vi.fn(),
+  getMetadataForOutOfBandId: vi.fn(),
   storeConnection: vi.fn(),
 });
 
@@ -31,10 +33,10 @@ describe('Agent Metadata Linking Debug', () => {
     fastify = { log: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } };
 
     // Setup listener
-    setupConnectionListeners(agent, connectionService, engine, fastify);
+    setupConnectionListeners(agent as any, connectionService as any, engine, fastify);
     // Capture the handler
     const call = (agent.events as { on?: { mock?: { calls: Array<Array<unknown>> } } }).on?.mock?.calls.find((c: Array<unknown>) => c[0] === 'ConnectionStateChanged');
-    if (call) didExchangeHandler = call[1];
+    if (call) didExchangeHandler = call[1] as (args: Record<string, unknown>) => Promise<void>;
   });
 
   it('should have registered the handler', () => {
@@ -42,8 +44,10 @@ describe('Agent Metadata Linking Debug', () => {
   });
 
   it('FAIL CASE: Should log warning if OOB lookup fails', async () => {
-    // Setup: No OOB record found - mock the one that gets called (agent.outOfBand)
-    agent.outOfBand.findById.mockRejectedValue(new Error('Record not found'));
+    // Setup: No OOB metadata found
+    (connectionService.getMetadataForOutOfBandId as any).mockImplementation(() => {
+      throw new Error('Record not found');
+    });
     
     await didExchangeHandler({
       payload: {
@@ -59,7 +63,7 @@ describe('Agent Metadata Linking Debug', () => {
     }));
     
     // Should log the warning
-    expect(fastify.log.warn).toHaveBeenCalledWith(
+    expect((fastify.log as any).warn).toHaveBeenCalledWith(
       expect.objectContaining({ err: expect.any(Error) }), 
       expect.stringContaining('Failed to link connection')
     );
@@ -68,20 +72,14 @@ describe('Agent Metadata Linking Debug', () => {
   it('SUCCESS CASE: Should link metadata if Invitation is found', async () => {
     const uploadHash = 'file-hash-success';
     const oobId = 'oob-real';
-    const inviteId = 'invite-real';
 
-    // Mock successful OOB lookup on the API
-    agent.outOfBand.findById.mockResolvedValue({
-      outOfBandInvitation: { id: inviteId }
+    // Mock successful OOB metadata lookup
+    (connectionService.getMetadataForOutOfBandId as any).mockReturnValue({
+      uploadHash
     });
     
-    // Mock successful Invitation lookup
-    connectionService.getInvitation.mockReturnValue({
-      metadata: { uploadHash }
-    });
-
     // Mock previous connection state (empty)
-    connectionService.getConnection.mockReturnValue(null);
+    (connectionService.getConnection as any).mockReturnValue(null);
 
     await didExchangeHandler({
       payload: {
@@ -90,18 +88,15 @@ describe('Agent Metadata Linking Debug', () => {
       }
     });
 
-    // 1. Verify OOB lookup was called
-    expect(agent.outOfBand.findById).toHaveBeenCalledWith(oobId);
+    // 1. Verify OOB metadata lookup was called
+    expect(connectionService.getMetadataForOutOfBandId).toHaveBeenCalledWith(oobId);
 
-    // 2. Verify Invitation lookup was called
-    expect(connectionService.getInvitation).toHaveBeenCalledWith(inviteId);
-
-    // 3. CRITICAL: Verify storeConnection was called WITH metadata
+    // 2. CRITICAL: Verify storeConnection was called WITH metadata
     expect(connectionService.storeConnection).toHaveBeenCalledWith('conn-success', expect.objectContaining({
       metadata: { uploadHash }
     }));
     
-    // 4. Verify Welcome message mentions the upload
+    // 3. Verify Welcome message mentions the upload
     // Note: sendWelcomeAndMenu calls getConnection internally to get the hash
     // So we need to mock getConnection to return what we just stored
     // But in the test environment, the mock isn't stateful unless we implement it.

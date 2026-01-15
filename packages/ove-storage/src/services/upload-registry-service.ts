@@ -217,16 +217,16 @@ export class UploadRegistryService implements IUploadRegistryService {
    */
   private mapRowToUploadProof(row: Record<string, unknown>): UploadProofIndexEntry {
     return {
-      id: row.id,
-      entity_id: row.entity_id,
-      content_hash: row.content_hash,
-      perceptual_hash_soft: row.perceptual_hash_soft || undefined,
-      perceptual_hash_medium: row.perceptual_hash_medium || undefined,
-      perceptual_hash_precise: row.perceptual_hash_precise || undefined,
-      dlr_id: row.dlr_id,
-      resource_id: row.resource_id,
-      uploaded_at: row.uploaded_at,
-      created_at: row.created_at,
+      id: typeof row.id === 'string' ? row.id : String(row.id),
+      entity_id: typeof row.entity_id === 'string' ? row.entity_id : String(row.entity_id),
+      content_hash: typeof row.content_hash === 'string' ? row.content_hash : String(row.content_hash),
+      perceptual_hash_soft: typeof row.perceptual_hash_soft === 'string' ? row.perceptual_hash_soft : undefined,
+      perceptual_hash_medium: typeof row.perceptual_hash_medium === 'string' ? row.perceptual_hash_medium : undefined,
+      perceptual_hash_precise: typeof row.perceptual_hash_precise === 'string' ? row.perceptual_hash_precise : undefined,
+      dlr_id: typeof row.dlr_id === 'string' ? row.dlr_id : String(row.dlr_id),
+      resource_id: typeof row.resource_id === 'string' ? row.resource_id : String(row.resource_id),
+      uploaded_at: row.uploaded_at instanceof Date ? row.uploaded_at : new Date(row.uploaded_at as string | number),
+      created_at: row.created_at instanceof Date ? row.created_at : new Date(row.created_at as string | number),
     };
   }
 }

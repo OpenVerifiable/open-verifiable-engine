@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { setupConnectionListeners, handleBasicMessage, sendWelcomeAndMenu } from '../services/autonomous-agent.js';
 import { BasicMessageEventTypes } from '@credo-ts/core/build/index.js';
@@ -45,28 +46,24 @@ describe('Autonomous Agent Service', () => {
 
   describe('setupConnectionListeners', () => {
     it('should register event listeners', () => {
-      setupConnectionListeners(mockAgent, mockConnectionService, mockEngine, mockFastify);
-      expect(mockAgent.events.on).toHaveBeenCalledWith('DIDExchangeStateChanged', expect.any(Function));
-      expect(mockAgent.events.on).toHaveBeenCalledWith(BasicMessageEventTypes.BasicMessageStateChanged, expect.any(Function));
+      setupConnectionListeners(mockAgent as any, mockConnectionService as any, mockEngine, mockFastify);
+      expect((mockAgent.events as any).on).toHaveBeenCalledWith('ConnectionStateChanged', expect.any(Function));
+      expect((mockAgent.events as any).on).toHaveBeenCalledWith(BasicMessageEventTypes.BasicMessageStateChanged, expect.any(Function));
     });
 
     it('should link metadata when outOfBandId is present', async () => {
       setupConnectionListeners(mockAgent, mockConnectionService, mockEngine, mockFastify);
       
       const calls = (mockAgent.events as { on?: { mock?: { calls: Array<Array<unknown>> } } }).on?.mock?.calls || [];
-      const handler = calls.find((call: Array<unknown>) => call[0] === 'DIDExchangeStateChanged')?.[1] as ((event: Record<string, unknown>) => Promise<void>) | undefined;
+      const handler = calls.find((call: Array<unknown>) => call[0] === 'ConnectionStateChanged')?.[1] as ((event: Record<string, unknown>) => Promise<void>) | undefined;
       
-      // Mock OOB resolution
+      // Mock OOB metadata lookup
       const oobId = 'oob-123';
-      const inviteId = 'invite-123';
       const uploadHash = 'hash-123';
       
-      mockAgent.modules.outOfBand.findById.mockResolvedValue({
-        outOfBandInvitation: { id: inviteId }
-      });
-      
-      mockConnectionService.getInvitation.mockReturnValue({
-        metadata: { uploadHash }
+      // Mock the connection service's getMetadataForOutOfBandId method
+      (mockConnectionService as any).getMetadataForOutOfBandId = vi.fn().mockReturnValue({
+        uploadHash
       });
 
       await handler({
@@ -80,8 +77,8 @@ describe('Autonomous Agent Service', () => {
         },
       });
 
-      expect(mockAgent.modules.outOfBand.findById).toHaveBeenCalledWith(oobId);
-      expect(mockConnectionService.getInvitation).toHaveBeenCalledWith(inviteId);
+      // Verify getMetadataForOutOfBandId was called with the OOB ID
+      expect((mockConnectionService as any).getMetadataForOutOfBandId).toHaveBeenCalledWith(oobId);
       expect(mockConnectionService.storeConnection).toHaveBeenCalledWith('conn-123', expect.objectContaining({
         metadata: { uploadHash }
       }));

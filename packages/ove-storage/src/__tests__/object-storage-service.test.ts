@@ -86,14 +86,14 @@ describe('ObjectStorageService', () => {
         },
       };
 
-      mocks.mockPut.mockResolvedValueOnce(undefined);
+      vi.mocked((mocks?.mockPut as any)).mockResolvedValueOnce(undefined);
 
       const result = await service.storeEnvelope('did:example:entity', 'urn:ove:object:test-123', envelope);
 
       expect(result.storageUri).toMatch(/^s3:\/\/ove-envelopes\/entities\//);
       // Storage URI will have sanitized keys (colons replaced with underscores)
       expect(result.storageUri).toContain('urn_ove_object_test-123');
-      expect(mocks.mockPut).toHaveBeenCalledWith(
+      expect(vi.mocked(mocks?.mockPut as any)).toHaveBeenCalledWith(
         expect.stringContaining('entities/did_example_entity/urn_ove_object_test-123.json'),
         expect.any(Buffer)
       );
@@ -181,13 +181,13 @@ describe('ObjectStorageService', () => {
       const envelopeJson = JSON.stringify(envelope);
       const buffer = Buffer.from(envelopeJson, 'utf-8');
 
-      mocks.mockGet.mockResolvedValueOnce(buffer);
+      vi.mocked((mocks?.mockGet as any)).mockResolvedValueOnce(buffer);
 
       const storageUri = 's3://ove-envelopes/entities/did:example:entity/urn:ove:object:test-123.json';
       const result = await service.getEnvelope(storageUri);
 
       expect(result).toEqual(envelope);
-      expect(mocks.mockGet).toHaveBeenCalledWith(
+      expect(vi.mocked(mocks?.mockGet as any)).toHaveBeenCalledWith(
         'entities/did:example:entity/urn:ove:object:test-123.json'
       );
     });
@@ -215,7 +215,7 @@ describe('ObjectStorageService', () => {
       const buffer = Buffer.from(envelopeJson, 'utf-8');
       const stream = Readable.from([buffer]);
 
-      mocks.mockGet.mockResolvedValueOnce(stream);
+      vi.mocked((mocks?.mockGet as any)).mockResolvedValueOnce(stream);
 
       const storageUri = 's3://ove-envelopes/entities/did:example:entity/urn:ove:object:test-123.json';
       const result = await service.getEnvelope(storageUri);
@@ -230,12 +230,12 @@ describe('ObjectStorageService', () => {
 
   describe('deleteEnvelope', () => {
     it('should delete an envelope from storage', async () => {
-      mocks.mockDelete.mockResolvedValueOnce(undefined);
+      vi.mocked((mocks?.mockDelete as any)).mockResolvedValueOnce(undefined);
 
       const storageUri = 's3://ove-envelopes/entities/did:example:entity/urn:ove:object:test-123.json';
       await service.deleteEnvelope(storageUri);
 
-      expect(mocks.mockDelete).toHaveBeenCalledWith(
+      expect(vi.mocked(mocks?.mockDelete as any)).toHaveBeenCalledWith(
         'entities/did:example:entity/urn:ove:object:test-123.json'
       );
     });
@@ -247,19 +247,19 @@ describe('ObjectStorageService', () => {
 
   describe('envelopeExists', () => {
     it('should return true if envelope exists', async () => {
-      mocks.mockExists.mockResolvedValueOnce(true);
+      vi.mocked((mocks?.mockExists as any)).mockResolvedValueOnce(true);
 
       const storageUri = 's3://ove-envelopes/entities/did:example:entity/urn:ove:object:test-123.json';
       const exists = await service.envelopeExists(storageUri);
 
       expect(exists).toBe(true);
-      expect(mocks.mockExists).toHaveBeenCalledWith(
+      expect(vi.mocked(mocks?.mockExists as any)).toHaveBeenCalledWith(
         'entities/did:example:entity/urn:ove:object:test-123.json'
       );
     });
 
     it('should return false if envelope does not exist', async () => {
-      mocks.mockExists.mockResolvedValueOnce(false);
+      vi.mocked((mocks?.mockExists as any)).mockResolvedValueOnce(false);
 
       const storageUri = 's3://ove-envelopes/entities/did:example:entity/urn:ove:object:test-123.json';
       const exists = await service.envelopeExists(storageUri);
@@ -293,11 +293,11 @@ describe('ObjectStorageService', () => {
         },
       };
 
-      mocks.mockPut.mockResolvedValueOnce(undefined);
+      vi.mocked((mocks?.mockPut as any)).mockResolvedValueOnce(undefined);
 
       await service.storeEnvelope('did:example:entity/with/slashes', 'urn:ove:object:test-123', envelope);
 
-      expect(mocks.mockPut).toHaveBeenCalledWith(
+      expect(vi.mocked(mocks?.mockPut as any)).toHaveBeenCalledWith(
         expect.stringMatching(/^entities\/did_example_entity_with_slashes\//),
         expect.any(Buffer)
       );

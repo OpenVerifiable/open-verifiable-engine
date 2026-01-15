@@ -23,7 +23,12 @@ const LogtoWebhookInputSchema = z.object({
     primaryEmail: z.union([z.string().email(), z.string()]).optional(),
     name: z.string().nullish(), // Allow null values from Logto
   }).optional(),
-}).passthrough(); // Allow extra fields that Logto might send
+}).passthrough().refine(
+  (data) => data.user || data.data || data.userId,
+  {
+    message: 'At least one of user, data, or userId must be present',
+  }
+); // Allow extra fields that Logto might send, but require at least one user identifier
 
 /**
  * Studio bootstrap output schema
@@ -69,9 +74,10 @@ function transformLogtoToStudio(input: unknown) {
     throw new Error('Invalid Logto webhook payload: missing required field (id or userId)');
   }
 
-  // For test payloads, generate a default email if missing
+  // Require primaryEmail - don't generate defaults in production
+  // This ensures data quality and prevents silent failures
   if (!primaryEmail) {
-    primaryEmail = `${userId}@test.logto.local`;
+    throw new Error('Invalid Logto webhook payload: missing required field (primaryEmail)');
   }
 
   return {

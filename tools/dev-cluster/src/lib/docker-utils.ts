@@ -1,5 +1,6 @@
 import { execa } from 'execa';
 import { setTimeout } from 'timers/promises';
+import { join } from 'path';
 import type { DockerComposeOptions, PsqlOptions } from './types.js';
 
 /**
@@ -63,7 +64,14 @@ export class DockerUtils {
    * Start Docker Compose services
    */
   async composeUp(services: string[], options?: DockerComposeOptions): Promise<void> {
-    const args = ['compose', 'up'];
+    const args = ['compose'];
+
+    // Explicitly load env vars from repo-root .env when the compose file is in a subdirectory.
+    // This prevents Docker Compose from defaulting to localhost ENDPOINT when run from other dirs.
+    const envFilePath = options?.envFile || join(this.composeDir, '../../.env');
+    args.push('--env-file', envFilePath);
+
+    args.push('up');
 
     if (options?.detach) {
       args.push('-d');
@@ -79,9 +87,18 @@ export class DockerUtils {
 
     args.push(...services);
 
+    // Ensure env-file values win over stale exported vars in the parent process.
+    const childEnv: Record<string, string> = { ...(process.env as Record<string, string>) };
+    delete childEnv.PUBLIC_LOGTO_DOMAIN;
+    delete childEnv.NGROK_LOGTO_DOMAIN;
+    delete childEnv.PUBLIC_LOGTO_URL;
+
     try {
       await execa('docker', args, {
         cwd: this.composeDir,
+        stdio: 'inherit',
+        env: childEnv,
+        extendEnv: false,
       });
     } catch (error) {
       throw new Error(`Failed to start services: ${error}`);
@@ -92,15 +109,28 @@ export class DockerUtils {
    * Stop Docker Compose services
    */
   async composeDown(options?: DockerComposeOptions): Promise<void> {
-    const args = ['compose', 'down'];
+    const args = ['compose'];
+
+    const envFilePath = options?.envFile || join(this.composeDir, '../../.env');
+    args.push('--env-file', envFilePath);
+
+    args.push('down');
 
     if (options?.volumes) {
       args.push('-v');
     }
 
+    const childEnv: Record<string, string> = { ...(process.env as Record<string, string>) };
+    delete childEnv.PUBLIC_LOGTO_DOMAIN;
+    delete childEnv.NGROK_LOGTO_DOMAIN;
+    delete childEnv.PUBLIC_LOGTO_URL;
+
     try {
       await execa('docker', args, {
         cwd: this.composeDir,
+        stdio: 'inherit',
+        env: childEnv,
+        extendEnv: false,
       });
     } catch (error) {
       throw new Error(`Failed to stop services: ${error}`);

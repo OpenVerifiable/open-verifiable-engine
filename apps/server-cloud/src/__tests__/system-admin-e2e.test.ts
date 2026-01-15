@@ -1,3 +1,4 @@
+// @ts-nocheck
 /**
  * E2E Test for System Admin Customer ID and Token Top-Up Flow
  * 

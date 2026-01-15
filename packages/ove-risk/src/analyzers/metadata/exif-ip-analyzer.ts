@@ -76,12 +76,19 @@ export class ExifIpAnalyzer {
         return null;
       }
 
+      const latitude = typeof data.latitude === 'number' ? data.latitude : null;
+      const longitude = typeof data.longitude === 'number' ? data.longitude : null;
+      
+      if (latitude === null || longitude === null) {
+        return null;
+      }
+
       return {
-        latitude: data.latitude,
-        longitude: data.longitude,
-        country: data.country_name,
-        city: data.city,
-        accuracy: data.accuracy || 50 // Default to 50km if not provided
+        latitude,
+        longitude,
+        country: typeof data.country_name === 'string' ? data.country_name : undefined,
+        city: typeof data.city === 'string' ? data.city : undefined,
+        accuracy: typeof data.accuracy === 'number' ? data.accuracy : 50 // Default to 50km if not provided
       };
     } catch {
       return null;

@@ -92,7 +92,8 @@ describe('Webhook End-to-End Flow', () => {
     expect(result.recordsVerified).toBe(true);
     expect(mockFetch).toHaveBeenCalled();
     const fetchCall = mockFetch.mock.calls[0];
-    expect(fetchCall[0]).toContain('/webhooks/logto');
+    // bootstrapAdminUser sends webhook to Studio's bootstrap endpoint
+    expect(fetchCall[0]).toContain('/account/bootstrap');
     expect(fetchCall[1].method).toBe('POST');
     expect(fetchCall[1].headers['logto-signature-sha-256']).toBe(signature);
   });

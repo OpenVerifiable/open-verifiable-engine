@@ -6,6 +6,12 @@
 # Track if we had any critical errors
 CRITICAL_ERROR=0
 
+# Control plane URL for Logto admin API calls.
+# If this script runs in a container, use http://logto:3001 by default.
+# If it runs on host, set LOGTO_ADMIN_INTERNAL_URL=http://localhost:3001
+LOGTO_ADMIN_INTERNAL_URL="${LOGTO_ADMIN_INTERNAL_URL:-http://logto:3001}"
+export LOGTO_ADMIN_INTERNAL_URL
+
 echo ""
 echo "╔══════════════════════════════════════════════════════════════╗"
 echo "║         🚀 LOGTO INITIALIZATION SCRIPT STARTING             ║"
@@ -37,6 +43,129 @@ else
   CRITICAL_ERROR=1
 fi
 
+# Derive public Logto URL from canonical environment variables
+# Note: VITE_LOGTO_ENDPOINT is frontend-only and not used here
+# Docker Compose derives ENDPOINT from PUBLIC_LOGTO_DOMAIN or NGROK_LOGTO_DOMAIN
+derive_public_logto_url() {
+  # Priority 1: PUBLIC_LOGTO_DOMAIN (production canonical variable)
+  if [ -n "$PUBLIC_LOGTO_DOMAIN" ]; then
+    if echo "$PUBLIC_LOGTO_DOMAIN" | grep -q "^https\?://"; then
+      echo "$PUBLIC_LOGTO_DOMAIN"
+    else
+      echo "https://$PUBLIC_LOGTO_DOMAIN"
+    fi
+    return
+  fi
+  
+  # Priority 2: NGROK_LOGTO_DOMAIN (development canonical variable)
+  if [ -n "$NGROK_LOGTO_DOMAIN" ]; then
+    if echo "$NGROK_LOGTO_DOMAIN" | grep -q "^https\?://"; then
+      echo "$NGROK_LOGTO_DOMAIN"
+    else
+      echo "https://$NGROK_LOGTO_DOMAIN"
+    fi
+    return
+  fi
+  
+  # Fallback to localhost (RFC 8252 compliant)
+  echo "http://127.0.0.1:3001"
+}
+
+# REMOVED: systems table endpoint update (does nothing)
+# Logto uses ENDPOINT env var for ALL operations (internal routing AND OAuth callbacks)
+# The systems table stores OIDC crypto keys (privateKeys, cookieKeys), not endpoint configuration
+# Custom domain will be registered via Admin API after Logto starts (see reset-and-provision.ts)
+configure_logto_endpoint() {
+  echo "  → Deriving public Logto URL from canonical variables..."
+  
+  PUBLIC_LOGTO_URL=$(derive_public_logto_url)
+  export PUBLIC_LOGTO_URL
+  
+  echo "  → Public URL (for OAuth redirects): $PUBLIC_LOGTO_URL"
+  echo "  → ENDPOINT (for Logto internal routing): http://localhost:3001 (local, set in docker-compose.yml)"
+  echo "  → Admin API: $LOGTO_ADMIN_INTERNAL_URL (internal, never uses ngrok)"
+  
+  echo "  ℹ️  Custom domain will be registered via Admin API after Logto starts"
+  echo "  ℹ️  This allows OAuth callbacks to use ngrok URL while ENDPOINT stays localhost"
+  
+  echo "  ✅ Logto endpoint configuration:"
+  echo "     - Internal routing (ENDPOINT): http://localhost:3001 (admin console)"
+  echo "     - OAuth redirects: Will use custom domain (registered via Admin API)"
+}
+
+# Configure Bluesky connector (AT Protocol)
+configure_bluesky_connector() {
+  BLUESKY_CLIENT_METADATA_URI=${BLUESKY_CLIENT_METADATA_URI:-}
+  BLUESKY_CLIENT_ID=${BLUESKY_CLIENT_ID:-}
+  BLUESKY_JWKS_URI=${BLUESKY_JWKS_URI:-}
+  BLUESKY_SCOPE=${BLUESKY_SCOPE:-"atproto transition:generic"}
+
+  # Attempt to read from Vault if available
+  if command -v get_from_vault >/dev/null 2>&1; then
+    BLUESKY_CLIENT_METADATA_URI=${BLUESKY_CLIENT_METADATA_URI:-$(get_from_vault "BLUESKY_CLIENT_METADATA_URI")}
+    BLUESKY_CLIENT_ID=${BLUESKY_CLIENT_ID:-$(get_from_vault "BLUESKY_CLIENT_ID")}
+    BLUESKY_JWKS_URI=${BLUESKY_JWKS_URI:-$(get_from_vault "BLUESKY_JWKS_URI")}
+    BLUESKY_SCOPE=${BLUESKY_SCOPE:-$(get_from_vault "BLUESKY_SCOPE")}
+  fi
+
+  if [ -z "$BLUESKY_CLIENT_METADATA_URI" ] || [ -z "$BLUESKY_CLIENT_ID" ] || [ -z "$BLUESKY_JWKS_URI" ]; then
+    echo "  ⚠️  Bluesky connector skipped (BLUESKY_CLIENT_METADATA_URI / BLUESKY_CLIENT_ID / BLUESKY_JWKS_URI not set)"
+    return 0
+  fi
+
+  # Get assertion API key - fall back to system admin API key from Vault
+  BLUESKY_ASSERTION_API_KEY=${BLUESKY_ASSERTION_API_KEY:-}
+  if [ -z "$BLUESKY_ASSERTION_API_KEY" ] && command -v get_from_vault >/dev/null 2>&1; then
+    echo "  → BLUESKY_ASSERTION_API_KEY not set, fetching SYSTEM_ADMIN_API_KEY from Vault..."
+    BLUESKY_ASSERTION_API_KEY=$(get_from_vault "SYSTEM_ADMIN_API_KEY")
+    if [ -n "$BLUESKY_ASSERTION_API_KEY" ]; then
+      echo "  ✅ Using SYSTEM_ADMIN_API_KEY for Bluesky assertion endpoint"
+    else
+      echo "  ⚠️  No API key available for Bluesky assertion endpoint"
+      echo "  ⚠️  Connector will be created but PAR may fail"
+    fi
+  fi
+
+  # Construct assertion endpoint
+  BLUESKY_ASSERTION_ENDPOINT=${BLUESKY_ASSERTION_ENDPOINT:-}
+  if [ -z "$BLUESKY_ASSERTION_ENDPOINT" ] && [ -n "$OVE_PUBLIC_ENDPOINT" ]; then
+    BLUESKY_ASSERTION_ENDPOINT="${OVE_PUBLIC_ENDPOINT}/api/v1/bluesky/client-assertion"
+  fi
+
+  echo "  → Configuring Bluesky connector..."
+  local connectors
+  connectors=$(logto_api GET "/connectors" 2>/dev/null || echo "[]")
+  local existing_id
+  existing_id=$(echo "$connectors" | jq -r '.[] | select(.connectorId == "bluesky-web") | .id' | head -n1)
+
+  # Build config object with optional assertion endpoint
+  local config_json
+  config_json=$(jq -n \
+    --arg metadata "$BLUESKY_CLIENT_METADATA_URI" \
+    --arg cid "$BLUESKY_CLIENT_ID" \
+    --arg jwks "$BLUESKY_JWKS_URI" \
+    --arg scope "$BLUESKY_SCOPE" \
+    '{ clientMetadataUri: $metadata, clientId: $cid, jwksUri: $jwks, scope: $scope, tokenEndpointAuthMethod: "private_key_jwt" }')
+  
+  # Add assertion endpoint and API key if available
+  if [ -n "$BLUESKY_ASSERTION_ENDPOINT" ] && [ -n "$BLUESKY_ASSERTION_API_KEY" ]; then
+    config_json=$(echo "$config_json" | jq --arg endpoint "$BLUESKY_ASSERTION_ENDPOINT" --arg key "$BLUESKY_ASSERTION_API_KEY" '. + { assertionEndpoint: $endpoint, assertionApiKey: $key }')
+  fi
+
+  local payload
+  payload=$(jq -n --argjson config "$config_json" '{ connectorId: "bluesky-web", config: $config }')
+
+  if [ -n "$existing_id" ] && [ "$existing_id" != "null" ]; then
+    logto_api PATCH "/connectors/$existing_id" "$payload" >/dev/null 2>&1 && \
+      echo "  ✅ Bluesky connector updated (ID: $existing_id)" || \
+      echo "  ⚠️  Failed to update Bluesky connector"
+  else
+    logto_api POST "/connectors" "$payload" >/dev/null 2>&1 && \
+      echo "  ✅ Bluesky connector created" || \
+      echo "  ⚠️  Failed to create Bluesky connector"
+  fi
+}
+
 echo "🔧 Auto-configuring Logto..."
 echo ""
 echo "╔══════════════════════════════════════════════════════════════╗"
@@ -67,6 +196,9 @@ main() {
   fi
   
   export ACCESS_TOKEN
+  
+  # Configure Logto endpoint (before URLs so redirect URIs use correct endpoint)
+  configure_logto_endpoint
   
   # Configure URLs
   configure_urls
@@ -324,6 +456,7 @@ main() {
   
   # Configure connectors and sign-in experience
   configure_email_connector
+  configure_bluesky_connector
   configure_sign_in_experience
   configure_user_profile_fields
   configure_account_center

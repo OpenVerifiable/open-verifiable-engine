@@ -1,3 +1,4 @@
+// @ts-nocheck
 /**
  * Tests for server-cloud configuration module
  */
@@ -10,7 +11,7 @@ import {
   isVaultAvailable,
   ConfigKeys,
 } from '../config.js';
-import * as vaultConfig from '@ove/vault-config';
+import * as vaultConfig from '@ove/hashicorp-vault';
 
 // Mock the vault-config module
 const mockManager = {
@@ -21,7 +22,7 @@ const mockManager = {
   getSource: vi.fn(),
 };
 
-vi.mock('@ove/vault-config', () => {
+vi.mock('@ove/hashicorp-vault', () => {
   return {
     initializeVaultConfig: vi.fn(() => Promise.resolve(mockManager)),
     getVaultConfigManager: vi.fn(() => mockManager),

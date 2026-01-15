@@ -80,7 +80,8 @@ function validateManifest(imagePath: string) {
       actions: actions ? actions.substring(0, 200) + '...' : null,
     };
   } catch (error: unknown) {
-    throw new Error(`c2patool validation failed: ${error.message}`);
+    const message = error instanceof Error ? error.message : String(error);
+    throw new Error(`c2patool validation failed: ${message}`);
   }
 }
 
@@ -112,7 +113,8 @@ describe('Re-sign TAY06399.jpg with watermark', () => {
       console.log(`   Size: ${originalImageBuffer.length} bytes\n`);
     } catch (error: unknown) {
       console.error(`❌ Failed to load original image: ${originalImagePath}`);
-      console.error(`   Error: ${error.message}`);
+      const message = error instanceof Error ? error.message : String(error);
+      console.error(`   Error: ${message}`);
       throw error;
     }
 

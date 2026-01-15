@@ -25,7 +25,9 @@ const COMPOSE_DIR = join(process.cwd());
  * - ove init should have completed successfully
  * - Services: studio, studio-node, postgres, vault
  */
-describe('API Key Runtime E2E Tests (Real Services)', () => {
+const describeE2E = process.env.RUN_DEV_CLUSTER_E2E === 'true' ? describe : describe.skip;
+
+describeE2E('API Key Runtime E2E Tests (Real Services)', () => {
   let docker: DockerUtils;
   let vault: VaultClient;
   let servicesHealthy: boolean = false;

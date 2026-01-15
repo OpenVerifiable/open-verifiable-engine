@@ -88,7 +88,7 @@ WALLET_PASSPHRASE=env_passphrase123`;
         credentials: []
       }));
       vi.mocked(writeFile).mockResolvedValue();
-      vi.mocked(mkdir).mockResolvedValue();
+      vi.mocked(mkdir).mockResolvedValue(undefined);
       
       // Should not prompt for username/password since they're in .env
       await expect(loginCommand()).resolves.not.toThrow();
@@ -126,7 +126,7 @@ WALLET_PASSPHRASE=env_passphrase123`;
         credentials: []
       }));
       vi.mocked(writeFile).mockResolvedValue();
-      vi.mocked(mkdir).mockResolvedValue();
+      vi.mocked(mkdir).mockResolvedValue(undefined);
       
       await expect(loginCommand()).resolves.not.toThrow();
       
@@ -291,7 +291,7 @@ TELEGRAM_ORIGIN=http://localhost:5173`;
         credentials: []
       }));
       vi.mocked(writeFile).mockResolvedValue();
-      vi.mocked(mkdir).mockResolvedValue();
+      vi.mocked(mkdir).mockResolvedValue(undefined);
       
       await expect(loginCommand()).resolves.not.toThrow();
       
@@ -329,7 +329,7 @@ TELEGRAM_ORIGIN=http://localhost:5173`;
         credentials: []
       }));
       vi.mocked(writeFile).mockResolvedValue();
-      vi.mocked(mkdir).mockResolvedValue();
+      vi.mocked(mkdir).mockResolvedValue(undefined);
       
       await expect(loginCommand()).resolves.not.toThrow();
       
@@ -360,7 +360,7 @@ TELEGRAM_ORIGIN=http://localhost:5173`;
         credentials: []
       }));
       vi.mocked(writeFile).mockResolvedValue();
-      vi.mocked(mkdir).mockResolvedValue();
+      vi.mocked(mkdir).mockResolvedValue(undefined);
       
       await expect(loginCommand()).resolves.not.toThrow();
       
@@ -396,7 +396,7 @@ LOGTO_PASSWORD=custom_pass`;
         credentials: []
       }));
       vi.mocked(writeFile).mockResolvedValue();
-      vi.mocked(mkdir).mockResolvedValue();
+      vi.mocked(mkdir).mockResolvedValue(undefined);
       
       await expect(loginCommand()).resolves.not.toThrow();
       

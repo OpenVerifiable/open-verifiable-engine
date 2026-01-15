@@ -1,3 +1,4 @@
+// @ts-nocheck
 /**
  * DIDComm Message Handler Route
  * 

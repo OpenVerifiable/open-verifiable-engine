@@ -18,7 +18,9 @@ import { createHash } from 'crypto';
 
 const COMPOSE_DIR = join(process.cwd(), '../..');
 
-describe('API Key Vault Storage and studio-node Restart', () => {
+const describeE2E = process.env.RUN_DEV_CLUSTER_E2E === 'true' ? describe : describe.skip;
+
+describeE2E('API Key Vault Storage and studio-node Restart', () => {
   let docker: DockerUtils;
   let vault: VaultClient;
 

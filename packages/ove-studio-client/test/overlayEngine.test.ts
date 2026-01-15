@@ -398,7 +398,9 @@ describe('OCAOverlayEngine', () => {
       const result = engine.applyOverlays(schemaWithoutIdField, mockOCABundle, defaultContext);
 
       expect(result).toBeDefined();
-      expect(result.transformedSchema).toEqual(schemaWithoutId);
+      // The transformed schema should match the input (without $id)
+      // The function preserves the input schema structure
+      expect(result.transformedSchema).toEqual(schemaWithoutIdField);
     });
 
     it('should deduplicate hidden and required fields', () => {

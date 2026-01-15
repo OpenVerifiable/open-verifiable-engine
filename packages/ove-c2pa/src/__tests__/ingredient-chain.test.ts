@@ -75,7 +75,8 @@ function validateManifestWithC2patool(imagePath: string): {
       hasIngredientMismatch,
     };
   } catch (error: unknown) {
-    throw new Error(`c2patool validation failed: ${error.message}`);
+    const message = error instanceof Error ? error.message : String(error);
+    throw new Error(`c2patool validation failed: ${message}`);
   }
 }
 

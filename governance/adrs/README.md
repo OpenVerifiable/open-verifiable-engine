@@ -51,7 +51,7 @@ An Architecture Decision Record captures an important architectural decision mad
 ### Risk & Flags (033)
 - [ADR-033: Flag URI Registry & Translation](033-flag-did-registry-translation.md) - Decentralized flag definitions
 
-### Integration & Services (034-041)
+### Integration & Services (034-043)
 - [ADR-034: DIDComm Agent Architecture](034-didcomm-agent-architecture.md) - Credo integration for DIDComm
 - [ADR-035: Logto Integration & Unified Auth](035-logto-integration-unified-auth.md) - Authentication strategy
 - [ADR-036: Presigned Upload Architecture](036-presigned-upload-architecture.md) - Direct S3 uploads
@@ -60,6 +60,8 @@ An Architecture Decision Record captures an important architectural decision mad
 - [ADR-039: Background Jobs Architecture](039-background-jobs-architecture.md) - Async job processing
 - [ADR-040: Content Registration Service](040-content-registration-service.md) - Content indexing & querying
 - [ADR-041: Risk Registry Integration](041-risk-registry-integration.md) - External flag registry integration
+- [ADR-042: Bluesky/AT Protocol OAuth Integration](042-bluesky-atproto-oauth-integration.md) - Bluesky social login with PAR/PKCE/DPoP
+- [ADR-043: Bluesky Connector API Key Auto-Configuration](043-bluesky-connector-api-key-auto-config.md) - Automatic API key configuration
 
 ## ADR Template
 
@@ -128,6 +130,6 @@ When making significant architectural decisions:
 
 ---
 
-**Last Updated**: 2025-01-14  
-**Total ADRs**: 41
+**Last Updated**: 2025-01-15  
+**Total ADRs**: 43
 

@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { FastifyError, FastifyRequest, FastifyReply } from 'fastify';
 import { errorHandler, type ErrorResponse } from '../errorHandler.js';

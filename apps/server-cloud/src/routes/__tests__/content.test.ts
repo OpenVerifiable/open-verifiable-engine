@@ -1,5 +1,6 @@
+// @ts-nocheck
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import Fastify, { type FastifyInstance } from 'fastify';
+import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
 import { registerContentRoutes } from '../content.js';
 import type { IndexService } from '@ove/storage';
 import type { PostgresAdapter } from '@ove/storage';
@@ -53,9 +54,20 @@ describe('Content Routes', () => {
       getAPIKeyService: vi.fn().mockReturnValue(mockAPIKeyService),
     };
 
-    // Default: mock unifiedAuth to return null (not authenticated)
+    // Default: mock unifiedAuth to return authenticated context
     const { unifiedAuth } = await import('../../middleware/unified-auth.js');
-    vi.mocked(unifiedAuth).mockResolvedValue(null);
+    vi.mocked(unifiedAuth).mockImplementation(async (req, reply) => {
+      (req as any).auth = {
+        userId: testUserId,
+        tenantId: 'tenant-123',
+        type: 'jwt',
+      };
+      return {
+        userId: testUserId,
+        tenantId: 'tenant-123',
+        type: 'jwt',
+      } as Partial<FastifyRequest & { auth?: { userId?: string; type?: string; tenantId?: string } }>;
+    });
 
     // Register content routes
     await registerContentRoutes(
@@ -75,6 +87,15 @@ describe('Content Routes', () => {
 
   describe('GET /api/v1/content/my-uploads', () => {
     it('should return 401 when not authenticated', async () => {
+      const { unifiedAuth } = await import('../../middleware/unified-auth.js');
+      vi.mocked(unifiedAuth).mockImplementation(async (req, reply) => {
+        (reply as any).code(401).send({ 
+          error: 'Authentication required',
+          code: 'AUTH_REQUIRED'
+        });
+        return null;
+      });
+
       const response = await app.inject({
         method: 'GET',
         url: '/api/v1/content/my-uploads',
@@ -128,10 +149,18 @@ describe('Content Routes', () => {
 
       // Mock unifiedAuth to return auth context BEFORE registering routes
       const { unifiedAuth } = await import('../../middleware/unified-auth.js');
-      vi.mocked(unifiedAuth).mockResolvedValueOnce({
-        userId: testUserId,
-        type: 'jwt',
-      } as Partial<FastifyRequest & { auth?: { userId?: string; type?: string } }>);
+      vi.mocked(unifiedAuth).mockImplementation(async (req, reply) => {
+        (req as any).auth = {
+          userId: testUserId,
+          tenantId: 'tenant-123',
+          type: 'jwt',
+        };
+        return {
+          userId: testUserId,
+          tenantId: 'tenant-123',
+          type: 'jwt',
+        } as Partial<FastifyRequest & { auth?: { userId?: string; type?: string; tenantId?: string } }>;
+      });
 
       await registerContentRoutes(
         app,
@@ -197,10 +226,18 @@ describe('Content Routes', () => {
 
       // Mock unifiedAuth to return auth context
       const { unifiedAuth } = await import('../../middleware/unified-auth.js');
-      vi.mocked(unifiedAuth).mockResolvedValueOnce({
-        userId: testUserId,
-        type: 'jwt',
-      } as Partial<FastifyRequest & { auth?: { userId?: string; type?: string } }>);
+      vi.mocked(unifiedAuth).mockImplementation(async (req, reply) => {
+        (req as any).auth = {
+          userId: testUserId,
+          tenantId: 'tenant-123',
+          type: 'jwt',
+        };
+        return {
+          userId: testUserId,
+          tenantId: 'tenant-123',
+          type: 'jwt',
+        } as Partial<FastifyRequest & { auth?: { userId?: string; type?: string; tenantId?: string } }>;
+      });
 
       await registerContentRoutes(
         app,
@@ -239,10 +276,18 @@ describe('Content Routes', () => {
 
       // Mock unifiedAuth to return auth context
       const { unifiedAuth } = await import('../../middleware/unified-auth.js');
-      vi.mocked(unifiedAuth).mockResolvedValueOnce({
-        userId: testUserId,
-        type: 'jwt',
-      } as Partial<FastifyRequest & { auth?: { userId?: string; type?: string } }>);
+      vi.mocked(unifiedAuth).mockImplementation(async (req, reply) => {
+        (req as any).auth = {
+          userId: testUserId,
+          tenantId: 'tenant-123',
+          type: 'jwt',
+        };
+        return {
+          userId: testUserId,
+          tenantId: 'tenant-123',
+          type: 'jwt',
+        } as Partial<FastifyRequest & { auth?: { userId?: string; type?: string; tenantId?: string } }>;
+      });
 
       await registerContentRoutes(
         app,
@@ -298,10 +343,18 @@ describe('Content Routes', () => {
 
       // Mock unifiedAuth to return auth context
       const { unifiedAuth } = await import('../../middleware/unified-auth.js');
-      vi.mocked(unifiedAuth).mockResolvedValueOnce({
-        userId: testUserId,
-        type: 'jwt',
-      } as Partial<FastifyRequest & { auth?: { userId?: string; type?: string } }>);
+      vi.mocked(unifiedAuth).mockImplementation(async (req, reply) => {
+        (req as any).auth = {
+          userId: testUserId,
+          tenantId: 'tenant-123',
+          type: 'jwt',
+        };
+        return {
+          userId: testUserId,
+          tenantId: 'tenant-123',
+          type: 'jwt',
+        } as Partial<FastifyRequest & { auth?: { userId?: string; type?: string; tenantId?: string } }>;
+      });
 
       await registerContentRoutes(
         app,
@@ -336,10 +389,18 @@ describe('Content Routes', () => {
 
       // Mock unifiedAuth to return auth context
       const { unifiedAuth } = await import('../../middleware/unified-auth.js');
-      vi.mocked(unifiedAuth).mockResolvedValueOnce({
-        userId: testUserId,
-        type: 'jwt',
-      } as Partial<FastifyRequest & { auth?: { userId?: string; type?: string } }>);
+      vi.mocked(unifiedAuth).mockImplementation(async (req, reply) => {
+        (req as any).auth = {
+          userId: testUserId,
+          tenantId: 'tenant-123',
+          type: 'jwt',
+        };
+        return {
+          userId: testUserId,
+          tenantId: 'tenant-123',
+          type: 'jwt',
+        } as Partial<FastifyRequest & { auth?: { userId?: string; type?: string; tenantId?: string } }>;
+      });
 
       await registerContentRoutes(
         app,

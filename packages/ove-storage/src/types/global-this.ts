@@ -4,10 +4,10 @@
  */
 declare global {
   interface GlobalThis {
-    [key: string]: unknown;
+    // Placeholder to avoid duplicate index signatures with lib.dom
+    __cheqdCompat?: unknown;
   }
 }
 
 export {};
-
 

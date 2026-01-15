@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { registerTenantRoutes } from '../tenants.js';
@@ -36,12 +37,11 @@ describe('Tenant Routes', () => {
     };
 
     process.env.LOGTO_ISSUER = 'http://localhost:3001';
-
-    await app.ready();
   });
 
   afterEach(async () => {
     await app.close();
+    vi.restoreAllMocks();
     vi.clearAllMocks();
     delete process.env.LOGTO_ISSUER;
   });
@@ -52,6 +52,7 @@ describe('Tenant Routes', () => {
       vi.mocked(unifiedAuth).mockResolvedValueOnce(null);
 
       await registerTenantRoutes(app, mockDbAdapter as PostgresAdapter);
+      await app.ready();
 
       const response = await app.inject({
         method: 'POST',
@@ -82,6 +83,7 @@ describe('Tenant Routes', () => {
       vi.mocked(tenantService.createTenant).mockResolvedValueOnce(mockTenant as never);
 
       await registerTenantRoutes(app, mockDbAdapter as PostgresAdapter);
+      await app.ready();
 
       const response = await app.inject({
         method: 'POST',
@@ -109,6 +111,7 @@ describe('Tenant Routes', () => {
       vi.mocked(tenantService.createTenant).mockRejectedValueOnce(new Error('unique constraint violation'));
 
       await registerTenantRoutes(app, mockDbAdapter as PostgresAdapter);
+      await app.ready();
 
       const response = await app.inject({
         method: 'POST',
@@ -163,4 +166,8 @@ describe('Tenant Routes', () => {
     });
   });
 });
+
+
+
+
 

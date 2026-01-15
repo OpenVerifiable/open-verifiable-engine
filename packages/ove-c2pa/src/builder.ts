@@ -139,7 +139,7 @@ export class ManifestBuilderFactory {
 
     if (options.trainingMining) {
       const trainingMiningPayload = buildTrainingMiningAssertion(options.trainingMining);
-      builder.addAssertion('cawg.training-mining', trainingMiningPayload, 'Json');
+      addJsonAssertion(builder, 'cawg.training-mining', trainingMiningPayload);
     }
 
     if (options.identityAssertion) {

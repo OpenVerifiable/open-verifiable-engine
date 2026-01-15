@@ -194,6 +194,306 @@ export async function configureEmailConnector(apiClient: LogtoApiClient): Promis
 }
 
 /**
+ * Configure Bluesky (AT Protocol) connector if configuration is provided.
+ * Expects BLUESKY_CLIENT_METADATA_URI, BLUESKY_CLIENT_ID, BLUESKY_JWKS_URI env or Vault.
+ * Requires private_key_jwt for confidential client security.
+ * Automatically uses SYSTEM_ADMIN_API_KEY from Vault if BLUESKY_ASSERTION_API_KEY is not set.
+ * 
+ * If connector already exists, preserves existing config and only updates assertion endpoint/key.
+ */
+export async function configureBlueskyConnector(
+  apiClient: LogtoApiClient,
+  vault?: { get: (path: string, key?: string) => Promise<string | null> }
+): Promise<void> {
+  console.error('Configuring Bluesky AT Protocol connector...');
+
+  // Query existing connector first
+  const connectors = (await apiClient.get<Connector[]>('/connectors')) || [];
+  const existing = connectors.find((c) => c.connectorId === 'bluesky-web');
+
+  // If connector exists, use its existing config as base
+  let config: Record<string, unknown>;
+  if (existing?.config) {
+    // Reconfiguration: preserve existing config
+    config = { ...existing.config };
+    console.error('  → Found existing Bluesky connector, preserving configuration...');
+  } else {
+    // Initial configuration: read from environment variables
+  const clientMetadataUri = process.env.BLUESKY_CLIENT_METADATA_URI;
+  const clientId = process.env.BLUESKY_CLIENT_ID;
+  const jwksUri = process.env.BLUESKY_JWKS_URI;
+  const scope = process.env.BLUESKY_SCOPE || 'atproto transition:generic';
+
+  if (!clientMetadataUri || !clientId || !jwksUri) {
+    console.error('  ⚠️  Bluesky credentials not provided, skipping');
+    console.error('  💡 Required: BLUESKY_CLIENT_METADATA_URI, BLUESKY_CLIENT_ID, BLUESKY_JWKS_URI');
+    return;
+  }
+
+    config = { 
+    clientMetadataUri, 
+    clientId, 
+    jwksUri, 
+    scope,
+    tokenEndpointAuthMethod: 'private_key_jwt' as const,
+  };
+  }
+
+  // Ensure tokenEndpointAuthMethod is set
+  if (!config.tokenEndpointAuthMethod) {
+    config.tokenEndpointAuthMethod = 'private_key_jwt';
+  }
+
+  // Get assertion API key - fall back to system admin API key from Vault
+  let assertionApiKey: string | undefined = process.env.BLUESKY_ASSERTION_API_KEY;
+  
+  if (!assertionApiKey && vault) {
+    console.error('  → BLUESKY_ASSERTION_API_KEY not set, fetching SYSTEM_ADMIN_API_KEY from Vault...');
+    const vaultApiKey = await vault.get('ove/config', 'SYSTEM_ADMIN_API_KEY');
+    assertionApiKey = vaultApiKey || undefined;
+    
+    if (assertionApiKey) {
+      console.error('  ✅ Using SYSTEM_ADMIN_API_KEY for Bluesky assertion endpoint');
+    } else {
+      console.error('  ⚠️  No API key available for Bluesky assertion endpoint');
+      console.error('  ⚠️  Connector will be created/updated but PAR may fail');
+      // Continue without API key - connector can still be created, just without assertion endpoint
+    }
+  }
+
+  // Construct assertion endpoint from existing config or environment
+  let assertionEndpoint = process.env.BLUESKY_ASSERTION_ENDPOINT;
+  if (!assertionEndpoint) {
+    // Try to get from existing config
+    assertionEndpoint = config.assertionEndpoint as string | undefined;
+    
+    // If still not set, construct from OVE_PUBLIC_ENDPOINT or clientMetadataUri
+    if (!assertionEndpoint) {
+      const publicEndpoint = process.env.OVE_PUBLIC_ENDPOINT;
+      if (publicEndpoint) {
+        assertionEndpoint = `${publicEndpoint}/api/v1/bluesky/client-assertion`;
+      } else if (config.clientMetadataUri) {
+        // Extract base URL from clientMetadataUri
+        try {
+          const url = new URL(config.clientMetadataUri as string);
+          assertionEndpoint = `${url.origin}/api/v1/bluesky/client-assertion`;
+        } catch {
+          // Invalid URL, skip
+        }
+      }
+    }
+  }
+  
+  // Add/update server endpoints for client assertion (if available)
+  if (assertionEndpoint && assertionApiKey) {
+    config.assertionEndpoint = assertionEndpoint;
+    config.assertionApiKey = assertionApiKey;
+    console.error(`  ✅ Assertion endpoint configured: ${assertionEndpoint}`);
+  } else {
+    console.error('  ⚠️  Cannot configure assertion endpoint (missing endpoint or API key)');
+    // Continue without assertion endpoint - connector can still be created/updated
+    // but PAR will fail unless privateKeyJwk is provided in config
+  }
+  
+  // Update state endpoint if provided
+  const stateEndpoint = process.env.BLUESKY_STATE_ENDPOINT;
+  if (stateEndpoint && assertionApiKey) {
+    config.stateEndpoint = stateEndpoint;
+    config.stateApiKey = assertionApiKey;
+  }
+
+  if (existing?.id) {
+    console.error(`  ✅ Bluesky connector exists (ID: ${existing.id}), updating...`);
+    await apiClient.patch(`/connectors/${existing.id}`, { config });
+    console.error('  ✅ Bluesky connector updated with assertion API key');
+  } else {
+    console.error('  → Creating Bluesky connector...');
+    await apiClient.post('/connectors', {
+      connectorId: 'bluesky-web',
+      config,
+    });
+    console.error('  ✅ Bluesky connector created with private_key_jwt');
+  }
+}
+
+/**
+ * Test Bluesky connector by running unit and integration tests
+ * Non-blocking: logs warnings but doesn't fail provisioning
+ */
+export async function testBlueskyConnector(
+  connectorPath: string,
+  vault: { get: (path: string, key?: string) => Promise<string | null> }
+): Promise<void> {
+  const shouldTest = process.env.TEST_CONNECTORS !== 'false';
+  if (!shouldTest) {
+    console.error('  ⏭️  Connector testing disabled (TEST_CONNECTORS=false)');
+    return;
+  }
+
+  const { existsSync } = await import('fs');
+  if (!existsSync(connectorPath)) {
+    console.error('  ⚠️  Bluesky connector package not found, skipping tests');
+    console.error(`  💡 Expected at: ${connectorPath}`);
+    return;
+  }
+
+  try {
+    const { execa } = await import('execa');
+    
+    // Run unit tests (no real account needed)
+    console.error('  → Running unit tests...');
+    try {
+      const unitTestResult = await execa('npm', ['run', 'test:unit'], {
+        cwd: connectorPath,
+        timeout: 60000, // 60 second timeout
+        reject: false,
+      });
+      
+      if (unitTestResult.exitCode === 0) {
+        console.error('  ✅ Unit tests passed');
+      } else {
+        console.error('  ⚠️  Unit tests failed (non-blocking)');
+        console.error(`  💡 Test output: ${unitTestResult.stdout.substring(0, 200)}...`);
+      }
+    } catch (error) {
+      console.error('  ⚠️  Unit tests failed to run (non-blocking)');
+      console.error(`  💡 Error: ${error instanceof Error ? error.message : String(error)}`);
+    }
+
+    // Run integration tests if test account configured
+    const testHandle = process.env.TEST_BLUESKY_HANDLE;
+    if (testHandle) {
+      console.error('  → Running integration tests with real account...');
+      try {
+        const integrationTestResult = await execa('npm', ['run', 'test:integration'], {
+          cwd: connectorPath,
+          timeout: 120000, // 120 second timeout for real network requests
+          reject: false,
+        });
+        
+        if (integrationTestResult.exitCode === 0) {
+          console.error('  ✅ Integration tests passed');
+        } else {
+          console.error('  ⚠️  Integration tests failed (non-blocking)');
+          console.error(`  💡 Test output: ${integrationTestResult.stdout.substring(0, 200)}...`);
+        }
+      } catch (error) {
+        console.error('  ⚠️  Integration tests failed to run (non-blocking)');
+        console.error(`  💡 Error: ${error instanceof Error ? error.message : String(error)}`);
+      }
+    } else {
+      console.error('  ℹ️  Integration tests skipped (TEST_BLUESKY_HANDLE not set)');
+    }
+  } catch (error) {
+    console.error('  ⚠️  Failed to run connector tests (non-blocking)');
+    console.error(`  💡 Error: ${error instanceof Error ? error.message : String(error)}`);
+  }
+}
+
+/**
+ * Verify Bluesky endpoints are accessible and properly configured
+ * Checks client metadata, JWKS, protected endpoints, and Vault keys
+ */
+export async function verifyBlueskyEndpoints(
+  publicEndpoint: string,
+  vault: { get: (path: string, key?: string) => Promise<string | null> }
+): Promise<boolean> {
+  const shouldVerify = process.env.VERIFY_BLUESKY_ENDPOINTS !== 'false';
+  if (!shouldVerify) {
+    console.error('  ⏭️  Endpoint verification disabled (VERIFY_BLUESKY_ENDPOINTS=false)');
+    return true;
+  }
+
+  console.error('  → Verifying Bluesky endpoints...');
+  let allPassed = true;
+
+  // Check client metadata endpoint
+  try {
+    const metadataUrl = `${publicEndpoint}/.well-known/oauth-client-metadata.json`;
+    const metadataResponse = await fetch(metadataUrl);
+    if (!metadataResponse.ok) {
+      console.error(`  ❌ Client metadata endpoint not accessible: ${metadataUrl}`);
+      allPassed = false;
+    } else {
+      const metadata = (await metadataResponse.json()) as Record<string, unknown>;
+      if (!metadata.client_id || !metadata.jwks_uri) {
+        console.error('  ❌ Client metadata missing required fields');
+        allPassed = false;
+      } else {
+        console.error('  ✅ Client metadata endpoint accessible');
+      }
+    }
+  } catch (error) {
+    console.error(`  ❌ Cannot reach client metadata endpoint: ${error instanceof Error ? error.message : String(error)}`);
+    allPassed = false;
+  }
+
+  // Check JWKS endpoint
+  try {
+    const jwksUrl = `${publicEndpoint}/.well-known/jwks.json`;
+    const jwksResponse = await fetch(jwksUrl);
+    if (!jwksResponse.ok) {
+      console.error(`  ❌ JWKS endpoint not accessible: ${jwksUrl}`);
+      allPassed = false;
+    } else {
+      const jwks = (await jwksResponse.json()) as { keys?: unknown[] };
+      if (!jwks.keys || !Array.isArray(jwks.keys) || jwks.keys.length === 0) {
+        console.error('  ❌ JWKS missing keys array');
+        allPassed = false;
+      } else {
+        console.error('  ✅ JWKS endpoint accessible');
+      }
+    }
+  } catch (error) {
+    console.error(`  ❌ Cannot reach JWKS endpoint: ${error instanceof Error ? error.message : String(error)}`);
+    allPassed = false;
+  }
+
+  // Check protected endpoints (should return 401 without API key)
+  try {
+    const assertionUrl = `${publicEndpoint}/api/v1/bluesky/client-assertion`;
+    const assertionResponse = await fetch(assertionUrl, { method: 'POST' });
+    if (assertionResponse.status !== 401 && assertionResponse.status !== 403) {
+      console.error(`  ⚠️  Client assertion endpoint may not be protected (status: ${assertionResponse.status})`);
+    } else {
+      console.error('  ✅ Client assertion endpoint is protected');
+    }
+  } catch (error) {
+    console.error(`  ⚠️  Cannot verify client assertion endpoint: ${error instanceof Error ? error.message : String(error)}`);
+  }
+
+  try {
+    const stateUrl = `${publicEndpoint}/api/v1/bluesky/state`;
+    const stateResponse = await fetch(stateUrl, { method: 'POST' });
+    if (stateResponse.status !== 401 && stateResponse.status !== 403) {
+      console.error(`  ⚠️  State endpoint may not be protected (status: ${stateResponse.status})`);
+    } else {
+      console.error('  ✅ State endpoint is protected');
+    }
+  } catch (error) {
+    console.error(`  ⚠️  Cannot verify state endpoint: ${error instanceof Error ? error.message : String(error)}`);
+  }
+
+  // Check client keys in Vault
+  try {
+    const publicKey = await vault.get('ove/config/bluesky/client', 'public_key');
+    const privateKey = await vault.get('ove/config/bluesky/client', 'private_key');
+    const kid = await vault.get('ove/config/bluesky/client', 'kid');
+
+    if (!publicKey || !privateKey || !kid) {
+      console.error('  ⚠️  Client keys not found in Vault (will be auto-generated on first use)');
+      console.error('  💡 Keys will be created when server starts');
+    } else {
+      console.error('  ✅ Client keys found in Vault');
+    }
+  } catch (error) {
+    console.error(`  ⚠️  Cannot check Vault keys: ${error instanceof Error ? error.message : String(error)}`);
+  }
+
+  return allPassed;
+}
+
+/**
  * Configure sign-in experience: Disable passwords, enable passkeys, require MFA
  * Replaces configure_sign_in_experience from logto-connectors-lib.sh
  */

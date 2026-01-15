@@ -1,5 +1,5 @@
 {
-  "name": "@ove/vault-config",
+  "name": "@ove/hashicorp-vault",
   "version": "0.0.1",
   "type": "module",
   "main": "dist/index.js",

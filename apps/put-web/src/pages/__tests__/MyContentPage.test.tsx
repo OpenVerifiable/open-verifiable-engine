@@ -5,6 +5,7 @@ import { ThemeProvider, createTheme } from '@mui/material/styles';
 import { MyContentPage } from '../MyContentPage';
 import * as logtoReact from '@logto/react';
 import * as useDIDCommHook from '../../hooks/useDIDComm';
+import type { UseLogtoReturn } from '@logto/react';
 
 // Mock @logto/react
 vi.mock('@logto/react', () => ({
@@ -40,6 +41,7 @@ const renderWithProviders = (component: React.ReactElement) => {
 
 describe('MyContentPage', () => {
   const mockSignIn = vi.fn();
+  const mockGetAccessToken = vi.fn().mockResolvedValue(null);
   const mockListMyContent = vi.fn();
   const mockDidcommClient = {
     listMyContent: mockListMyContent,
@@ -67,7 +69,7 @@ describe('MyContentPage', () => {
         getIdTokenClaims: vi.fn(),
         isLoading: false,
         error: undefined,
-      } as Partial<typeof useLogto>);
+      } as Partial<UseLogtoReturn>);
 
       renderWithProviders(<MyContentPage />);
 
@@ -85,7 +87,7 @@ describe('MyContentPage', () => {
         getIdTokenClaims: vi.fn(),
         isLoading: false,
         error: undefined,
-      } as Partial<typeof useLogto>);
+      } as Partial<UseLogtoReturn>);
 
       renderWithProviders(<MyContentPage />);
 
@@ -106,7 +108,7 @@ describe('MyContentPage', () => {
         getIdTokenClaims: vi.fn(),
         isLoading: false,
         error: undefined,
-      } as Partial<typeof useLogto>);
+      } as Partial<UseLogtoReturn>);
     });
 
     it('should show loading state while DIDComm initializes', () => {

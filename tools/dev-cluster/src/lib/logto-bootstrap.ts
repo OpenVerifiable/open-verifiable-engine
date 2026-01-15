@@ -16,37 +16,34 @@ DO $$
 DECLARE
   role_id text;
 BEGIN
-  -- Get the management API role ID for default tenant
+  -- Always create bootstrapper app if it doesn't exist.
+  -- (Role assignment is best-effort; role names can vary across Logto versions.)
+  INSERT INTO applications (tenant_id, id, name, secret, type, oidc_client_metadata, custom_client_metadata, custom_data, is_third_party)
+  VALUES (
+    'default',
+    'bootstrapper',
+    'Bootstrapper',
+    'bootstrapper_secret',
+    'MachineToMachine',
+    jsonb_build_object(
+      'redirectUris', '[]'::jsonb,
+      'postLogoutRedirectUris', '[]'::jsonb
+    ),
+    '{}'::jsonb,
+    '{}'::jsonb,
+    false
+  )
+  ON CONFLICT (id) DO NOTHING;
+
+  -- Try to assign the Management API role if present.
   SELECT id INTO role_id FROM roles WHERE name = 'Logto Management API access' AND tenant_id = 'default';
-  
   IF role_id IS NOT NULL THEN
-    -- Create bootstrapper app if it doesn't exist
-    INSERT INTO applications (tenant_id, id, name, secret, type, oidc_client_metadata, custom_client_metadata, custom_data, is_third_party)
-    VALUES (
-      'default', 
-      'bootstrapper', 
-      'Bootstrapper', 
-      'bootstrapper_secret', 
-      'MachineToMachine', 
-      jsonb_build_object(
-        'redirectUris', '[]'::jsonb,
-        'postLogoutRedirectUris', '[]'::jsonb
-      ),
-      '{}'::jsonb, 
-      '{}'::jsonb, 
-      false
-    )
-    ON CONFLICT (id) DO NOTHING;
-    
-    -- Assign role if not assigned
     INSERT INTO applications_roles (tenant_id, id, application_id, role_id)
     VALUES ('default', 'boot_role_rel', 'bootstrapper', role_id)
     ON CONFLICT DO NOTHING;
-    
-    RAISE NOTICE 'Bootstrapper app ensured';
-  ELSE
-    RAISE NOTICE 'Could not find Management API role';
   END IF;
+
+  RAISE NOTICE 'Bootstrapper app ensured';
 END $$;
 `;
 

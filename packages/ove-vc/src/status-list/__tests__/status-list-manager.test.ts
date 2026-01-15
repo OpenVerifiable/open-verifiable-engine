@@ -4,7 +4,7 @@ import type { TAgent } from '@veramo/core';
 import type { W3CVerifiableCredential } from '@veramo/core';
 
 describe('StatusListManager', () => {
-  let mockAgent: TAgent<Record<string, unknown>> & {
+  let mockAgent: TAgent<any> & {
     cheqdCreateStatusList2021?: (args: Record<string, unknown>) => Promise<StatusListResult>;
     cheqdRevokeBulkCredentialsWithStatusList?: (args: Record<string, unknown>) => Promise<Record<string, unknown>>;
     cheqdSuspendBulkCredentialsWithStatusList?: (args: Record<string, unknown>) => Promise<Record<string, unknown>>;
@@ -47,7 +47,7 @@ describe('StatusListManager', () => {
       cheqdUnsuspendBulkCredentialsWithStatusList: vi.fn().mockResolvedValue({ success: true }),
       cheqdCheckCredentialStatus: vi.fn().mockResolvedValue({ revoked: false, suspended: false }),
       cheqdBroadcastStatusList2021: vi.fn().mockResolvedValue({ transactionHash: '0x123abc' }),
-    } as TAgent<Record<string, unknown>> & {
+    } as unknown as TAgent<any> & {
       cheqdCreateStatusList2021?: (args: Record<string, unknown>) => Promise<StatusListResult>;
       cheqdRevokeBulkCredentialsWithStatusList?: (args: Record<string, unknown>) => Promise<Record<string, unknown>>;
       cheqdSuspendBulkCredentialsWithStatusList?: (args: Record<string, unknown>) => Promise<Record<string, unknown>>;
@@ -57,7 +57,7 @@ describe('StatusListManager', () => {
       keyManagerGetKeyManagementSystems?: () => Promise<string[]>;
     };
 
-    manager = new StatusListManager(mockAgent);
+    manager = new StatusListManager(mockAgent as any);
   });
 
   describe('createStatusList', () => {
@@ -324,6 +324,7 @@ describe('StatusListManager', () => {
           issuerDid: 'did:cheqd:test:issuer',
           statusListName: 'test-list',
           statusListIndex: 42,
+          statusPurpose: 'revocation',
         },
         fetchList: true,
       });
@@ -399,7 +400,7 @@ describe('StatusListManager', () => {
       const credential: W3CVerifiableCredential = {
         '@context': ['https://www.w3.org/2018/credentials/v1'],
         type: ['VerifiableCredential'],
-        issuer: 'did:cheqd:test:issuer', // Empty issuer object causes error, use string instead
+        issuer: {} as unknown as string, // Empty issuer object causes error
         issuanceDate: '2025-01-01T00:00:00Z',
         credentialSubject: {
           id: 'did:example:subject',
@@ -706,6 +707,13 @@ describe('StatusListManager', () => {
           statusPurpose: 'revocation',
           statusListIndex: '1',
         },
+        proof: {
+          type: 'Ed25519Signature2020',
+          created: '2025-01-01T00:00:00Z',
+          proofPurpose: 'assertionMethod',
+          verificationMethod: 'did:cheqd:test:issuer#key-1',
+          proofValue: 'test-proof-value',
+        },
       };
 
       mockAgent.cheqdCheckCredentialStatus = vi.fn().mockResolvedValue({
@@ -737,6 +745,13 @@ describe('StatusListManager', () => {
           statusPurpose: 'revocation',
           statusListIndex: '1',
         },
+        proof: {
+          type: 'Ed25519Signature2020',
+          created: '2025-01-01T00:00:00Z',
+          proofPurpose: 'assertionMethod',
+          verificationMethod: 'did:cheqd:test:issuer#key-1',
+          proofValue: 'test-proof-value',
+        },
       };
 
       await expect(manager.checkStatus(credential)).rejects.toThrow();
@@ -755,6 +770,13 @@ describe('StatusListManager', () => {
           id: 'did:cheqd:test:issuer?resourceName=test-list&resourceType=StatusList2021',
           type: 'StatusList2021Entry',
           statusListIndex: '1',
+        },
+        proof: {
+          type: 'Ed25519Signature2020',
+          created: '2025-01-01T00:00:00Z',
+          proofPurpose: 'assertionMethod',
+          verificationMethod: 'did:cheqd:test:issuer#key-1',
+          proofValue: 'test-proof-value',
         },
       };
 
@@ -788,6 +810,13 @@ describe('StatusListManager', () => {
           type: 'StatusList2021Entry',
           statusPurpose: 'revocation',
           statusListIndex: 'invalid',
+        },
+        proof: {
+          type: 'Ed25519Signature2020',
+          created: '2025-01-01T00:00:00Z',
+          proofPurpose: 'assertionMethod',
+          verificationMethod: 'did:cheqd:test:issuer#key-1',
+          proofValue: 'test-proof-value',
         },
       };
 

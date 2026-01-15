@@ -10,7 +10,7 @@ import { handleBootstrap } from './handlers/bootstrap.js';
 import { getConfig } from './config.js';
 import express, { type Express } from 'express';
 import { CheqdStudioClient } from '@ove/studio-client';
-import { VaultConfigManager } from '@ove/vault-config';
+import { VaultConfigManager } from '@ove/hashicorp-vault';
 
 async function main() {
   console.log('🚀 Starting Studio Node...');
@@ -269,7 +269,7 @@ async function main() {
           body: transformed,
           rawBody,
           headers: req.headers, // Explicitly preserve headers
-        } as express.Request,
+        } as unknown as express.Request,
         res,
         {
           studioUrl: config.studioUrl,
@@ -291,7 +291,7 @@ async function main() {
   });
 
   // Mount OVENode's Express app
-  const nodeApp = (node as Record<string, unknown> & { app?: Express }).app;
+  const nodeApp = (node as unknown as Record<string, unknown> & { app?: Express }).app;
   if (nodeApp) {
     app.use('/', nodeApp);
   } else {

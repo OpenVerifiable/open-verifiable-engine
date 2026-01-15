@@ -5,6 +5,13 @@ export default defineConfig({
     environment: 'node',
     testTimeout: 60000, // Docker operations can be slow
     hookTimeout: 30000,
+    // Force single-threaded execution: Docker-based integration tests cannot run in parallel.
+    pool: 'threads',
+    poolOptions: {
+      threads: {
+        singleThread: true,
+      },
+    },
     sequence: {
       concurrent: false, // Run tests sequentially to avoid Docker conflicts
     },

@@ -6,10 +6,14 @@ vi.mock('sharp', () => {
   return {
     default: vi.fn(() => ({
       metadata: vi.fn().mockResolvedValue({ width: 800, height: 600, format: 'jpeg' }),
+      clone: vi.fn().mockReturnThis(),
       resize: vi.fn().mockReturnThis(),
       ensureAlpha: vi.fn().mockReturnThis(),
       raw: vi.fn().mockReturnThis(),
-      toBuffer: vi.fn().mockResolvedValue({ data: Buffer.alloc(1024), info: { width: 16 } })
+      toBuffer: vi.fn().mockResolvedValue({ 
+        data: Buffer.alloc(1024), 
+        info: { width: 16, height: 16 } 
+      })
     }))
   };
 });

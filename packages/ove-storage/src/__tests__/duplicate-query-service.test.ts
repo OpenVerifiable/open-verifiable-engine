@@ -34,10 +34,10 @@ describe('DuplicateQueryService', () => {
     };
 
     service = new DuplicateQueryService({
-      indexService: mockIndexService as IIndexService,
-      objectStorage: mockObjectStorage as IObjectStorageService,
-      dlrVerification: mockDLRVerification as IDLRVerificationService,
-      didResolution: mockDIDResolution as IDIDResolutionService,
+      indexService: mockIndexService as unknown as IIndexService,
+      objectStorage: mockObjectStorage as unknown as IObjectStorageService,
+      dlrVerification: mockDLRVerification as unknown as IDLRVerificationService,
+      didResolution: mockDIDResolution as unknown as IDIDResolutionService,
     });
   });
 
@@ -76,8 +76,8 @@ describe('DuplicateQueryService', () => {
         },
       };
 
-      mockIndexService.queryContentRegistrations.mockResolvedValue([indexEntry]);
-      mockObjectStorage.getEnvelope.mockResolvedValue(envelope);
+      vi.mocked(mockIndexService.queryContentRegistrations as any).mockResolvedValue([indexEntry]);
+      vi.mocked(mockObjectStorage.getEnvelope as any).mockResolvedValue(envelope);
 
       const matches = await service.findExactMatches('abc123');
 
@@ -103,8 +103,8 @@ describe('DuplicateQueryService', () => {
         updated_at: new Date(),
       };
 
-      mockIndexService.queryContentRegistrations.mockResolvedValue([indexEntry]);
-      mockObjectStorage.getEnvelope.mockRejectedValue(new Error('Not found'));
+      vi.mocked(mockIndexService.queryContentRegistrations as any).mockResolvedValue([indexEntry]);
+      vi.mocked(mockObjectStorage.getEnvelope as any).mockRejectedValue(new Error('Not found'));
 
       const matches = await service.findExactMatches('abc123');
 
@@ -144,9 +144,9 @@ describe('DuplicateQueryService', () => {
         },
       };
 
-      mockIndexService.queryContentRegistrations.mockResolvedValue([indexEntry]);
-      mockObjectStorage.getEnvelope.mockResolvedValue(envelope);
-      mockDLRVerification.verifyDLR.mockResolvedValue({
+      vi.mocked(mockIndexService.queryContentRegistrations as any).mockResolvedValue([indexEntry]);
+      vi.mocked(mockObjectStorage.getEnvelope as any).mockResolvedValue(envelope);
+      vi.mocked(mockDLRVerification.verifyDLR as any).mockResolvedValue({
         exists: true,
         metadata: { resourceId: 'resource' },
       });
@@ -201,11 +201,11 @@ describe('DuplicateQueryService', () => {
         ],
       };
 
-      mockIndexService.queryContentRegistrations.mockResolvedValue([indexEntry]);
-      mockObjectStorage.getEnvelope.mockResolvedValue(envelope);
-      mockDIDResolution.resolveDID.mockResolvedValue({ didDocument });
-      mockDIDResolution.extractServiceEndpoints.mockReturnValue(didDocument.service);
-      mockDIDResolution.constructContentUrl.mockResolvedValue('https://storage.example.com/resource');
+      vi.mocked(mockIndexService.queryContentRegistrations as any).mockResolvedValue([indexEntry]);
+      vi.mocked(mockObjectStorage.getEnvelope as any).mockResolvedValue(envelope);
+      vi.mocked(mockDIDResolution.resolveDID as any).mockResolvedValue({ didDocument });
+      vi.mocked(mockDIDResolution.extractServiceEndpoints as any).mockReturnValue(didDocument.service);
+      vi.mocked(mockDIDResolution.constructContentUrl as any).mockResolvedValue('https://storage.example.com/resource');
 
       const matches = await service.findExactMatches('abc123', { resolveDIDs: true });
 
@@ -249,8 +249,8 @@ describe('DuplicateQueryService', () => {
         },
       };
 
-      mockIndexService.findSimilarByPerceptualHash.mockResolvedValue([indexEntry]);
-      mockObjectStorage.getEnvelope.mockResolvedValue(envelope);
+      vi.mocked(mockIndexService.findSimilarByPerceptualHash as any).mockResolvedValue([indexEntry]);
+      vi.mocked(mockObjectStorage.getEnvelope as any).mockResolvedValue(envelope);
 
       const matches = await service.findSimilarMatches('a1b2c3d4', 8);
 
@@ -309,8 +309,8 @@ describe('DuplicateQueryService', () => {
         },
       };
 
-      mockIndexService.findSimilarByPerceptualHash.mockResolvedValue([indexEntry1, indexEntry2]);
-      mockObjectStorage.getEnvelope
+      vi.mocked(mockIndexService.findSimilarByPerceptualHash as any).mockResolvedValue([indexEntry1, indexEntry2]);
+      vi.mocked(mockObjectStorage.getEnvelope as any)
         .mockResolvedValueOnce({ ...envelope, id: 'envelope-1' })
         .mockResolvedValueOnce({ ...envelope, id: 'envelope-2' });
 

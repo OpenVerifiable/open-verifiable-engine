@@ -1,6 +1,8 @@
-# @ove/vault-config
+# @ove/hashicorp-vault
 
-Vault Configuration Manager for Open Verifiable Engine.
+HashiCorp Vault Configuration Manager for Open Verifiable Engine.
+
+**Note**: This package manages HashiCorp Vault (infrastructure secrets management), NOT product vaults. See ADR-087 for boundary clarification.
 
 Provides a unified interface for loading configuration from HashiCorp Vault with automatic fallback to environment variables for development.
 
@@ -15,7 +17,7 @@ Provides a unified interface for loading configuration from HashiCorp Vault with
 ## Installation
 
 ```bash
-pnpm add @ove/vault-config
+pnpm add @ove/hashicorp-vault
 ```
 
 ## Usage
@@ -23,7 +25,7 @@ pnpm add @ove/vault-config
 ### Basic Usage
 
 ```typescript
-import { initializeVaultConfig, getVaultConfigManager } from '@ove/vault-config';
+import { initializeVaultConfig, getVaultConfigManager } from '@ove/hashicorp-vault';
 
 // Initialize at application startup
 const manager = await initializeVaultConfig({
@@ -41,7 +43,7 @@ const apiKey = await manager.get('CHEQD_STUDIO_API_KEY', '', true);
 ### Singleton Pattern
 
 ```typescript
-import { getVaultConfigManager } from '@ove/vault-config';
+import { getVaultConfigManager } from '@ove/hashicorp-vault';
 
 // Get or create singleton instance
 const manager = getVaultConfigManager();

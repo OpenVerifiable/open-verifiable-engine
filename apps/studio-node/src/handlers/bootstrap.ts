@@ -249,7 +249,7 @@ export async function handleBootstrap(
       newSignature = hmac.digest('hex');
       
       // Also verify what the original signature was computed against (for debugging)
-      const reqWithRawBody = req as express.Request & { rawBody?: Buffer | string };
+      const reqWithRawBody = req as Request & { rawBody?: Buffer | string };
       if (originalSignature && reqWithRawBody.rawBody) {
         const originalRawBody = typeof reqWithRawBody.rawBody === 'string' ? reqWithRawBody.rawBody : reqWithRawBody.rawBody.toString('utf8');
         console.log(`   Original raw body (what Logto signed): ${originalRawBody.substring(0, 100)}...`);

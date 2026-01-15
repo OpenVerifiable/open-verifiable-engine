@@ -19,6 +19,7 @@
           { "$ref": "#/$defs/stats" },
           { "$ref": "#/$defs/featuresGrid" },
           { "$ref": "#/$defs/cardsGrid" },
+          { "$ref": "#/$defs/showcase" },
           { "$ref": "#/$defs/stepsVertical" },
           { "$ref": "#/$defs/listWithIcons" },
           { "$ref": "#/$defs/chipsPanel" },
@@ -349,6 +350,61 @@
           }
         }
       }
+    },
+    "showcase": {
+      "type": "object",
+      "properties": {
+        "kind": { "const": "showcase" },
+        "layout": {
+          "type": "object",
+          "properties": {
+            "variant": { "type": "string" },
+            "columns": { "type": "number" },
+            "spacing": { "type": "string" },
+            "alignment": { "type": "string" },
+            "background": { "type": "object" },
+            "padding": { "type": "string" },
+            "margin": { "type": "string" }
+          }
+        },
+        "style": {
+          "type": "object",
+          "properties": {
+            "className": { "type": "string" },
+            "customCSS": { "type": "string" }
+          }
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "title": { "type": "string" },
+            "subtitle": { "type": "string" },
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "title": { "type": "string" },
+                  "subtitle": { "type": "string" },
+                  "description": { "type": "string" },
+                  "features": { "type": "array", "items": { "type": "string" } },
+                  "action": {
+                    "type": "object",
+                    "properties": {
+                      "label": { "type": "string" },
+                      "href": { "type": "string" },
+                      "variant": { "type": "string" }
+                    }
+                  }
+                },
+                "required": ["title"]
+              }
+            }
+          },
+          "required": ["title", "items"]
+        }
+      },
+      "required": ["kind", "data"]
     },
     "mission": {
       "type": "object",

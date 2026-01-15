@@ -24,7 +24,7 @@
     "@ove/schemas": "workspace:*",
     "@ove/storage": "workspace:*",
     "@ove/studio-client": "workspace:*",
-    "@ove/vault-config": "workspace:*",
+    "@ove/hashicorp-vault": "workspace:*",
     "@ove/vc": "workspace:*",
     "@veramo/data-store": "^6.0.0",
     "axios": "^1.8.3",

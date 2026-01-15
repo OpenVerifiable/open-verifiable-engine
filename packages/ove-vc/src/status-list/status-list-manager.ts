@@ -29,7 +29,7 @@ export interface CredentialStatus {
  */
 export class StatusListManager {
   constructor(
-    private agent: TAgent<Record<string, unknown>> & {
+    private agent: TAgent<any> & {
       cheqdCreateStatusList2021?: (args: ICheqdCreateStatusList2021Args) => Promise<StatusListResult>;
       cheqdRevokeBulkCredentialsWithStatusList?: (args: ICheqdRevokeBulkCredentialsWithStatusListArgs) => Promise<Record<string, unknown>>;
       cheqdSuspendBulkCredentialsWithStatusList?: (args: ICheqdSuspendBulkCredentialsWithStatusListArgs) => Promise<Record<string, unknown>>;
@@ -133,6 +133,7 @@ export class StatusListManager {
     const [kms] = await (this.agent.keyManagerGetKeyManagementSystems?.() || Promise.resolve(['local']));
 
     await this.agent.cheqdRevokeBulkCredentialsWithStatusList({
+      kms,
       issuerDid,
       statusListName,
       statusListIndices: indices,
@@ -154,6 +155,7 @@ export class StatusListManager {
     const [kms] = await (this.agent.keyManagerGetKeyManagementSystems?.() || Promise.resolve(['local']));
 
     await this.agent.cheqdSuspendBulkCredentialsWithStatusList({
+      kms,
       issuerDid,
       statusListName,
       statusListIndices: indices,
@@ -175,6 +177,7 @@ export class StatusListManager {
     const [kms] = await (this.agent.keyManagerGetKeyManagementSystems?.() || Promise.resolve(['local']));
 
     await this.agent.cheqdUnsuspendBulkCredentialsWithStatusList({
+      kms,
       issuerDid,
       statusListName,
       statusListIndices: indices,
@@ -205,7 +208,7 @@ export class StatusListManager {
     const issuer = (cred as Record<string, unknown>).issuer;
     const issuerDid = typeof issuer === 'string' 
       ? issuer 
-      : issuer?.id;
+      : (issuer as { id?: string })?.id;
 
     if (!issuerDid) {
       throw new Error('Credential issuer DID not found');
@@ -213,7 +216,7 @@ export class StatusListManager {
 
     // Parse status list name from credential status ID
     // Format: did:cheqd:...?resourceName=...&resourceType=...
-    const statusId = credentialStatus.id as string;
+    const statusId = (credentialStatus as { id?: string }).id as string;
     const url = new URL(statusId);
     const statusListName = url.searchParams.get('resourceName');
 
@@ -221,8 +224,8 @@ export class StatusListManager {
       throw new Error('Status list name not found in credential status');
     }
 
-    const statusListIndex = parseInt(credentialStatus.statusListIndex as string, 10);
-    const statusPurpose = credentialStatus.statusPurpose || 'revocation';
+    const statusListIndex = parseInt((credentialStatus as { statusListIndex?: string }).statusListIndex as string, 10);
+    const statusPurpose = (credentialStatus as { statusPurpose?: string }).statusPurpose || 'revocation';
 
     if (!this.agent.cheqdCheckCredentialStatus) {
       throw new Error('Cheqd status check plugin not available in Veramo agent');
@@ -262,6 +265,7 @@ export class StatusListManager {
     const [kms] = await (this.agent.keyManagerGetKeyManagementSystems?.() || Promise.resolve(['local']));
 
     const result = await this.agent.cheqdBroadcastStatusList2021({
+      kms,
       issuerDid,
       statusListName,
       statusPurpose: purpose,

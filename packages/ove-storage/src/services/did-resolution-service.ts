@@ -71,13 +71,13 @@ export class DIDResolutionService {
       }
 
       const body = await response.json() as Record<string, unknown>;
-      const didDocument = body.didDocument || body;
+      const didDocument = (body.didDocument || body) as { id?: string };
 
       // Validate that the resolved document has the correct ID
       if (didDocument.id !== did) {
         return {
           didDocument: null,
-          error: `DID document ID mismatch: expected ${did}, got ${didDocument.id}`,
+          error: `DID document ID mismatch: expected ${did}, got ${didDocument.id || 'undefined'}`,
         };
       }
 

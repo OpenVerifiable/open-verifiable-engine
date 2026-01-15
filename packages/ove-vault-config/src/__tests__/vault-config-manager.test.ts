@@ -94,7 +94,7 @@ describe('VaultConfigManager', () => {
       const value = await manager.get('TEST_KEY', 'default-value');
 
       expect(value).toBe('vault-value');
-      expect(mockVaultClient.read).toHaveBeenCalledWith('/kv/data/ove/config/public/TEST_KEY');
+      expect(mockVaultClient.read).toHaveBeenCalledWith('kv/data/ove/config/public/TEST_KEY');
       expect(manager.getSource('TEST_KEY')).toBe('vault');
     });
 
@@ -110,7 +110,7 @@ describe('VaultConfigManager', () => {
       const value = await manager.get('SECRET_KEY', '', true);
 
       expect(value).toBe('secret-value');
-      expect(mockVaultClient.read).toHaveBeenCalledWith('/kv/data/ove/config/SECRET_KEY');
+      expect(mockVaultClient.read).toHaveBeenCalledWith('kv/data/ove/config/SECRET_KEY');
     });
 
     it('should fall back to environment variable when Vault read fails', async () => {
@@ -223,7 +223,7 @@ describe('VaultConfigManager', () => {
       await manager.set('NEW_KEY', 'new-value', false);
 
       expect(mockVaultClient.write).toHaveBeenCalledWith(
-        '/kv/data/ove/config/public/NEW_KEY',
+        'kv/data/ove/config/public/NEW_KEY',
         { data: { value: 'new-value' } }
       );
     });
@@ -234,7 +234,7 @@ describe('VaultConfigManager', () => {
       await manager.set('NEW_SECRET', 'secret-value', true);
 
       expect(mockVaultClient.write).toHaveBeenCalledWith(
-        '/kv/data/ove/config/NEW_SECRET',
+        'kv/data/ove/config/NEW_SECRET',
         { data: { value: 'secret-value' } }
       );
     });
@@ -313,7 +313,7 @@ describe('VaultConfigManager', () => {
       await customManager.get('TEST_KEY');
 
       expect(mockVaultClient.read).toHaveBeenCalledWith(
-        '/custom-kv/data/ove/config/public/TEST_KEY'
+        'custom-kv/data/ove/config/public/TEST_KEY'
       );
     });
 
@@ -334,7 +334,7 @@ describe('VaultConfigManager', () => {
       await customManager.get('TEST_KEY');
 
       expect(mockVaultClient.read).toHaveBeenCalledWith(
-        '/kv/data/custom/config/public/TEST_KEY'
+        'kv/data/custom/config/public/TEST_KEY'
       );
     });
   });

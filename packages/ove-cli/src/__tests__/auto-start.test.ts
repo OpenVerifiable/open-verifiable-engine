@@ -89,7 +89,7 @@ describe('Auto-Start Functionality', () => {
     });
 
     it('should default to not starting servers', () => {
-      const options = {};
+      const options: { startServers?: boolean } = {};
       
       expect(options.startServers).toBeUndefined();
     });

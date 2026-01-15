@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { CredoConnectionManager } from '@openverifiable/open-verifiable-id-sdk';
 
@@ -48,6 +49,12 @@ describe('CredoConnectionManager', () => {
     mockAgent.dids.getCreatedDids.mockResolvedValue([
       { did: 'did:cheqd:testnet:123', method: 'cheqd' }
     ]);
+    mockAgent.dids.create.mockResolvedValue({
+      didState: {
+        state: 'finished',
+        did: 'did:key:zKeyForCheqd'
+      }
+    });
 
     const result = await service.createInvitation({ uploadHash: 'test-hash' });
 
@@ -58,7 +65,7 @@ describe('CredoConnectionManager', () => {
     const services = stored?.invitation.services;
     expect(services).toBeDefined();
     expect(services.length).toBeGreaterThan(0);
-    expect(services[0].recipientKeys).toEqual(['did:cheqd:testnet:123']);
+    expect(services[0].recipientKeys).toEqual(['did:key:zKeyForCheqd']);
   });
 
   it('should populate recipientKeys from existing did:key if no cheqd DID', async () => {

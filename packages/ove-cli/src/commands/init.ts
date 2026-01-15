@@ -5,6 +5,7 @@ import type { OVEConfig } from '../config.js';
 import { setupPythonDependencies } from './python-setup.js';
 import { runInit as runInitBase, type InitOptions, type InitResult } from '@openverifiable/open-verifiable-id-cli/dist/src/commands/init.js';
 import chalk from 'chalk';
+import { join } from 'path';
 import {
   loadSharedVariables,
   syncSharedVariables,
@@ -16,6 +17,64 @@ import {
 import { SHARED_VARIABLES } from '../config/service-env-mappings.js';
 import { generateCookieSecret } from '../utils/crypto-transformers.js';
 import { syncVaultVariables } from '../utils/vault-sync.js';
+import { parseEnvFileStructured } from '../utils/env-manager.js';
+import { isPortInUse, checkProcessRunning } from '../utils/process-checker.js';
+import { validateBlueskyConfig } from '../utils/bluesky-validation.js';
+
+/**
+ * Apply default Bluesky/AT Protocol connector configuration to shared values.
+ * Ensures BLUESKY_CLIENT_ID defaults to the client metadata URI, as required by AT Protocol.
+ */
+export function applyBlueskyDefaults(
+  sharedValues: Map<string, string>,
+  publicEndpoint: string
+): { applied: string[]; corrected: string[] } {
+  const applied: string[] = [];
+  const corrected: string[] = [];
+
+  // Set missing defaults
+  if (!sharedValues.get('BLUESKY_CLIENT_METADATA_URI')) {
+    const value = `${publicEndpoint}/.well-known/oauth-client-metadata.json`;
+    sharedValues.set('BLUESKY_CLIENT_METADATA_URI', value);
+    applied.push('BLUESKY_CLIENT_METADATA_URI');
+  }
+
+  if (!sharedValues.get('BLUESKY_CLIENT_ID')) {
+    const metadataUri =
+      sharedValues.get('BLUESKY_CLIENT_METADATA_URI') ??
+      `${publicEndpoint}/.well-known/oauth-client-metadata.json`;
+    sharedValues.set('BLUESKY_CLIENT_ID', metadataUri);
+    applied.push('BLUESKY_CLIENT_ID');
+  }
+
+  if (!sharedValues.get('BLUESKY_JWKS_URI')) {
+    sharedValues.set('BLUESKY_JWKS_URI', `${publicEndpoint}/.well-known/jwks.json`);
+    applied.push('BLUESKY_JWKS_URI');
+  }
+  if (!sharedValues.get('BLUESKY_SCOPE')) {
+    sharedValues.set('BLUESKY_SCOPE', 'atproto transition:generic');
+    applied.push('BLUESKY_SCOPE');
+  }
+  if (!sharedValues.get('BLUESKY_TOKEN_ENDPOINT_AUTH_METHOD')) {
+    sharedValues.set('BLUESKY_TOKEN_ENDPOINT_AUTH_METHOD', 'private_key_jwt');
+    applied.push('BLUESKY_TOKEN_ENDPOINT_AUTH_METHOD');
+  }
+
+  // Validate and correct existing config
+  const validation = validateBlueskyConfig(sharedValues, publicEndpoint);
+
+  if (!validation.isValid) {
+    for (const [key, correctValue] of validation.corrections) {
+      const oldValue = sharedValues.get(key);
+      if (oldValue !== correctValue) {
+        sharedValues.set(key, correctValue);
+        corrected.push(`${key} (was: ${oldValue}, now: ${correctValue})`);
+      }
+    }
+  }
+
+  return { applied, corrected };
+}
 
 /**
  * Engine-specific init that wraps base init and adds engine features
@@ -104,6 +163,42 @@ export async function runInit(
           sharedValues.set('COOKIE_SECRET', cookieSecret);
           console.log(chalk.gray('   Generated COOKIE_SECRET for Studio'));
         }
+
+        // Prepopulate Bluesky/AT Protocol connector defaults
+        const publicEndpoint =
+          sharedValues.get('OVE_PUBLIC_ENDPOINT') ||
+          process.env.OVE_PUBLIC_ENDPOINT ||
+          'http://localhost:3000';
+
+        const blueskyResult = applyBlueskyDefaults(sharedValues, publicEndpoint);
+
+        if (blueskyResult.applied.length > 0) {
+          console.log(
+            chalk.gray(
+              `   Set Bluesky defaults: ${blueskyResult.applied.join(', ')}`
+            )
+          );
+        }
+
+        if (blueskyResult.corrected.length > 0) {
+          console.log(chalk.yellow('   🔧 Auto-corrected Bluesky config:'));
+          for (const correction of blueskyResult.corrected) {
+            console.log(chalk.yellow(`      ${correction}`));
+          }
+        }
+        
+        // Generate assertion API key for connector-server communication
+        if (!sharedValues.get('BLUESKY_ASSERTION_API_KEY')) {
+          const { generateAssertionApiKey } = await import('../utils/bluesky-keys.js');
+          const apiKey = generateAssertionApiKey();
+          sharedValues.set('BLUESKY_ASSERTION_API_KEY', apiKey);
+          console.log(chalk.gray('   Generated BLUESKY_ASSERTION_API_KEY for connector authentication'));
+        }
+        
+        // Set state endpoint URL
+        if (!sharedValues.get('BLUESKY_STATE_ENDPOINT')) {
+          sharedValues.set('BLUESKY_STATE_ENDPOINT', `${publicEndpoint}/api/v1/bluesky/state`);
+        }
         
         // Apply fallback logic for Studio domain before deriving URLs
         if (!sharedValues.get('NGROK_STUDIO_DOMAIN')) {
@@ -179,6 +274,10 @@ export async function runInit(
           envVars[key] = value;
         }
         const updatedValues = await promptForMissingVariables(sharedValues, envVars);
+
+        // Capture previous frontend App ID (if any) so we can warn about stale running dev servers.
+        const putWebEnvPath = join(engineRoot, 'apps', 'put-web', '.env.local');
+        const previousPutWebAppId = parseEnvFileStructured(putWebEnvPath).variables.get('VITE_LOGTO_APP_ID') || '';
         
         // Sync across all service .env files
         const syncResult = await syncSharedVariables(engineRoot, updatedValues, { verbose: true });
@@ -191,6 +290,87 @@ export async function runInit(
           console.log(chalk.yellow('⚠️  Some services failed to update:'));
           for (const error of syncResult.errors) {
             console.log(chalk.yellow(`   ${error.service}: ${error.error}`));
+          }
+        }
+
+        // If Bluesky config was applied or corrected during init, push authoritative values back to Vault
+        if (
+          typeof blueskyResult !== 'undefined' &&
+          (blueskyResult.applied.length > 0 || blueskyResult.corrected.length > 0)
+        ) {
+          console.log(chalk.cyan('   📦 Syncing Bluesky config to Vault...'));
+          try {
+            const { syncBlueskyConfigToVault } = await import('../utils/vault-sync.js');
+            await syncBlueskyConfigToVault(
+              engineRoot,
+              new Map<string, string>(Object.entries(updatedValues))
+            );
+            console.log(chalk.green('   ✓ Bluesky config synced to Vault'));
+          } catch (error) {
+            console.log(
+              chalk.yellow(
+                `   ⚠️  Vault sync: ${
+                  error instanceof Error ? error.message : 'Unknown error'
+                }`
+              )
+            );
+          }
+        }
+
+        // If the SPA App ID changed, the frontend dev server (if running) must be restarted.
+        const newPutWebAppId = parseEnvFileStructured(putWebEnvPath).variables.get('VITE_LOGTO_APP_ID') || '';
+        const appIdChanged = Boolean(previousPutWebAppId && newPutWebAppId && previousPutWebAppId !== newPutWebAppId);
+        const putWebWasUpdated = syncResult.updated.includes('put-web');
+
+        if (putWebWasUpdated && newPutWebAppId) {
+          console.log(chalk.gray(`   put-web: VITE_LOGTO_APP_ID = ${newPutWebAppId}`));
+        }
+
+        if (appIdChanged) {
+          const viteLikelyRunning =
+            (await isPortInUse(5173)) ||
+            (await checkProcessRunning('vite')) ||
+            (await checkProcessRunning('apps/put-web'));
+
+          if (viteLikelyRunning) {
+            console.log('');
+            console.log(chalk.yellow('⚠️  Frontend dev server is running and your Logto App ID changed.'));
+            console.log(chalk.yellow(`   Old: ${previousPutWebAppId}`));
+            console.log(chalk.yellow(`   New: ${newPutWebAppId}`));
+            console.log(chalk.cyan('   Restart the frontend to avoid oidc.invalid_client:'));
+            console.log(chalk.cyan('     cd apps/put-web && npm run dev'));
+
+            // Optional: offer to stop the dev server automatically (best-effort).
+            // Only prompt when we have an interactive TTY.
+            const canPrompt = Boolean(process.stdin.isTTY && process.stdout.isTTY);
+            if (canPrompt) {
+              try {
+                const inquirer = (await import('inquirer')).default;
+                const { stopNow } = await inquirer.prompt([
+                  {
+                    name: 'stopNow',
+                    type: 'confirm',
+                    message: 'Stop the frontend dev server now (so you can restart it with the new App ID)?',
+                    default: false,
+                  },
+                ]);
+
+                if (stopNow) {
+                  const { execa } = await import('execa');
+                  // Try to kill whatever is bound to 5173. This is intentionally best-effort and non-fatal.
+                  await execa('bash', ['-lc', 'lsof -ti:5173 | xargs kill -9 2>/dev/null || true'], {
+                    cwd: engineRoot,
+                    stdio: 'ignore',
+                    reject: false,
+                  });
+
+                  console.log(chalk.green('✓ Frontend dev server stopped. Restart it now:'));
+                  console.log(chalk.cyan('  cd apps/put-web && npm run dev'));
+                }
+              } catch {
+                // Ignore prompt/kill failures; user can restart manually.
+              }
+            }
           }
         }
         
@@ -240,6 +420,69 @@ export async function runInit(
     } catch (pythonError: any) {
       console.warn('⚠️  Python setup failed or was cancelled:', pythonError.message || pythonError);
       // Don't fail init if Python setup fails - PDF signing is optional
+    }
+    
+    // Reconfigure Bluesky connector with API key after connector setup (if connector was created)
+    try {
+      console.log('');
+      console.log(chalk.cyan('🔧 Reconfiguring Bluesky connector with API key (if configured)...'));
+      
+      const { join } = await import('path');
+      const orchestratorPath = join(engineRoot, 'tools/dev-cluster/dist/reset-and-provision.js');
+      const { ProvisioningOrchestrator } = await import(orchestratorPath);
+      const orchestrator = new ProvisioningOrchestrator();
+      
+      // This will query Logto for existing connectors and update Bluesky if found
+      await orchestrator.reconfigureBlueskyWithApiKey();
+      
+      console.log(chalk.green('✓ Bluesky connector reconfiguration completed\n'));
+    } catch (error: any) {
+      // Non-fatal - connector might not exist or might already be configured
+      console.log(chalk.gray(`  → Bluesky connector reconfiguration: ${error.message || 'skipped'}\n`));
+    }
+    
+    // Detect and warn about stale exported env vars that override .env file
+    const staleVars = ['PUBLIC_LOGTO_DOMAIN', 'NGROK_LOGTO_DOMAIN', 'PUBLIC_LOGTO_URL'];
+    const foundStale = staleVars.filter(v => process.env[v]);
+
+    if (foundStale.length > 0) {
+      console.log(chalk.yellow('\n⚠️  WARNING: Stale exported environment variables detected:'));
+      foundStale.forEach(v => {
+        console.log(chalk.yellow(`   ${v}=${process.env[v]}`));
+      });
+      console.log(chalk.yellow('   These may override values from .env file.'));
+      console.log(chalk.yellow('   Recommendation: unset ' + foundStale.join(' ')));
+      console.log(chalk.yellow('   Or restart your shell.\n'));
+    }
+
+    // Defensively delete from process.env before spawning docker compose
+    staleVars.forEach(v => delete process.env[v]);
+
+    // Provision Logto to ensure custom connectors and database endpoint are configured
+    // This is idempotent and safe to run - it will restore state after any restart/recreate
+    try {
+      console.log(chalk.cyan('🔄 Provisioning Logto (idempotent)...'));
+      const { execa } = await import('execa');
+      const { join } = await import('path');
+      const composeDir = join(engineRoot, 'tools/dev-cluster');
+      const scriptsDir = join(composeDir, 'scripts');
+      await execa('bash', [join(scriptsDir, 'provision-logto.sh')], {
+        cwd: composeDir,
+        env: process.env,
+        stdio: 'inherit',
+      });
+      console.log(chalk.green('✓ Logto provisioned with custom connectors\n'));
+    } catch (error: any) {
+      // Fatal - provision script validates ENDPOINT and should fail if misconfigured
+      console.error(chalk.red('\n❌ Logto provisioning failed!'));
+      if (error.message) {
+        console.error(chalk.red(`   Error: ${error.message}`));
+      }
+      console.error(chalk.yellow('\n   Common causes:'));
+      console.error(chalk.yellow('   - Container ENDPOINT mismatch (check PUBLIC_LOGTO_DOMAIN in .env)'));
+      console.error(chalk.yellow('   - Logto container failed to start'));
+      console.error(chalk.yellow('   - Network connectivity issues\n'));
+      throw error;
     }
     
     return baseResult;

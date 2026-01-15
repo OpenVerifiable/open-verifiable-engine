@@ -86,7 +86,7 @@ describe('UploadRegistryService', () => {
         json: async () => mockResource,
       });
 
-    pgMocks.mockQuery.mockResolvedValue({
+    vi.mocked((pgMocks?.mockQuery as any)).mockResolvedValue({
       rows: [],
     });
 
@@ -113,7 +113,7 @@ describe('UploadRegistryService', () => {
   it('should get upload proof by content hash', async () => {
     const contentHash = 'sha256-abc123';
 
-    pgMocks.mockQuery.mockResolvedValue({
+    vi.mocked((pgMocks?.mockQuery as any)).mockResolvedValue({
       rows: [
         {
           id: 'uuid-123',
@@ -131,11 +131,11 @@ describe('UploadRegistryService', () => {
 
     expect(proof).toBeDefined();
     expect(proof?.content_hash).toBe(contentHash);
-    expect(pgMocks.mockQuery).toHaveBeenCalled();
+    expect(vi.mocked(pgMocks?.mockQuery as any)).toHaveBeenCalled();
   });
 
   it('should return null if upload proof not found', async () => {
-    pgMocks.mockQuery.mockResolvedValue({
+    vi.mocked((pgMocks?.mockQuery as any)).mockResolvedValue({
       rows: [],
     });
 
@@ -145,7 +145,7 @@ describe('UploadRegistryService', () => {
   });
 
   it('should query upload proofs', async () => {
-    pgMocks.mockQuery.mockResolvedValue({
+    vi.mocked((pgMocks?.mockQuery as any)).mockResolvedValue({
       rows: [
         {
           id: 'uuid-123',
@@ -165,7 +165,7 @@ describe('UploadRegistryService', () => {
 
     expect(proofs).toBeDefined();
     expect(proofs.length).toBeGreaterThan(0);
-    expect(pgMocks.mockQuery).toHaveBeenCalled();
+    expect(vi.mocked(pgMocks?.mockQuery as any)).toHaveBeenCalled();
   });
 });
 

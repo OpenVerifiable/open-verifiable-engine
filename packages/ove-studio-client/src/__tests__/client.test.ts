@@ -111,6 +111,8 @@ describe('CheqdStudioClient (Unit Tests)', () => {
     vi.mocked(global.fetch).mockResolvedValue({
       ok: false,
       status: 400,
+      statusText: 'Bad Request',
+      headers: new Headers({ 'content-type': 'text/plain' }),
       text: async () => 'Bad Request'
     } as Response);
 
@@ -217,6 +219,8 @@ describe('CheqdStudioClient (Unit Tests)', () => {
     vi.mocked(global.fetch).mockResolvedValue({
       ok: false,
       status: 500,
+      statusText: 'Internal Server Error',
+      headers: new Headers({ 'content-type': 'text/plain' }),
       text: async () => 'Internal Server Error'
     } as Response);
 

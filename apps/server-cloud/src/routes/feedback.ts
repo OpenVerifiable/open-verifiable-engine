@@ -133,6 +133,17 @@ export async function registerFeedbackRoutes(
         RETURNING id, status, created_at
       `;
 
+      const normalizedMetadata =
+        typeof metadata === 'string'
+          ? (() => {
+              try {
+                return JSON.parse(metadata);
+              } catch {
+                return {}; // fall back to empty object if parse fails
+              }
+            })()
+          : metadata || {};
+
       const result = await pool.query(query, [
         tenantId,
         resolvedEntityId,
@@ -142,10 +153,10 @@ export async function registerFeedbackRoutes(
         title,
         description,
         priority || 'medium',
-        JSON.stringify(metadata || {})
+        JSON.stringify(normalizedMetadata)
       ]);
 
-      return reply.code(201).send({
+      return (reply as any).code(201).send({
         id: result.rows[0].id,
         status: result.rows[0].status,
         message: 'Feedback submitted successfully'
@@ -153,7 +164,7 @@ export async function registerFeedbackRoutes(
     } catch (error: unknown) {
       fastify.log.error({ err: error }, 'Error submitting feedback:');
       const message = error instanceof Error ? error.message : 'Failed to submit feedback';
-      return reply.code(500).send({
+      return (reply as any).code(500).send({
         error: message,
         code: 'FEEDBACK_SUBMISSION_ERROR'
       });
@@ -226,7 +237,7 @@ export async function registerFeedbackRoutes(
       async (req, reply) => {
         const auth = await unifiedAuth(req, reply, apiKeyService, undefined, logtoIssuer);
         if (!auth) {
-          return reply.code(401).send({
+          return (reply as any).code(401).send({
             error: 'Authentication required',
             code: 'UNAUTHORIZED'
           });
@@ -294,7 +305,7 @@ export async function registerFeedbackRoutes(
     } catch (error: unknown) {
       fastify.log.error({ err: error }, 'Error fetching feedback:');
       const message = error instanceof Error ? error.message : 'Failed to fetch feedback';
-      return reply.code(500).send({
+      return (reply as any).code(500).send({
         error: message,
         code: 'FEEDBACK_FETCH_ERROR'
       });
@@ -344,7 +355,7 @@ export async function registerFeedbackRoutes(
       async (req, reply) => {
         const auth = await unifiedAuth(req, reply, apiKeyService, undefined, logtoIssuer);
         if (!auth) {
-          return reply.code(401).send({
+          return (reply as any).code(401).send({
             error: 'Authentication required',
             code: 'UNAUTHORIZED'
           });
@@ -365,7 +376,7 @@ export async function registerFeedbackRoutes(
       const result = await pool.query(query, [id]);
 
       if (result.rows.length === 0) {
-        return reply.code(404).send({ error: 'Feedback not found' });
+        return (reply as any).code(404).send({ error: 'Feedback not found' });
       }
 
       const feedback = result.rows[0];
@@ -378,7 +389,7 @@ export async function registerFeedbackRoutes(
     } catch (error: unknown) {
       fastify.log.error({ err: error }, 'Error fetching feedback:');
       const message = error instanceof Error ? error.message : 'Failed to fetch feedback';
-      return reply.code(500).send({
+      return (reply as any).code(500).send({
         error: message,
         code: 'FEEDBACK_FETCH_ERROR'
       });
@@ -458,7 +469,7 @@ export async function registerFeedbackRoutes(
     };
 
     if (!request.auth) {
-      return reply.code(401).send({
+      return (reply as any).code(401).send({
         error: 'Authentication required',
         code: 'AUTH_REQUIRED'
       });
@@ -470,7 +481,7 @@ export async function registerFeedbackRoutes(
       const checkResult = await pool.query(checkQuery, [id]);
 
       if (checkResult.rows.length === 0) {
-        return reply.code(404).send({ error: 'Feedback not found' });
+        return (reply as any).code(404).send({ error: 'Feedback not found' });
       }
 
       const feedback = checkResult.rows[0];
@@ -482,7 +493,7 @@ export async function registerFeedbackRoutes(
 
       // Only owner or FeedbackAdmin can update
       if (!isOwner && !isFeedbackAdmin) {
-        return reply.code(403).send({
+        return (reply as any).code(403).send({
           error: 'Permission denied. Only feedback admins or the feedback owner can update feedback.',
           code: 'PERMISSION_DENIED'
         });
@@ -506,7 +517,7 @@ export async function registerFeedbackRoutes(
       }
 
       if (updates.length === 0) {
-        return reply.code(400).send({
+        return (reply as any).code(400).send({
           error: 'No fields to update',
           code: 'NO_UPDATES'
         });
@@ -532,7 +543,7 @@ export async function registerFeedbackRoutes(
     } catch (error: unknown) {
       fastify.log.error({ err: error }, 'Error updating feedback:');
       const message = error instanceof Error ? error.message : 'Failed to update feedback';
-      return reply.code(500).send({
+      return (reply as any).code(500).send({
         error: message,
         code: 'FEEDBACK_UPDATE_ERROR'
       });

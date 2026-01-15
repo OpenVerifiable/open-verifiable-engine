@@ -59,7 +59,7 @@ export function createResourceHandler(config: ResourceHandlerConfig) {
         );
 
         console.log(`[ResourceHandler] ✅ Resource created successfully: ${resource.resourceId}`);
-        return resource;
+        return resource as unknown as Record<string, unknown>;
       } catch (error) {
         // Check if this is an insufficient balance error and we haven't retried yet
         if (isInsufficientBalanceError(error) && retryCount === 0 && messageData.customerId) {

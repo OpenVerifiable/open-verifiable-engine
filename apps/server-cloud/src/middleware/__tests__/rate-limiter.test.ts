@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { FastifyRequest, FastifyReply } from 'fastify';
 import { createRateLimiter, uploadRateLimiter } from '../rate-limiter.js';

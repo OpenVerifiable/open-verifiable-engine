@@ -67,6 +67,18 @@ ove init
 ove init --skip-prompts
 ```
 
+### Important: restart the frontend after `ove init`
+
+`ove init` creates a fresh Logto SPA application and writes a new `VITE_LOGTO_APP_ID`. If your frontend dev server is already running, it will keep the old `VITE_LOGTO_APP_ID` in memory and Logto will return `oidc.invalid_client`.
+
+Fix:
+
+```bash
+cd apps/put-web
+# stop the running dev server (Ctrl+C), then
+npm run dev
+```
+
 **This command:**
 - Resets database
 - Provisions Logto
@@ -167,6 +179,32 @@ pnpm lint        # Run ESLint
 pnpm typecheck   # Run TypeScript checks
 pnpm build       # Build all packages
 ```
+
+## Documentation
+
+### Interactive Documentation (Davia)
+
+Explore the project architecture, data flows, and epic status with interactive visualizations:
+
+```bash
+davia open
+```
+
+This opens the Davia documentation viewer with:
+- **Epics Overview** - All 14 epics with completion status and dependencies
+- **Architecture Separation** - OVE infrastructure vs OriginVault business logic
+- **Data Flow** - Complete upload → verification pipeline
+- **Standards Integration** - C2PA, W3C VC, DID integration with extensions
+- **Package Structure** - Monorepo organization and dependencies
+- **Epic Dependencies** - Visual dependency graph
+
+Documentation files are in `.davia/assets/` and can be edited directly in the Davia interface.
+
+### Epic Documentation
+
+- **Master Epic List**: [`workingDocs/epics/ALL_EPICS_COMBINED.md`](workingDocs/epics/ALL_EPICS_COMBINED.md)
+- **Implementation Audits**: [`workingDocs/epics/audits/`](workingDocs/epics/audits/)
+- **Code Domain Classification**: [`workingDocs/epics/audits/CODEBASE_DOMAIN_CLASSIFICATION.md`](workingDocs/epics/audits/CODEBASE_DOMAIN_CLASSIFICATION.md)
 
 ## References
 

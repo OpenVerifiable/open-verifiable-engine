@@ -434,14 +434,23 @@ describe('DLR Helpers', () => {
         ],
       };
 
+      // Mock individual createResource calls (function creates resources individually)
+      let callCount = 0;
       server.use(
-        http.post(`${baseURL}/resource/create/bulk/${encodeURIComponent(testDid)}`, async ({ request }) => {
+        http.post(`${baseURL}/resource/create/${encodeURIComponent(testDid)}`, async ({ request }) => {
           const body = await request.json() as Record<string, unknown>;
-          expect(body.resources).toHaveLength(2);
-          expect(body.resources[0].name).toBe('resource-1');
-          expect(body.resources[1].name).toBe('resource-2');
-          expect(body.network).toBe('testnet');
-          return HttpResponse.json(mockResponse);
+          callCount++;
+          if (callCount === 1) {
+            expect(body.name).toBe('resource-1');
+            expect(body.type).toBe('Type1');
+            expect(body.network).toBe('testnet');
+            return HttpResponse.json(mockResponse.resources[0]);
+          } else {
+            expect(body.name).toBe('resource-2');
+            expect(body.type).toBe('Type2');
+            expect(body.network).toBe('testnet');
+            return HttpResponse.json(mockResponse.resources[1]);
+          }
         })
       );
 
@@ -512,12 +521,15 @@ describe('DLR Helpers', () => {
         ],
       };
 
+      // Mock individual createResource call (function creates resources individually)
       server.use(
-        http.post(`${baseURL}/resource/create/bulk/${encodeURIComponent(testDid)}`, async ({ request }) => {
+        http.post(`${baseURL}/resource/create/${encodeURIComponent(testDid)}`, async ({ request }) => {
           const body = await request.json() as Record<string, unknown>;
-          expect(body.resources[0].encoding).toBe('base64');
-          expect(typeof body.resources[0].data).toBe('string');
-          return HttpResponse.json(mockResponse);
+          expect(body.encoding).toBe('base64');
+          expect(typeof body.data).toBe('string');
+          expect(body.name).toBe('resource-1');
+          expect(body.type).toBe('Type1');
+          return HttpResponse.json(mockResponse.resources[0]);
         })
       );
 

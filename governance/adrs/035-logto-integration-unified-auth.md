@@ -188,7 +188,9 @@ We adopt **Logto** as the primary authentication provider with a **Unified Auth 
 #### 7. Identity Endpoints
 - **Purpose**: Expose verified identities from Logto to OVE apps
 - **Implementation**: `apps/server-cloud/src/routes/identity.ts`
-- **Endpoint**: `GET /api/v1/identity/verified`
+- **Endpoints**:
+  - `GET /api/v1/identity/verified-identities`: All verified identities (CAWG format)
+  - `GET /api/v1/identity/bluesky-profile`: Bluesky connection status and profile (see ADR-042)
 - **Response** (CAWG format):
   ```json
   {
@@ -449,6 +451,7 @@ services:
   - ADR-015: Access as Credential - VP-based API keys (alternative to JWT)
   - ADR-032: OVE Node Architecture - Webhook transformation pattern
   - ADR-034: DIDComm Agent Architecture - DID-based auth integration
+  - ADR-042: Bluesky/AT Protocol OAuth Integration - Social connector with PAR/PKCE/DPoP
 
 ---
 

@@ -154,6 +154,7 @@ export interface DockerComposeOptions {
   volumes?: boolean;
   noDeps?: boolean;
   forceRecreate?: boolean;
+  envFile?: string; // Optional env file path (defaults to ../../.env from compose dir)
 }
 
 export interface PsqlOptions {

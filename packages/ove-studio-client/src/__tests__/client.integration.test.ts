@@ -33,6 +33,11 @@ describe('CheqdStudioClient (Integration Tests)', () => {
   }, 10000);
 
   it('connects to real cheqd-studio', { timeout: 10000 }, async () => {
+    if (!studioAvailable) {
+      console.warn(`⚠️  Skipping test - Studio not available at ${studioUrl}`);
+      return;
+    }
+    
     console.log(`Testing connection to ${studioUrl}`);
     // Verify we can reach Studio
     const response = await fetch(`${studioUrl}/wiki`);
@@ -44,6 +49,11 @@ describe('CheqdStudioClient (Integration Tests)', () => {
   });
 
   it('fetches trust list from real Studio', { timeout: 10000 }, async () => {
+    if (!studioAvailable) {
+      console.warn(`⚠️  Skipping test - Studio not available at ${studioUrl}`);
+      return;
+    }
+    
     const result = await client.getTrustList('trusted-signers');
     
     // Should return an array (may be empty if no trust list exists yet)
@@ -97,6 +107,11 @@ describe('CheqdStudioClient (Integration Tests)', () => {
   }); // Longer timeout for blockchain operations
 
   it('handles missing trust list gracefully', { timeout: 10000 }, async () => {
+    if (!studioAvailable) {
+      console.warn(`⚠️  Skipping test - Studio not available at ${studioUrl}`);
+      return;
+    }
+    
     // Try to fetch a non-existent trust list
     const result = await client.getTrustList('non-existent-list');
     

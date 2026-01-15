@@ -1,5 +1,5 @@
 import { randomBytes, createHash } from 'crypto';
-import * as bcrypt from 'bcrypt';
+import bcrypt from 'bcryptjs';
 import type { ApiKeyResult } from './types.js';
 import { DockerUtils } from './docker-utils.js';
 import { VaultClient } from './vault-client.js';

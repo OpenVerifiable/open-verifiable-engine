@@ -1,6 +1,25 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { renderHook, waitFor } from '@testing-library/react';
 import { useC2paUpload } from '../useC2paUpload';
+
+// Mock C2PA SDK to avoid Worker and WASM issues in tests
+const mockReader = {
+  manifestStore: vi.fn().mockResolvedValue({
+    activeManifest: null,
+    manifests: [],
+  }),
+  free: vi.fn().mockResolvedValue(undefined),
+};
+
+const mockC2paInstance = {
+  reader: {
+    fromBlob: vi.fn().mockResolvedValue(mockReader),
+  },
+};
+
+vi.mock('@contentauth/c2pa-web', () => ({
+  createC2pa: vi.fn().mockResolvedValue(mockC2paInstance),
+}));
 
 describe('useC2paUpload', () => {
   // Increase timeout for WASM loading and C2PA processing

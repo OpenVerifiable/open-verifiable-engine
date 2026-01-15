@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { DockerUtils } from '../src/lib/docker-utils.js';
 import { VaultClient } from '../src/lib/vault-client.js';
+import { LogtoApiClient, getAccessToken, waitForLogto } from '../src/lib/logto-api.js';
 import { verifySchemaState } from './utils/migration-helpers.js';
 import { join } from 'path';
 
@@ -43,6 +44,53 @@ describe('Full Provisioning Integration', () => {
       console.log('  ⚠️  Vault not accessible:', error);
     }
   }, 30000);
+
+  it('should configure Bluesky connector with auto-generated API key', async () => {
+    let apiKey: string | null = null;
+    try {
+      // Verify SYSTEM_ADMIN_API_KEY exists in Vault
+      apiKey = await vault.get('ove/config', 'SYSTEM_ADMIN_API_KEY');
+    } catch (error) {
+      console.log('  ⚠️  Vault not accessible, skipping Bluesky connector verification');
+      return;
+    }
+    if (!apiKey) {
+      console.log('  ℹ️  SYSTEM_ADMIN_API_KEY not found (API key may not have been created yet)');
+      return; // Skip if API key doesn't exist
+    }
+    
+    expect(apiKey).toBeDefined();
+    expect(apiKey.length).toBeGreaterThan(0);
+    
+    // Verify Bluesky connector has assertion config (if Bluesky is configured)
+    try {
+      await waitForLogto('http://localhost:3001', 10);
+      const accessToken = await getAccessToken('bootstrapper', 'bootstrapper_secret', 'http://localhost:3001');
+      const logtoApi = new LogtoApiClient('http://localhost:3001');
+      logtoApi.setAccessToken(accessToken);
+      
+      const connectors = await logtoApi.get<any[]>('/connectors');
+      const bluesky = connectors.find((c) => c.connectorId === 'bluesky-web');
+      
+      if (bluesky) {
+        // If Bluesky connector exists, verify it has assertion config
+        expect(bluesky.config).toBeDefined();
+        
+        // If assertionEndpoint is set, assertionApiKey should also be set
+        if (bluesky.config.assertionEndpoint) {
+          expect(bluesky.config.assertionApiKey).toBeDefined();
+          expect(bluesky.config.assertionApiKey).toBe(apiKey);
+          console.log('  ✅ Bluesky connector configured with auto-generated API key');
+        } else {
+          console.log('  ℹ️  Bluesky connector exists but assertion endpoint not configured');
+        }
+      } else {
+        console.log('  ℹ️  Bluesky connector not configured (this is optional)');
+      }
+    } catch (error) {
+      console.log('  ⚠️  Could not verify Bluesky connector (Logto may not be running):', error);
+    }
+  }, 60000);
 
   it('should verify Studio database schema after migrations', async () => {
     const state = await verifySchemaState(docker);

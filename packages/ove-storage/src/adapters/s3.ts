@@ -4,30 +4,41 @@ import { CreateBucketCommand, HeadBucketCommand, S3Client, PutObjectCommand, Get
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 
 /**
- * S3Adapter - Compatibility wrapper for SDK's S3StorageAdapter
+ * S3Adapter - S3-compatible storage adapter
  * 
- * This adapter wraps the SDK's S3StorageAdapter to maintain compatibility
- * with the engine's IStorageProvider interface while using the consolidated
- * SDK implementation.
- * 
- * Note: S3StorageAdapter is not exported from SDK's main entry point,
- * so we import from the dist folder of the published package.
+ * This adapter provides S3-compatible storage using AWS SDK v3.
+ * Compatible with AWS S3, MinIO, Garage, and other S3-compatible services.
  */
-// @ts-expect-error - S3StorageAdapter is not exported from SDK main entry, but exists in dist
-import { S3StorageAdapter, type S3StorageConfig } from '@openverifiable/open-verifiable-id-sdk/dist/core/storage/adapters/adapter-s3.js';
 
-// Re-export SDK's S3 adapter config type for convenience
-export type { S3StorageConfig };
+/**
+ * Configuration for S3 storage adapter
+ */
+export interface S3StorageConfig {
+  /** S3 endpoint URL (e.g., 'http://localhost:3900' for Garage) */
+  endpoint: string;
+  /** AWS region (e.g., 'us-east-1') */
+  region: string;
+  /** Access key ID */
+  accessKeyId: string;
+  /** Secret access key */
+  secretAccessKey: string;
+  /** S3 bucket name */
+  bucket: string;
+  /** Optional: Force path-style addressing (required for MinIO/Garage) */
+  forcePathStyle?: boolean;
+  /** Optional: Connection timeout in milliseconds */
+  connectionTimeout?: number;
+  /** Optional: Request timeout in milliseconds */
+  requestTimeout?: number;
+}
 
 export class S3Adapter implements IStorageProvider {
-  private sdkAdapter: S3StorageAdapter;
   private s3Client: S3Client;
   private s3ClientForPresigning: S3Client;  // Separate client for presigned URLs
   private bucket: string;
   private publicEndpoint?: string;  // Optional public endpoint for presigned URLs
 
   constructor(config: S3StorageConfig & { publicEndpoint?: string }) {
-    this.sdkAdapter = new S3StorageAdapter(config);
     this.bucket = config.bucket;
     this.publicEndpoint = config.publicEndpoint;
     
@@ -84,16 +95,19 @@ export class S3Adapter implements IStorageProvider {
       } catch (corsError: unknown) {
         // CORS configuration failure is not critical - log warning but continue
         console.warn(`⚠️  Could not configure CORS for bucket '${this.bucket}':`, corsError);
-        console.warn(`   Error details: ${corsError.message || corsError.name || 'Unknown error'}`);
+        const corsMessage = corsError instanceof Error ? corsError.message : (corsError as { message?: string })?.message;
+        const corsName = corsError instanceof Error ? corsError.name : (corsError as { name?: string })?.name;
+        console.warn(`   Error details: ${corsMessage || corsName || 'Unknown error'}`);
       }
       return;
     } catch (error: unknown) {
       console.log(`⚠️  HeadBucket failed for '${this.bucket}':`, error);
-      console.log(`   Error name: ${error.name}, code: ${error.Code}, status: ${error.$metadata?.httpStatusCode}`);
+      const errorObj = error as { name?: string; Code?: string; $metadata?: { httpStatusCode?: number } };
+      console.log(`   Error name: ${errorObj.name}, code: ${errorObj.Code}, status: ${errorObj.$metadata?.httpStatusCode}`);
       // Check if bucket doesn't exist (404) or if it's a different error
-      const isNotFound = error.name === 'NotFound' || 
-                        error.$metadata?.httpStatusCode === 404 ||
-                        error.Code === 'NoSuchBucket';
+      const isNotFound = errorObj.name === 'NotFound' || 
+                        errorObj.$metadata?.httpStatusCode === 404 ||
+                        errorObj.Code === 'NoSuchBucket';
       
       if (isNotFound) {
         // Bucket doesn't exist, create it
@@ -108,18 +122,21 @@ export class S3Adapter implements IStorageProvider {
             console.log(`✓ CORS configured for bucket '${this.bucket}'`);
           } catch (corsError: unknown) {
             // CORS configuration failure is not critical - log warning but continue
-            console.warn(`⚠️  Could not configure CORS for bucket '${this.bucket}': ${corsError.message || corsError.name || 'Unknown error'}`);
+            const corsMsg = corsError instanceof Error ? corsError.message : (corsError as { message?: string })?.message;
+            const corsNm = corsError instanceof Error ? corsError.name : (corsError as { name?: string })?.name;
+            console.warn(`⚠️  Could not configure CORS for bucket '${this.bucket}': ${corsMsg || corsNm || 'Unknown error'}`);
             console.warn(`   CORS can be configured manually via S3 API or using -allowedOrigins flag`);
           }
         } catch (createError: unknown) {
           // Handle various bucket creation errors gracefully
           // Bucket might already exist (race condition) or we might not have permissions
+          const createErr = createError as { name?: string; Code?: string; $metadata?: { httpStatusCode?: number }; message?: string };
           const isAlreadyExists = 
-            createError.name === 'BucketAlreadyOwnedByYou' ||
-            createError.Code === 'BucketAlreadyOwnedByYou' ||
-            createError.$metadata?.httpStatusCode === 409 || // Conflict
-            createError.message?.toLowerCase().includes('already exists') ||
-            createError.message?.toLowerCase().includes('already owned');
+            createErr.name === 'BucketAlreadyOwnedByYou' ||
+            createErr.Code === 'BucketAlreadyOwnedByYou' ||
+            createErr.$metadata?.httpStatusCode === 409 || // Conflict
+            createErr.message?.toLowerCase().includes('already exists') ||
+            createErr.message?.toLowerCase().includes('already owned');
           
           if (isAlreadyExists) {
             // Bucket already exists, that's fine - verify it's accessible
@@ -129,7 +146,8 @@ export class S3Adapter implements IStorageProvider {
               return;
             } catch (verifyError: unknown) {
               // If we can't verify, log warning but continue
-              console.warn(`⚠️  Could not verify bucket '${this.bucket}': ${verifyError.message}`);
+              const verifyMsg = verifyError instanceof Error ? verifyError.message : (verifyError as { message?: string })?.message;
+              console.warn(`⚠️  Could not verify bucket '${this.bucket}': ${verifyMsg || 'Unknown error'}`);
               return;
             }
           }
@@ -137,17 +155,19 @@ export class S3Adapter implements IStorageProvider {
           // If it's an XML parsing error, S3-compatible storage might be returning a non-XML response
           // This often happens when the bucket already exists or there's a configuration issue
           // Common with ngrok proxies or when S3 services return HTML/text error pages
-          if (createError.message?.includes('char') && createError.message?.includes('is not expected')) {
+          const createErrMsg = createErr.message;
+          if (createErrMsg?.includes('char') && createErrMsg?.includes('is not expected')) {
             // Try to get the actual endpoint for better error message
             let endpointStr = 'S3 endpoint';
             try {
               // Get endpoint from the config passed to constructor
               const config = (this as Record<string, unknown> & { __config?: S3StorageConfig }).__config || {};
-              if (config.endpoint) {
-                endpointStr = config.endpoint;
+              const configTyped = config as { endpoint?: string };
+              if (configTyped.endpoint) {
+                endpointStr = configTyped.endpoint;
               } else {
                 // Fallback: try to get from client config
-                const endpoint = (this.s3Client.config as Record<string, unknown>).endpoint;
+                const endpoint = (this.s3Client.config as unknown as Record<string, unknown>).endpoint;
                 if (typeof endpoint === 'string') {
                   endpointStr = endpoint;
                 } else if (endpoint && typeof endpoint === 'function') {
@@ -196,8 +216,9 @@ export class S3Adapter implements IStorageProvider {
             } catch (verifyError: unknown) {
               // If verification also fails, it might be a different issue
               // Check if it's also an XML parsing error (proxy issue) or a real 404
-              const isXmlError = verifyError.message?.includes('char') && verifyError.message?.includes('is not expected');
-              const isNotFound = verifyError.name === 'NotFound' || verifyError.$metadata?.httpStatusCode === 404;
+              const verifyErr = verifyError as { message?: string; name?: string; $metadata?: { httpStatusCode?: number } };
+              const isXmlError = verifyErr.message?.includes('char') && verifyErr.message?.includes('is not expected');
+              const isNotFound = verifyErr.name === 'NotFound' || verifyErr.$metadata?.httpStatusCode === 404;
               
               if (isXmlError) {
                 console.warn(
@@ -211,14 +232,15 @@ export class S3Adapter implements IStorageProvider {
                   `S3 operations will fail. Please create the bucket manually or check S3-compatible storage configuration.`
                 );
               } else {
-                console.warn(`⚠️  Could not verify bucket '${this.bucket}': ${verifyError.message || verifyError.name || 'Unknown error'}`);
+                const verifyMsg = verifyErr.message || verifyErr.name || 'Unknown error';
+                console.warn(`⚠️  Could not verify bucket '${this.bucket}': ${verifyMsg}`);
               }
               return; // Continue anyway - let actual operations fail later if needed
             }
           }
           
           // For other errors, log and continue (don't crash the server)
-          console.warn(`⚠️  Failed to create S3 bucket '${this.bucket}': ${createError.message || createError.name}`);
+          console.warn(`⚠️  Failed to create S3 bucket '${this.bucket}': ${createErr.message || createErr.name || 'Unknown error'}`);
           // Try to verify bucket exists anyway
           try {
             await this.s3Client.send(new HeadBucketCommand({ Bucket: this.bucket }));
@@ -230,7 +252,9 @@ export class S3Adapter implements IStorageProvider {
         }
       } else {
         // Other errors (permissions, network, etc.) - might be temporary, log and continue
-        console.warn(`⚠️  Could not check S3 bucket '${this.bucket}': ${error.message || error.name || 'Unknown error'}`);
+        const errMsg = error instanceof Error ? error.message : (error as { message?: string })?.message;
+        const errName = error instanceof Error ? error.name : (error as { name?: string })?.name;
+        console.warn(`⚠️  Could not check S3 bucket '${this.bucket}': ${errMsg || errName || 'Unknown error'}`);
         // Don't throw - allow the service to start even if bucket check fails
         // The actual operations will fail later if there's a real problem
       }
@@ -261,11 +285,22 @@ export class S3Adapter implements IStorageProvider {
   }
 
   async put(key: string, data: Buffer | Readable): Promise<void> {
-    await this.sdkAdapter.put(key, data);
+    const command = new PutObjectCommand({
+      Bucket: this.bucket,
+      Key: key,
+      Body: data,
+    });
+    await this.s3Client.send(command);
   }
 
   async get(key: string): Promise<Buffer | Readable> {
-    return await this.sdkAdapter.get(key);
+    const command = new GetObjectCommand({
+      Bucket: this.bucket,
+      Key: key,
+    });
+    const response = await this.s3Client.send(command);
+    // Return as Readable stream for compatibility
+    return response.Body as Buffer | Readable;
   }
 
   /**
@@ -289,7 +324,8 @@ export class S3Adapter implements IStorageProvider {
       }));
       return true;
     } catch (error: unknown) {
-      if (error.name === 'NotFound' || error.$metadata?.httpStatusCode === 404) {
+      const err = error as { name?: string; $metadata?: { httpStatusCode?: number } };
+      if (err.name === 'NotFound' || err.$metadata?.httpStatusCode === 404) {
         return false;
       }
       throw error;

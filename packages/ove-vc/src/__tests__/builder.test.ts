@@ -39,9 +39,11 @@ describe('VcBuilder', () => {
     });
 
     it('should generate unique IDs for each credential', () => {
-      const vc1 = builder.createPoU('hash1', 'image/jpeg', 1024, 'did:example:issuer');
-      const vc2 = builder.createPoU('hash2', 'image/png', 2048, 'did:example:issuer');
+      // Provide different subjectDids to ensure uniqueness
+      const vc1 = builder.createPoU('hash1', 'image/jpeg', 1024, 'did:example:issuer', undefined, undefined, undefined, 'subject-1');
+      const vc2 = builder.createPoU('hash2', 'image/png', 2048, 'did:example:issuer', undefined, undefined, undefined, 'subject-2');
       
+      // Both credential IDs and subject IDs should be unique
       expect(vc1.id).not.toBe(vc2.id);
       expect(vc1.credentialSubject.id).not.toBe(vc2.credentialSubject.id);
     });

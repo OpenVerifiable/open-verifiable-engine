@@ -39,7 +39,7 @@ describe('Home page bundle via schema-driven VC', () => {
     const kinds = new Set((content.sections as any[]).map(s => s.kind));
     expect(kinds.has('hero')).toBe(true);
     expect(kinds.has('stats')).toBe(true);
-    expect(kinds.has('cardsGrid')).toBe(true);
+    expect(kinds.has('showcase')).toBe(true);
   });
 });
 

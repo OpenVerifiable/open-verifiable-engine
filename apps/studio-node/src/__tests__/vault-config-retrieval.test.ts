@@ -10,7 +10,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { VaultConfigManager } from '@ove/vault-config';
+import { VaultConfigManager } from '@ove/hashicorp-vault';
 import Vault from 'node-vault';
 
 // Mock node-vault

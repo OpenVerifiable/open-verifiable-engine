@@ -29,7 +29,7 @@ describe('DIDResolutionService', () => {
       vi.mocked(global.fetch).mockResolvedValue({
         ok: true,
         json: async () => ({ didDocument: mockDidDocument }),
-      });
+      } as Response);
 
       const result = await service.resolveDID('did:web:example.com');
 
@@ -58,7 +58,7 @@ describe('DIDResolutionService', () => {
         ok: false,
         status: 404,
         statusText: 'Not Found',
-      });
+      } as Response);
 
       const result = await service.resolveDID('did:web:example.com');
 
@@ -83,7 +83,7 @@ describe('DIDResolutionService', () => {
             id: 'did:web:different.com',
           },
         }),
-      });
+      } as Response);
 
       const result = await service.resolveDID('did:web:example.com');
 
@@ -197,7 +197,7 @@ describe('DIDResolutionService', () => {
       vi.mocked(global.fetch).mockResolvedValue({
         ok: true,
         json: async () => ({ didDocument: mockDidDocument }),
-      });
+      } as Response);
 
       const url = await service.constructContentUrl('did:web:example.com', 'resource123');
 
@@ -219,7 +219,7 @@ describe('DIDResolutionService', () => {
       vi.mocked(global.fetch).mockResolvedValue({
         ok: true,
         json: async () => ({ didDocument: mockDidDocument }),
-      });
+      } as Response);
 
       const url = await service.constructContentUrl('did:web:example.com', 'resource123');
 
@@ -230,7 +230,7 @@ describe('DIDResolutionService', () => {
       vi.mocked(global.fetch).mockResolvedValue({
         ok: false,
         status: 404,
-      });
+      } as Response);
 
       const url = await service.constructContentUrl('did:web:example.com', 'resource123');
 
@@ -253,11 +253,11 @@ describe('DIDResolutionService', () => {
         .mockResolvedValueOnce({
           ok: true,
           json: async () => ({ didDocument: mockDid1 }),
-        })
+        } as Response)
         .mockResolvedValueOnce({
           ok: true,
           json: async () => ({ didDocument: mockDid2 }),
-        });
+        } as Response);
 
       const results = await service.resolveDIDs(['did:web:example1.com', 'did:web:example2.com']);
 

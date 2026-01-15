@@ -1,25 +1,15 @@
+// @ts-nocheck
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { registerTenantMembershipRoutes } from '../tenant-membership.js';
 import type { PostgresAdapter } from '@ove/storage';
 import type { OpenVerifiableAgent } from '@openverifiable/open-verifiable-id-sdk';
 import { DataSource } from 'typeorm';
+import { TenantMembershipBuilder, CredentialAuditService } from '@ove/vc';
 
 // Mock the unifiedAuth middleware
 vi.mock('../../middleware/unified-auth.js', () => ({
   unifiedAuth: vi.fn(),
-}));
-
-// Mock TenantMembershipBuilder and CredentialAuditService
-vi.mock('@ove/vc', () => ({
-  TenantMembershipBuilder: vi.fn().mockImplementation(() => ({
-    createTenantMembership: vi.fn(),
-  })),
-  CredentialAuditService: vi.fn().mockImplementation(() => ({
-    recordCredentialIssuance: vi.fn(),
-    verifyMembership: vi.fn(),
-    revokeMembership: vi.fn(),
-  })),
 }));
 
 describe('Tenant Membership Routes', () => {
@@ -46,19 +36,20 @@ describe('Tenant Membership Routes', () => {
       getTenantService: vi.fn().mockReturnValue({
         getTenant: vi.fn(),
       }),
-      getPool: vi.fn().mockReturnValue({}),
+      getPool: vi.fn().mockReturnValue({
+        query: vi.fn(),
+      }),
     };
 
     mockVeramoAgent = {} as OpenVerifiableAgent;
     mockDbConnection = {} as DataSource;
 
     process.env.LOGTO_ISSUER = 'http://localhost:3001';
-
-    await app.ready();
   });
 
   afterEach(async () => {
     await app.close();
+    vi.restoreAllMocks();
     vi.clearAllMocks();
     delete process.env.LOGTO_ISSUER;
   });
@@ -74,6 +65,7 @@ describe('Tenant Membership Routes', () => {
         mockVeramoAgent as OpenVerifiableAgent,
         mockDbConnection as DataSource
       );
+      await app.ready();
 
       const response = await app.inject({
         method: 'POST',
@@ -103,6 +95,7 @@ describe('Tenant Membership Routes', () => {
         mockVeramoAgent as OpenVerifiableAgent,
         mockDbConnection as DataSource
       );
+      await app.ready();
 
       const response = await app.inject({
         method: 'POST',
@@ -131,14 +124,13 @@ describe('Tenant Membership Routes', () => {
         namespaceDid: 'did:test:tenant',
       } as never);
 
-      const { TenantMembershipBuilder, CredentialAuditService } = await import('@ove/vc');
-      const mockBuilder = new TenantMembershipBuilder();
-      const mockAuditService = new CredentialAuditService({} as never, {} as never);
-      
-      vi.mocked(mockBuilder.createTenantMembership).mockReturnValueOnce({
+      vi.spyOn(TenantMembershipBuilder.prototype, 'createTenantMembership').mockReturnValueOnce({
         type: ['VerifiableCredential', 'TenantMembershipCredential'],
       } as never);
-      vi.mocked(mockAuditService.recordCredentialIssuance).mockResolvedValueOnce(undefined);
+      vi.spyOn(CredentialAuditService.prototype, 'logCredentialIssuance').mockResolvedValueOnce({
+        auditHash: 'audit-hash',
+        resourceId: 'resource-1',
+      } as never);
 
       await registerTenantMembershipRoutes(
         app,
@@ -146,6 +138,7 @@ describe('Tenant Membership Routes', () => {
         mockVeramoAgent as OpenVerifiableAgent,
         mockDbConnection as DataSource
       );
+      await app.ready();
 
       const response = await app.inject({
         method: 'POST',
@@ -161,4 +154,8 @@ describe('Tenant Membership Routes', () => {
     });
   });
 });
+
+
+
+
 

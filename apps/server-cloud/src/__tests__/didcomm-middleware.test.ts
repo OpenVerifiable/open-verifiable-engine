@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { describe, it, expect, vi, beforeEach, beforeAll, afterAll } from 'vitest';
 import { createDIDCommAgent } from '@openverifiable/open-verifiable-id-sdk';
 import { DIDCommManager } from '@openverifiable/open-verifiable-id-sdk';

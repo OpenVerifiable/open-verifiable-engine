@@ -1,0 +1,23 @@
+name: Boundary Enforcement
+on: [push, pull_request]
+jobs:
+  check-boundaries:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+      - name: Setup Node.js
+        uses: actions/setup-node@v3
+        with:
+          node-version: '20'
+      - name: Check for OriginVault contamination
+        run: |
+          if grep -r "originvault\|OriginVault" packages/ --exclude-dir=node_modules --exclude-dir=dist; then
+            echo "❌ OriginVault references found in OVE packages"
+            exit 1
+          fi
+      - name: Check import boundaries
+        run: npm run lint
+      - name: Run boundary check script
+        run: bash scripts/check-boundaries.sh
+
+

@@ -71,9 +71,9 @@ describe('StatusList2021', () => {
     });
 
     it('should check bits across multiple bytes', () => {
-      // First byte: 0b10000000 (bit 0 set)
-      // Second byte: 0b01000000 (bit 8 set, which is bit 1 of second byte)
-      const bits = new Uint8Array([128, 64]);
+      // First byte: 0b10000000 (bit 0 set) = 128
+      // Second byte: 0b10000000 (bit 8 set, which is bit 0 of second byte) = 128
+      const bits = new Uint8Array([128, 128]);
       expect(isIndexSet(bits, 0)).toBe(true);
       expect(isIndexSet(bits, 8)).toBe(true);
       expect(isIndexSet(bits, 1)).toBe(false);
@@ -136,8 +136,8 @@ describe('StatusList2021', () => {
     });
 
     it('should handle multi-byte status list', () => {
-      // Two bytes: first has bit 0 set, second has bit 1 set
-      const bytes = new Uint8Array([128, 64]);
+      // Two bytes: first has bit 0 set, second has bit 0 set (index 8)
+      const bytes = new Uint8Array([128, 128]);
       const base64 = btoa(String.fromCharCode(...bytes));
       const bits = decodeBase64ToBitArray(base64);
       

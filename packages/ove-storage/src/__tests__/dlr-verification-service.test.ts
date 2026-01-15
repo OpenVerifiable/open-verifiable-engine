@@ -18,7 +18,7 @@ describe('DLRVerificationService', () => {
   describe('verifyDLR', () => {
     it('should verify existing DLR', async () => {
       const dlrId = 'did:cheqd:testnet:collection123/resource456';
-      mockStudioClient.getResource.mockResolvedValue({
+      vi.mocked(mockStudioClient.getResource as any).mockResolvedValue({
         resources: [
           {
             resourceId: 'resource456',
@@ -44,7 +44,7 @@ describe('DLRVerificationService', () => {
 
     it('should return false for non-existent DLR', async () => {
       const dlrId = 'did:cheqd:testnet:collection123/resource456';
-      mockStudioClient.getResource.mockResolvedValue({
+      vi.mocked(mockStudioClient.getResource as any).mockResolvedValue({
         resources: [],
       });
 
@@ -72,7 +72,7 @@ describe('DLRVerificationService', () => {
 
     it('should handle API errors gracefully', async () => {
       const dlrId = 'did:cheqd:testnet:collection123/resource456';
-      mockStudioClient.getResource.mockRejectedValue(new Error('Network error'));
+      vi.mocked(mockStudioClient.getResource as any).mockRejectedValue(new Error('Network error'));
 
       const result = await service.verifyDLR(dlrId);
 
@@ -88,7 +88,7 @@ describe('DLRVerificationService', () => {
         'did:cheqd:testnet:collection123/resource2',
       ];
 
-      mockStudioClient.getResource
+      vi.mocked(mockStudioClient.getResource as any)
         .mockResolvedValueOnce({
           resources: [{ resourceId: 'resource1', name: 'resource-1' }],
         })
@@ -109,7 +109,7 @@ describe('DLRVerificationService', () => {
         'did:cheqd:testnet:collection123/resource2',
       ];
 
-      mockStudioClient.getResource
+      vi.mocked(mockStudioClient.getResource as any)
         .mockResolvedValueOnce({
           resources: [{ resourceId: 'resource1' }],
         })
@@ -133,7 +133,7 @@ describe('DLRVerificationService', () => {
         storage_uri: 's3://bucket/key',
       };
 
-      mockStudioClient.getResource.mockResolvedValue({
+      vi.mocked(mockStudioClient.getResource as any).mockResolvedValue({
         resources: [
           {
             resourceId: 'resource456',
@@ -159,7 +159,7 @@ describe('DLRVerificationService', () => {
         entity_id: 'did:web:test',
       };
 
-      mockStudioClient.getResource.mockResolvedValue({
+      vi.mocked(mockStudioClient.getResource as any).mockResolvedValue({
         resources: [
           {
             resourceId: 'resource456',
@@ -178,7 +178,7 @@ describe('DLRVerificationService', () => {
 
     it('should handle missing DLR data', async () => {
       const dlrId = 'did:cheqd:testnet:collection123/resource456';
-      mockStudioClient.getResource.mockResolvedValue({
+      vi.mocked(mockStudioClient.getResource as any).mockResolvedValue({
         resources: [
           {
             resourceId: 'resource456',

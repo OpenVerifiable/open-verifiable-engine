@@ -156,7 +156,8 @@ describe('StudioSigner Integration Tests (Real Studio API)', () => {
     } catch (error: unknown) {
       // If it fails, verify error message is helpful
       expect(error instanceof Error ? error.message : String(error)).toBeDefined();
-      console.log('Expected error:', error.message);
+      const message = error instanceof Error ? error.message : String(error);
+      console.log('Expected error:', message);
     }
   });
 

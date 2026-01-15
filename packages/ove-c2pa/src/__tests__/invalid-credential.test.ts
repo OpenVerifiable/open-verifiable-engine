@@ -176,7 +176,7 @@ describe('Invalid Credential Test', () => {
     
     if (validationStatus && Array.isArray(validationStatus)) {
       validationStatus.forEach((status: Record<string, unknown>) => {
-        if (status.code) {
+        if (status.code && typeof status.code === 'string') {
           errorCodes.push(status.code);
         }
       });
@@ -185,7 +185,7 @@ describe('Invalid Credential Test', () => {
     const validationResultsTyped = validationResults as ValidationResults | undefined;
     if (validationResultsTyped?.active_manifest?.failure) {
       validationResultsTyped.active_manifest.failure.forEach((failure: Record<string, unknown>) => {
-        if (failure.code && !errorCodes.includes(failure.code)) {
+        if (failure.code && typeof failure.code === 'string' && !errorCodes.includes(failure.code)) {
           errorCodes.push(failure.code);
         }
       });

@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { DIDCommManager } from '@openverifiable/open-verifiable-id-sdk';
 import { requireActiveRelationship, handleRelationshipInit, isRelationshipMessage } from '../middleware/relationship.js';

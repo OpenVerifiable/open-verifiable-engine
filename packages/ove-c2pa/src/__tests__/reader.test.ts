@@ -53,8 +53,12 @@ describe('C2paReader', () => {
 
     vi.mocked(C2paReader.fromAsset).mockResolvedValue({
       json: () => ({ active_manifest: 'manifest-id' }),
-      getActive: () => mockActiveManifest
-    } as Awaited<ReturnType<typeof C2paReader.fromAsset>>);
+      getActive: () => mockActiveManifest,
+      remoteUrl: () => '',
+      isEmbedded: () => true,
+      resourceToAsset: async () => 0,
+      activeLabel: () => 'manifest-id',
+    } as unknown as Awaited<ReturnType<typeof C2paReader.fromAsset>>);
 
     const result = await reader.read(testBuffer, 'image/png');
     
@@ -73,8 +77,12 @@ describe('C2paReader', () => {
 
     vi.mocked(C2paReader.fromAsset).mockResolvedValue({
       json: () => ({ active_manifest: 'id' }),
-      getActive: () => mockActiveManifest
-    } as Awaited<ReturnType<typeof C2paReader.fromAsset>>);
+      getActive: () => mockActiveManifest,
+      remoteUrl: () => '',
+      isEmbedded: () => true,
+      resourceToAsset: async () => 0,
+      activeLabel: () => 'id',
+    } as unknown as Awaited<ReturnType<typeof C2paReader.fromAsset>>);
 
     const result = await reader.read(testBuffer, 'image/jpeg');
     
@@ -99,8 +107,12 @@ describe('C2paReader', () => {
       getActive: () => ({
         assertions: null, // Null assertions
         signature_info: { issuer: 'Test' }
-      })
-    } as Awaited<ReturnType<typeof C2paReader.fromAsset>>);
+      }),
+      remoteUrl: () => '',
+      isEmbedded: () => true,
+      resourceToAsset: async () => 0,
+      activeLabel: () => 'id',
+    } as unknown as Awaited<ReturnType<typeof C2paReader.fromAsset>>);
 
     const result = await reader.read(testBuffer, 'image/png');
     expect(result.c2paHash).toBeUndefined();
@@ -117,8 +129,12 @@ describe('C2paReader', () => {
 
       vi.mocked(C2paReader.fromAsset).mockResolvedValue({
         json: () => ({ active_manifest: 'id' }),
-        getActive: () => mockActiveManifest
-      } as Awaited<ReturnType<typeof C2paReader.fromAsset>>);
+        getActive: () => mockActiveManifest,
+        remoteUrl: () => '',
+        isEmbedded: () => true,
+        resourceToAsset: async () => 0,
+        activeLabel: () => 'id',
+      } as unknown as Awaited<ReturnType<typeof C2paReader.fromAsset>>);
 
       const result = await reader.read(testBuffer, 'image/jpeg');
       
@@ -224,8 +240,12 @@ describe('C2paReader', () => {
 
       vi.mocked(C2paReader.fromAsset).mockResolvedValue({
         json: () => ({ active_manifest: 'manifest-id' }),
-        getActive: () => mockActiveManifest
-      } as Awaited<ReturnType<typeof C2paReader.fromAsset>>);
+        getActive: () => mockActiveManifest,
+        remoteUrl: () => '',
+        isEmbedded: () => true,
+        resourceToAsset: async () => 0,
+        activeLabel: () => 'manifest-id',
+      } as unknown as Awaited<ReturnType<typeof C2paReader.fromAsset>>);
 
       const result = await reader.read(testBuffer, 'video/mp4');
       

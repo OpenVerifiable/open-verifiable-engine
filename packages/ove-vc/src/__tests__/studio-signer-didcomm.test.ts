@@ -92,7 +92,7 @@ describe('StudioSigner DIDComm', () => {
       }),
     };
 
-    signer = new StudioSigner(httpClient as CheqdStudioClient);
+    signer = new StudioSigner(httpClient as unknown as CheqdStudioClient);
 
     const vc: PoUCredential = {
       '@context': ['https://www.w3.org/2018/credentials/v1'],

@@ -10,6 +10,7 @@ import { setupServer } from 'msw/node';
 import { http, HttpResponse } from 'msw';
 import { GeneratedCheqdStudioClient } from '../cheqdClient.js';
 import type { ResourceMetadata, ResourceSearchResponse } from '../cheqdClient.js';
+import { setStudioConfig } from '../mutator.js';
 
 // MSW server for real HTTP integration
 const server = setupServer();
@@ -47,6 +48,11 @@ describe('GeneratedCheqdStudioClient', () => {
 
   beforeEach(() => {
     client = new GeneratedCheqdStudioClient(baseURL, apiKey);
+    // Set the global config for customInstance
+    setStudioConfig({
+      baseUrl: baseURL,
+      apiKey: apiKey
+    });
   });
 
   describe('constructor', () => {

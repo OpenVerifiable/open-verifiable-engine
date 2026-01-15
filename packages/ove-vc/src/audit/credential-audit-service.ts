@@ -31,7 +31,7 @@ export interface CredentialAuditOptions {
 
 export class CredentialAuditService {
   constructor(
-    private agent: TAgent<Record<string, unknown>> & {
+    private agent: TAgent<any> & {
       cheqdCreateResource?: (args: {
         collectionId: string;
         resourceName: string;

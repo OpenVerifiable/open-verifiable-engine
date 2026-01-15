@@ -1,18 +1,16 @@
 import type { VerifiableCredential } from '@veramo/core';
 import Ajv2020 from 'ajv/dist/2020.js';
 import type { ErrorObject, ValidateFunction } from 'ajv';
+import type { Ajv as AjvType } from 'ajv';
 import { readFileSync, existsSync, readdirSync, statSync } from 'fs';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 
 // Handle ESM/CJS interop for Ajv
 // Ajv2020 is exported as default, but we need to extract the class
-type AjvClass = typeof Ajv2020.default extends new (...args: unknown[]) => unknown 
-  ? typeof Ajv2020.default 
-  : typeof Ajv2020;
-const Ajv: AjvClass = ('default' in Ajv2020 && typeof Ajv2020.default === 'function') 
-  ? (Ajv2020.default as AjvClass)
-  : (Ajv2020 as unknown as AjvClass);
+const Ajv = ('default' in Ajv2020 && typeof Ajv2020.default === 'function') 
+  ? Ajv2020.default 
+  : (Ajv2020 as unknown as typeof Ajv2020.default);
 
 // Get the directory of the current module (for ESM)
 const __filename = fileURLToPath(import.meta.url);
@@ -47,10 +45,10 @@ export interface SchemaSource {
  */
 export class SchemaRegistry {
   private schemas = new Map<string, CredentialSchema>();
-  private ajv: InstanceType<AjvClass>;
+  private ajv: AjvType;
 
   constructor() {
-    this.ajv = new Ajv({ allErrors: true });
+    this.ajv = new Ajv({ allErrors: true }) as AjvType;
   }
 
   /**
@@ -129,13 +127,16 @@ export class SchemaRegistry {
       const schemaContent = await response.json() as Record<string, unknown>;
 
       // Use the schema's $id as the primary identifier (this is what AJV uses internally)
-      const schemaId = schemaContent.$id || schemaUrl || schemaPath.split('/').pop() || 'unknown';
+      const schemaId = (typeof schemaContent.$id === 'string' ? schemaContent.$id : null) || schemaUrl || schemaPath.split('/').pop() || 'unknown';
       
       // Check if schema already exists (e.g., loaded from local filesystem)
       // AJV registers schemas by their $id field, so check that first
-      if (schemaContent.$id && (this.schemas.has(schemaContent.$id) || this.ajv.getSchema(schemaContent.$id))) {
-        // Schema already loaded, skip
-        return;
+      if (typeof schemaContent.$id === 'string') {
+        const schemaIdStr = schemaContent.$id;
+        if (this.schemas.has(schemaIdStr) || this.ajv.getSchema(schemaIdStr)) {
+          // Schema already loaded, skip
+          return;
+        }
       }
       
       // Also check by our computed schemaId
@@ -147,13 +148,13 @@ export class SchemaRegistry {
       // Extract schema metadata
       const schema: CredentialSchema = {
         id: schemaId,
-        title: schemaContent.title || schemaPath.split('/').pop() || 'Untitled Schema',
-        description: schemaContent.description,
+        title: (typeof schemaContent.title === 'string' ? schemaContent.title : null) || schemaPath.split('/').pop() || 'Untitled Schema',
+        description: typeof schemaContent.description === 'string' ? schemaContent.description : undefined,
         category: this.determineCategory(schemaContent),
-        version: schemaContent.version || '1.0.0',
+        version: (typeof schemaContent.version === 'string' ? schemaContent.version : null) || '1.0.0',
         content: schemaContent,
         trustFrameworks: this.extractTrustFrameworks(schemaContent),
-        ocaBundleId: schemaContent.ocaBundleId,
+        ocaBundleId: typeof schemaContent.ocaBundleId === 'string' ? schemaContent.ocaBundleId : undefined,
       };
 
       this.schemas.set(schema.id, schema);
@@ -268,18 +269,18 @@ export class SchemaRegistry {
    */
   private async loadSchemaFromFile(filePath: string): Promise<void> {
     try {
-      const schemaContent = JSON.parse(readFileSync(filePath, 'utf-8'));
+      const schemaContent = JSON.parse(readFileSync(filePath, 'utf-8')) as Record<string, unknown>;
 
       // Extract schema metadata
       const schema: CredentialSchema = {
-        id: schemaContent.$id || filePath.split('/').pop()?.replace('.json', '') || 'unknown',
-        title: schemaContent.title || filePath.split('/').pop()?.replace('.json', '') || 'Untitled Schema',
-        description: schemaContent.description,
+        id: (typeof schemaContent.$id === 'string' ? schemaContent.$id : null) || filePath.split('/').pop()?.replace('.json', '') || 'unknown',
+        title: (typeof schemaContent.title === 'string' ? schemaContent.title : null) || filePath.split('/').pop()?.replace('.json', '') || 'Untitled Schema',
+        description: typeof schemaContent.description === 'string' ? schemaContent.description : undefined,
         category: this.determineCategory(schemaContent),
-        version: schemaContent.version || '1.0.0',
+        version: (typeof schemaContent.version === 'string' ? schemaContent.version : null) || '1.0.0',
         content: schemaContent,
         trustFrameworks: this.extractTrustFrameworks(schemaContent),
-        ocaBundleId: schemaContent.ocaBundleId,
+        ocaBundleId: typeof schemaContent.ocaBundleId === 'string' ? schemaContent.ocaBundleId : undefined,
       };
 
       // Only add if not already loaded (local takes precedence)

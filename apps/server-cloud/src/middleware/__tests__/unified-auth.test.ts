@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import type { FastifyRequest, FastifyReply } from 'fastify';
 import { unifiedAuth } from '../unified-auth.js';

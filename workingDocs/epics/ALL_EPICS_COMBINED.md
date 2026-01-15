@@ -1,7 +1,33 @@
 # OpenVerifiable Engine - All Epics & Stories
 
-**Last Updated:** 2025-01-27  
+**Last Updated:** 2025-12-28  
 **Status:** Master Documentation - All Epics Combined
+**Implementation Audit:** See [audits/](./audits/) directory for detailed implementation status
+
+---
+
+## Implementation Audit Reports
+
+Detailed implementation audits are available for each epic:
+
+- [EPIC_0_IMPLEMENTATION_AUDIT.md](./audits/EPIC_0_IMPLEMENTATION_AUDIT.md) - Local Trust Cluster
+- [EPIC_1_IMPLEMENTATION_AUDIT.md](./audits/EPIC_1_IMPLEMENTATION_AUDIT.md) - PUT Core
+- [EPIC_2_IMPLEMENTATION_AUDIT.md](./audits/EPIC_2_IMPLEMENTATION_AUDIT.md) - Patreon-Gated Vaults
+- [EPIC_3_IMPLEMENTATION_AUDIT.md](./audits/EPIC_3_IMPLEMENTATION_AUDIT.md) - X.402 + USDC
+- [EPIC_4_IMPLEMENTATION_AUDIT.md](./audits/EPIC_4_IMPLEMENTATION_AUDIT.md) - Visual Risk Rubric (ERR v1)
+- [EPIC_5_IMPLEMENTATION_AUDIT.md](./audits/EPIC_5_IMPLEMENTATION_AUDIT.md) - C2PA Signing
+- [EPIC_6_IMPLEMENTATION_AUDIT.md](./audits/EPIC_6_IMPLEMENTATION_AUDIT.md) - Creator Identity & VPC
+- [EPIC_7_IMPLEMENTATION_AUDIT.md](./audits/EPIC_7_IMPLEMENTATION_AUDIT.md) - Persona DIDs & Relationships
+- [EPIC_8_IMPLEMENTATION_AUDIT.md](./audits/EPIC_8_IMPLEMENTATION_AUDIT.md) - Public Verification Explorer
+- [EPIC_9_IMPLEMENTATION_AUDIT.md](./audits/EPIC_9_IMPLEMENTATION_AUDIT.md) - Platform SDK + CLI
+- [EPIC_10_IMPLEMENTATION_AUDIT.md](./audits/EPIC_10_IMPLEMENTATION_AUDIT.md) - End-to-End Pipeline
+- [EPIC_11_IMPLEMENTATION_AUDIT.md](./audits/EPIC_11_IMPLEMENTATION_AUDIT.md) - Enhanced Risk Engine (ERR v2)
+- [EPIC_12_IMPLEMENTATION_AUDIT.md](./audits/EPIC_12_IMPLEMENTATION_AUDIT.md) - Developer Ecosystem
+- [EPIC_13_IMPLEMENTATION_AUDIT.md](./audits/EPIC_13_IMPLEMENTATION_AUDIT.md) - Producer Vaults
+
+**Additional Documents:**
+- [CODEBASE_DOMAIN_CLASSIFICATION.md](./audits/CODEBASE_DOMAIN_CLASSIFICATION.md) - OVE vs OriginVault separation
+- [MIGRATION_PLAN.md](./audits/MIGRATION_PLAN.md) - Code migration strategy
 
 ---
 
@@ -28,9 +54,13 @@
 
 **Goal**: Build a local, sovereign OriginVault cluster that anyone can run (developer, creator, newsroom, enterprise).
 
-**Status**: ✅ Complete
+**Status**: ✅ Complete (100%)
+
+**Code Domain**: OVE (Infrastructure)
 
 **Dependencies**: None (this is the base system)
+
+**Implementation Status**: See [EPIC_0_IMPLEMENTATION_AUDIT.md](./audits/EPIC_0_IMPLEMENTATION_AUDIT.md)
 
 ### Story Groups
 
@@ -66,9 +96,13 @@
 
 **Goal**: Enable creators to verify content, generate PoU credentials, and anchor provenance.
 
-**Status**: ✅ Complete (v1)
+**Status**: ✅ Complete (100%)
+
+**Code Domain**: OVE (Generic Verification Engine)
 
 **Dependencies**: EPIC 0
+
+**Implementation Status**: See [EPIC_1_IMPLEMENTATION_AUDIT.md](./audits/EPIC_1_IMPLEMENTATION_AUDIT.md)
 
 ### Summary
 
@@ -120,9 +154,15 @@ This epic covers the core upload → proof-of-upload → trustRecord → verific
 
 **Goal**: Allow creators to host a private vault where paying Patreon supporters can access verified content **and tier-based provenance evidence**, creating the first human + machine provenance economy.
 
-**Status**: 📋 Planning Complete, Ready for Implementation
+**Status**: ❌ Not Started (0%)
+
+**Code Domain**: OriginVault (Business Logic)
 
 **Dependencies**: EPIC 1, EPIC 6 (Creator Identity & VPC), EPIC 13 (Producer Vaults), EPIC 3/14 (X.402 Evidence Disclosure)
+
+**Implementation Status**: See [EPIC_2_IMPLEMENTATION_AUDIT.md](./audits/EPIC_2_IMPLEMENTATION_AUDIT.md)
+
+**Note**: This epic should be implemented in OriginVault repository, not OVE. Patreon integration is platform-specific business logic.
 
 **Strategic Value**: Unifies human access (Patreon) and machine access (X.402) under a single vault access policy, enabling creators to monetize both content and provenance insights.
 
@@ -206,9 +246,15 @@ Evidence is organized into bundles that map to access tiers:
 
 **Goal**: Enable third parties (AI companies, platforms, verifiers) to pay to access provenance evidence using an open, interoperable payment protocol.
 
-**Status**: 🆕 New Epic
+**Status**: ❌ Not Started (0%)
+
+**Code Domain**: OriginVault (Business Logic)
 
 **Dependencies**: EPIC 1
+
+**Implementation Status**: See [EPIC_3_IMPLEMENTATION_AUDIT.md](./audits/EPIC_3_IMPLEMENTATION_AUDIT.md)
+
+**Note**: This epic should be implemented in OriginVault repository. Payment processing and monetization are business logic, not generic infrastructure.
 
 ### Story Groups
 
@@ -244,9 +290,13 @@ Evidence is organized into bundles that map to access tiers:
 
 **Goal**: Provide objective risk flags for a content asset. This supports trust scores, education, and downstream verifications.
 
-**Status**: ✅ Complete (delivered as part of EPIC 1)
+**Status**: ✅ Complete (100%)
+
+**Code Domain**: OVE (Generic Risk Analysis)
 
 **Dependencies**: EPIC 1
+
+**Implementation Status**: See [EPIC_4_IMPLEMENTATION_AUDIT.md](./audits/EPIC_4_IMPLEMENTATION_AUDIT.md)
 
 ### Story Groups
 
@@ -285,7 +335,13 @@ Evidence is organized into bundles that map to access tiers:
 
 **Goal**: Move from reading C2PA manifests to **issuing** them, becoming a first-class C2PA actor.
 
-**Status**: 🟡 In Progress (~75% Complete)
+**Status**: 🟢 75% Complete
+
+**Code Domain**: OVE (Open Standard Implementation)
+
+**Implementation Status**: See [EPIC_5_IMPLEMENTATION_AUDIT.md](./audits/EPIC_5_IMPLEMENTATION_AUDIT.md)
+
+**Note**: Core functionality complete. Two stories deferred (TEE key generation, remote CA signing) but current implementation is production-ready for development.
 
 ### Story Groups
 
@@ -310,9 +366,15 @@ Evidence is organized into bundles that map to access tiers:
 
 **Goal**: Let creators verify themselves on their terms using multiple identity providers, enabling trust signals and identity risk clearance.
 
-**Status**: 🆕 New Epic
+**Status**: ❌ Not Started (0%)
 
-**Dependencies**: EPIC 0 (Local Trust Cluster), EPIC 7 (Producer Vaults - for vault publishing)
+**Code Domain**: Mixed (OVE schemas, OriginVault business logic)
+
+**Dependencies**: EPIC 0 (Local Trust Cluster), EPIC 13 (Producer Vaults - for vault publishing)
+
+**Implementation Status**: See [EPIC_6_IMPLEMENTATION_AUDIT.md](./audits/EPIC_6_IMPLEMENTATION_AUDIT.md)
+
+**Note**: VPC schemas should be in OVE (generic), identity provider integrations should be in OriginVault (creator-specific).
 
 ### Story Groups
 
@@ -349,9 +411,15 @@ Evidence is organized into bundles that map to access tiers:
 
 **Goal**: Introduce contextual, pairwise, privacy-preserving identity; allow endorsements, witnessed credentials, and trust graph beginnings.
 
-**Status**: 🆕 New Epic
+**Status**: ❌ Not Started (0%)
+
+**Code Domain**: Mixed (OVE DID primitives, OriginVault creator workflows)
 
 **Dependencies**: EPIC 6
+
+**Implementation Status**: See [EPIC_7_IMPLEMENTATION_AUDIT.md](./audits/EPIC_7_IMPLEMENTATION_AUDIT.md)
+
+**Note**: DID/credential primitives should be in OVE (generic), creator persona workflows should be in OriginVault (business logic).
 
 ### Story Groups
 
@@ -391,9 +459,15 @@ Evidence is organized into bundles that map to access tiers:
 
 **Goal**: Provide a public-facing, trust-enhancing viewer for any asset hash or DID.
 
-**Status**: 🆕 New Epic
+**Status**: 🟡 40% Complete
+
+**Code Domain**: OVE (Generic Verification UI)
 
 **Dependencies**: EPIC 1, EPIC 4
+
+**Implementation Status**: See [EPIC_8_IMPLEMENTATION_AUDIT.md](./audits/EPIC_8_IMPLEMENTATION_AUDIT.md)
+
+**Note**: Basic verification page exists (from EPIC 1). Enhanced features (anchor explorer, trust score visualization, embeddable widgets) pending.
 
 ### Story Groups
 
@@ -423,11 +497,17 @@ Evidence is organized into bundles that map to access tiers:
 
 ## EPIC 9: Platform SDK + CLI {#epic-9}
 
-**Goal**: Enable platforms, developers, and apps to integrate OriginVault verification.
+**Goal**: Enable platforms, developers, and apps to integrate OpenVerifiable verification.
 
-**Status**: 🟡 ~60% Complete
+**Status**: 🟡 60% Complete
+
+**Code Domain**: OVE (Developer Tools)
 
 **Dependencies**: EPIC 1, EPIC 4
+
+**Implementation Status**: See [EPIC_9_IMPLEMENTATION_AUDIT.md](./audits/EPIC_9_IMPLEMENTATION_AUDIT.md)
+
+**Note**: Core SDK functionality exists in `@ove/engine-core`. Missing: thin wrapper with authentication, verification CLI commands, integration examples.
 
 ### Story Groups
 
@@ -465,9 +545,15 @@ Evidence is organized into bundles that map to access tiers:
 
 **Goal**: Demonstrate how creators earn income from verifications, unlocks, and promises-of-use.
 
-**Status**: 🆕 New Epic
+**Status**: ❌ Not Started (0%)
+
+**Code Domain**: OriginVault (Business Logic)
 
 **Dependencies**: EPIC 3, EPIC 9
+
+**Implementation Status**: See [EPIC_10_IMPLEMENTATION_AUDIT.md](./audits/EPIC_10_IMPLEMENTATION_AUDIT.md)
+
+**Note**: This epic should be implemented in OriginVault repository. Pipeline orchestration, earnings, and payouts are creator-specific business logic.
 
 ### Story Groups
 
@@ -504,7 +590,13 @@ Evidence is organized into bundles that map to access tiers:
 
 **Status**: 🟢 86% Complete (6/7 stories)
 
+**Code Domain**: OVE (Generic Risk Analysis)
+
 **Dependencies**: EPIC 1, EPIC 4
+
+**Implementation Status**: See [EPIC_11_IMPLEMENTATION_AUDIT.md](./audits/EPIC_11_IMPLEMENTATION_AUDIT.md)
+
+**Note**: All backend analyzers complete. Only frontend risk dashboard visualization (Story 11.7) pending.
 
 ### Story Groups
 
@@ -539,11 +631,17 @@ Evidence is organized into bundles that map to access tiers:
 
 ## EPIC 12: Developer Ecosystem & Plugin Architecture {#epic-12}
 
-**Goal**: Enable developers to build on vaults and extend OV functionality via SDKs and Plugins.
+**Goal**: Enable developers to build on vaults and extend OVE functionality via SDKs and Plugins.
 
-**Status**: 🟡 ~40% Complete
+**Status**: 🟡 40% Complete
+
+**Code Domain**: OVE (Developer Tools)
 
 **Dependencies**: EPIC 0 (Local Trust Cluster)
+
+**Implementation Status**: See [EPIC_12_IMPLEMENTATION_AUDIT.md](./audits/EPIC_12_IMPLEMENTATION_AUDIT.md)
+
+**Note**: Plugin architecture exists in `open-verifiable-id-sdk` (external repo) but needs OVE-specific adaptation. Dev environment exists via EPIC 0.
 
 ### Story Groups
 
@@ -578,11 +676,17 @@ Evidence is organized into bundles that map to access tiers:
 
 **Goal**: Provide every creator with a verifiable, private, portable vault for assets and identity.
 
-**Status**: 🟡 ~30% Complete (55% complete, Phase 1 of EPIC 2 will complete it)
+**Status**: 🟡 30% Complete
+
+**Code Domain**: OriginVault (Business Logic)
 
 **Dependencies**: EPIC 1
 
+**Implementation Status**: See [EPIC_13_IMPLEMENTATION_AUDIT.md](./audits/EPIC_13_IMPLEMENTATION_AUDIT.md)
+
 **Note**: This was previously EPIC 7 but moved to EPIC 13 to make room for Persona DIDs (now EPIC 7).
+
+**CRITICAL BLOCKER**: `packages/ove-vault-manager/` package does not exist. This blocks EPIC 2 entirely. Decision needed: Should vault manager be in OVE (generic) or OriginVault (creator-specific)?
 
 ### Story Groups
 
@@ -610,22 +714,22 @@ Evidence is organized into bundles that map to access tiers:
 
 ## Epic Status Summary
 
-| Epic | Status | Completion | Dependencies |
-|------|--------|------------|--------------|
-| **EPIC 0** | ✅ Complete | 100% | None |
-| **EPIC 1** | ✅ Complete | 100% | EPIC 0 |
-| **EPIC 2** | 📋 Planning | 0% | EPIC 1, EPIC 6, EPIC 13, EPIC 3 |
-| **EPIC 3** | 🆕 New | 0% | EPIC 1 |
-| **EPIC 4** | ✅ Complete | 100% | EPIC 1 |
-| **EPIC 5** | 🟡 In Progress | ~75% | EPIC 1 |
-| **EPIC 6** | 🆕 New | 0% | EPIC 0, EPIC 7 |
-| **EPIC 7** | 🆕 New | 0% | EPIC 6 |
-| **EPIC 8** | 🆕 New | 0% | EPIC 1, EPIC 4 |
-| **EPIC 9** | 🟡 In Progress | ~60% | EPIC 1, EPIC 4 |
-| **EPIC 10** | 🆕 New | 0% | EPIC 3, EPIC 9 |
-| **EPIC 11** | 🟢 In Progress | 86% | EPIC 1, EPIC 4 |
-| **EPIC 12** | 🟡 In Progress | ~40% | EPIC 0 |
-| **EPIC 13** | 🟡 In Progress | ~30% (55%) | EPIC 1 |
+| Epic | Status | Completion | Code Domain | Dependencies |
+|------|--------|------------|-------------|--------------|
+| **EPIC 0** | ✅ Complete | 100% | OVE | None |
+| **EPIC 1** | ✅ Complete | 100% | OVE | EPIC 0 |
+| **EPIC 2** | ❌ Not Started | 0% | OriginVault | EPIC 1, EPIC 6, EPIC 13, EPIC 3 |
+| **EPIC 3** | ❌ Not Started | 0% | OriginVault | EPIC 1 |
+| **EPIC 4** | ✅ Complete | 100% | OVE | EPIC 1 |
+| **EPIC 5** | 🟢 In Progress | 75% | OVE | EPIC 1 |
+| **EPIC 6** | ❌ Not Started | 0% | Mixed | EPIC 0, EPIC 13 |
+| **EPIC 7** | ❌ Not Started | 0% | Mixed | EPIC 6 |
+| **EPIC 8** | 🟡 In Progress | 40% | OVE | EPIC 1, EPIC 4 |
+| **EPIC 9** | 🟡 In Progress | 60% | OVE | EPIC 1, EPIC 4 |
+| **EPIC 10** | ❌ Not Started | 0% | OriginVault | EPIC 3, EPIC 9 |
+| **EPIC 11** | 🟢 In Progress | 86% | OVE | EPIC 1, EPIC 4 |
+| **EPIC 12** | 🟡 In Progress | 40% | OVE | EPIC 0 |
+| **EPIC 13** | 🟡 In Progress | 30% | OriginVault | EPIC 1 |
 
 **Legend**:
 - ✅ Complete
@@ -680,8 +784,18 @@ EPIC 1 (Complete)
 
 ---
 
-**Document Version**: 1.0  
-**Last Updated**: 2025-01-27  
+**Document Version**: 2.0  
+**Last Updated**: 2025-12-28  
 **Maintained By**: OpenVerifiable Engineering Team
+
+---
+
+## Code Domain Classification
+
+For detailed classification of OVE vs OriginVault components, see:
+- [CODEBASE_DOMAIN_CLASSIFICATION.md](./audits/CODEBASE_DOMAIN_CLASSIFICATION.md)
+- [MIGRATION_PLAN.md](./audits/MIGRATION_PLAN.md)
+
+**Key Principle**: OVE = Generic infrastructure that any platform could use. OriginVault = Creator-specific business logic and monetization features.
 
 

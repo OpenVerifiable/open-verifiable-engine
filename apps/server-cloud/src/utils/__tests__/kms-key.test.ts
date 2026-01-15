@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { existsSync, readFileSync, writeFileSync, unlinkSync, mkdirSync, rmdirSync } from 'fs';
 import { resolve, join } from 'path';

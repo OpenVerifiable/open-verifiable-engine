@@ -22,6 +22,7 @@ const ENGINE_ROOT = join(__dirname, '../../..');
 // Check if this is the sync-env command (handle it directly)
 const args = process.argv.slice(2);
 const isSyncEnvCommand = args[0] === 'sync-env';
+const isDoctorCommand = args[0] === 'doctor';
 
 if (isSyncEnvCommand) {
   // Handle sync-env command directly
@@ -41,6 +42,18 @@ if (isSyncEnvCommand) {
       process.exit(result.success ? 0 : 1);
     } catch (error: any) {
       console.error('Error running sync-env:', error.message);
+      process.exit(1);
+    }
+  })();
+} else if (isDoctorCommand) {
+  // Handle doctor command directly
+  (async () => {
+    try {
+      const { runDoctor } = await import('../src/commands/doctor.js');
+      const result = await runDoctor(ENGINE_ROOT);
+      process.exit(result.ok ? 0 : 1);
+    } catch (error: any) {
+      console.error('Error running doctor:', error.message);
       process.exit(1);
     }
   })();

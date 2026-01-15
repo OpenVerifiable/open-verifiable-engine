@@ -61,6 +61,15 @@ An Architecture Decision Record captures an important architectural decision mad
 - [ADR-040: Content Registration Service](040-content-registration-service.md) - Content indexing & querying
 - [ADR-041: Risk Registry Integration](041-risk-registry-integration.md) - External flag registry integration
 
+### C2PA Conformance & PUT (045-052)
+- [ADR-045: C2PA Level 1 Conformance Execution Strategy](045-c2pa-conformance-execution-strategy.md) - Conformance execution plan
+- [ADR-046: Production Key Management with HashiCorp Vault](046-production-key-management-vault.md) - Level 1 key management
+- [ADR-047: Vulnerability Scanning and Remediation Enforcement](047-vulnerability-scanning-enforcement.md) - CI/CD security automation
+- [ADR-048: C2PA Format Support & Test Evidence Matrix](048-format-support-matrix.md) - Format support and test evidence
+- [ADR-049: PUT as C2PA Conforming Product Definition](049-put-conforming-product-definition.md) ⚠️ NEW - PUT product definition
+- [ADR-050: PUT CLI Architecture](050-put-cli-architecture.md) ⚠️ NEW - CLI interface design
+- [ADR-052: C2PA Signing with TEE/HSM Architecture](052-c2pa-tee-hsm-architecture.md) ⚠️ NEW - Level 2 infrastructure
+
 ## ADR Template
 
 When creating a new ADR, use this template:
@@ -128,6 +137,6 @@ When making significant architectural decisions:
 
 ---
 
-**Last Updated**: 2025-01-14  
-**Total ADRs**: 41
+**Last Updated**: 2026-01-12  
+**Total ADRs**: 48
 

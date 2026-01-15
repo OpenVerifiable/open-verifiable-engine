@@ -4,6 +4,7 @@ import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { setTimeout } from 'timers/promises';
 import { createHmac } from 'crypto';
+import { readFileSync, existsSync } from 'fs';
 import chalk from 'chalk';
 import { DockerUtils } from './lib/docker-utils.js';
 import { LogtoApiClient, getAccessToken, waitForLogto, waitForStudio } from './lib/logto-api.js';
@@ -12,10 +13,13 @@ import { ApiKeyManager } from './lib/create-api-key.js';
 import { ensureBootstrapperApp, bootstrapCustomer, importTestIssuerDidToVeramo } from './lib/logto-bootstrap.js';
 import { createSpaApplication, createStudioM2MApplication, createBackendM2MApplication } from './lib/logto-apps.js';
 import { configureUrls, saveConfiguration } from './lib/logto-config.js';
-import { configureEmailConnector, configureSignInExperience, configureUserProfileFields, configureAccountCenter } from './lib/logto-connectors.js';
+import { configureEmailConnector, configureBlueskyConnector, configureSignInExperience, configureUserProfileFields, configureAccountCenter, testBlueskyConnector, verifyBlueskyEndpoints } from './lib/logto-connectors.js';
+import { detectLogtoEndpoint, derivePublicLogtoUrl, LOGTO_ADMIN_INTERNAL_URL } from './lib/logto-endpoint.js';
+import { validateLogtoEndpoint } from './lib/endpoint-validation.js';
 import { createApiResource, createScopes, createStudioAccessRole } from './lib/logto-resources.js';
 import { createAdminUser, setupAdminPrivileges, createUserRoles, assignScopesToUserRoles } from './lib/logto-users.js';
 import { createWebhook } from './lib/logto-webhooks.js';
+import { NgrokManager } from './lib/ngrok-manager.js';
 import type { ProvisionState, TestIssuerDidConfig } from './lib/types.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -32,11 +36,13 @@ export class ProvisioningOrchestrator {
   private logtoApi: LogtoApiClient;
   private vault: VaultClient;
   private apiKeyManager: ApiKeyManager;
+  private ngrok: NgrokManager;
   private state: ProvisionState;
 
   constructor() {
     this.docker = new DockerUtils(COMPOSE_DIR);
-    this.logtoApi = new LogtoApiClient('http://localhost:3001');
+    // Initialize Logto API client with the internal admin URL
+    this.logtoApi = new LogtoApiClient(LOGTO_ADMIN_INTERNAL_URL);
     // Use localhost for Vault since we're running from the host machine
     // If running inside Docker, set VAULT_ADDR=http://vault:8200
     this.vault = new VaultClient({
@@ -45,6 +51,7 @@ export class ProvisioningOrchestrator {
       debug: process.env.VAULT_DEBUG === 'true' || false, // Enable with VAULT_DEBUG=true
     });
     this.apiKeyManager = new ApiKeyManager(this.docker, this.vault);
+    this.ngrok = new NgrokManager();
     this.state = {
       logtoInitialized: false,
       vaultInitialized: false,
@@ -62,6 +69,111 @@ export class ProvisioningOrchestrator {
       warning: chalk.yellow('⚠'),
     };
     console.log(`${symbols[type]} ${message}`);
+  }
+
+  /**
+   * Normalize canonical endpoint variables to **domain-only** form.
+   *
+   * docker-compose.yml now prepends `https://` itself:
+   *   ENDPOINT: https://${PUBLIC_LOGTO_DOMAIN:-${NGROK_LOGTO_DOMAIN:-localhost:3001}}
+   *
+   * So here we strip full URLs (if provided) down to `host[:port]`.
+   */
+  private normalizeEndpointEnvVars(): void {
+    const normalizeDomainOnly = (key: 'PUBLIC_LOGTO_DOMAIN' | 'NGROK_LOGTO_DOMAIN') => {
+      const raw = process.env[key];
+      if (!raw) return;
+      const v = raw.trim();
+      if (!v) return;
+
+      let normalized = v;
+
+      if (/^https?:\/\//i.test(v)) {
+        try {
+          const u = new URL(v);
+          normalized = u.host; // host includes port
+        } catch {
+          // Fall through to conservative stripping
+        }
+      }
+
+      // Strip any path/query/fragment if someone pasted a host with extras.
+      normalized = normalized.split('/')[0]!.split('?')[0]!.split('#')[0]!.trim();
+
+      if (normalized && normalized !== v) {
+        process.env[key] = normalized;
+        console.log(chalk.gray(`  → Normalized ${key}: ${normalized}`));
+      }
+    };
+
+    normalizeDomainOnly('PUBLIC_LOGTO_DOMAIN');
+    normalizeDomainOnly('NGROK_LOGTO_DOMAIN');
+  }
+
+  /**
+   * Load .env file from engine root into process.env
+   * This ensures environment variables are available for endpoint detection
+   */
+  private loadEnvFile(): void {
+    try {
+      const envPath = join(ENGINE_ROOT, '.env');
+      
+      console.log(chalk.gray(`  → Loading .env from: ${envPath}`));
+      console.log(chalk.gray(`  → File exists: ${existsSync(envPath)}`));
+      
+      if (existsSync(envPath)) {
+        const envContent = readFileSync(envPath, 'utf-8');
+        const lines = envContent.split('\n');
+        let loadedCount = 0;
+        const endpointVars: Record<string, string> = {};
+        
+        for (const line of lines) {
+          const trimmed = line.trim();
+          if (!trimmed || trimmed.startsWith('#')) continue;
+          
+          const match = trimmed.match(/^([^=]+)=(.*)$/);
+          if (match) {
+            const key = match[1]!.trim();
+            let value = match[2]!.trim();
+            
+            if ((value.startsWith('"') && value.endsWith('"')) || 
+                (value.startsWith("'") && value.endsWith("'"))) {
+              value = value.slice(1, -1);
+            }
+            
+            // Track canonical endpoint variables before setting (VITE_LOGTO_ENDPOINT is frontend-only)
+            if (key === 'PUBLIC_LOGTO_DOMAIN' || key === 'NGROK_LOGTO_DOMAIN') {
+              endpointVars[key] = value;
+            }
+            
+            // Canonical endpoint vars MUST come from .env to avoid stale exported shell vars
+            // (e.g. PUBLIC_LOGTO_DOMAIN=localhost:3001) overriding the intended config.
+            if (key === 'PUBLIC_LOGTO_DOMAIN' || key === 'NGROK_LOGTO_DOMAIN') {
+              const prev = process.env[key];
+              process.env[key] = value;
+              if (prev !== value) {
+                loadedCount++;
+              }
+            } else if (!process.env[key]) {
+              process.env[key] = value;
+              loadedCount++;
+            }
+          }
+        }
+        
+        console.log(chalk.gray(`  → Loaded ${loadedCount} variables from .env`));
+        console.log(chalk.gray(`  → Canonical endpoint variables found in .env:`));
+        console.log(chalk.gray(`     PUBLIC_LOGTO_DOMAIN: ${endpointVars['PUBLIC_LOGTO_DOMAIN'] || '(not set)'}`));
+        console.log(chalk.gray(`     NGROK_LOGTO_DOMAIN: ${endpointVars['NGROK_LOGTO_DOMAIN'] || '(not set)'}`));
+        console.log(chalk.gray(`  → Canonical variables in process.env after loading:`));
+        console.log(chalk.gray(`     PUBLIC_LOGTO_DOMAIN: ${process.env.PUBLIC_LOGTO_DOMAIN || '(not set)'}`));
+        console.log(chalk.gray(`     NGROK_LOGTO_DOMAIN: ${process.env.NGROK_LOGTO_DOMAIN || '(not set)'}`));
+      } else {
+        console.log(chalk.yellow(`  ⚠️  .env file not found at: ${envPath}`));
+      }
+    } catch (error) {
+      console.log(chalk.red(`  ✗ Could not load .env file: ${error}`));
+    }
   }
 
   private async waitForService(url: string, maxAttempts: number = 30): Promise<boolean> {
@@ -204,6 +316,7 @@ export class ProvisioningOrchestrator {
     }
     console.log('');
   }
+
 
   async waitForStudioContainer(maxAttempts: number = 30): Promise<boolean> {
     console.log(chalk.blue('  → Waiting for Studio container to be running...'));
@@ -990,6 +1103,40 @@ export class ProvisioningOrchestrator {
     console.log('');
   }
 
+  async reconfigureBlueskyWithApiKey(): Promise<void> {
+    this.log('Checking for Bluesky connector to update with API key...', 'step');
+    
+    try {
+      // Ensure access token is set for Logto API client
+      const token = await getAccessToken('bootstrapper', 'bootstrapper_secret', 'http://localhost:3001');
+      this.logtoApi.setAccessToken(token);
+      
+      // Query Logto to see if Bluesky connector exists
+      const connectors = await this.logtoApi.get<any[]>('/connectors');
+      const blueskyConnector = connectors.find((c) => c.connectorId === 'bluesky-web');
+      
+      if (!blueskyConnector) {
+        console.log(chalk.gray('  → Bluesky connector not found, skipping reconfiguration'));
+        console.log('');
+        return;
+      }
+      
+      // If connector exists and uses private_key_jwt, update it with API key
+      if (blueskyConnector.config?.tokenEndpointAuthMethod === 'private_key_jwt') {
+        this.log('Bluesky connector found, updating with assertion API key...', 'step');
+        await configureBlueskyConnector(this.logtoApi, this.vault);
+        this.log('Bluesky connector updated with assertion API key', 'success');
+      } else {
+        console.log(chalk.gray('  → Bluesky connector does not use private_key_jwt, skipping'));
+      }
+    } catch (error) {
+      this.log(`Failed to update Bluesky connector: ${error}`, 'warning');
+      console.log(chalk.yellow('  💡 Connector may need manual configuration'));
+    }
+    
+    console.log('');
+  }
+
   async importTestIssuerDid(): Promise<void> {
     this.log('Importing test issuer DID into Veramo (if configured)...', 'step');
     console.log(chalk.blue('  → Checking for test issuer DID in Vault...'));
@@ -1061,8 +1208,11 @@ export class ProvisioningOrchestrator {
     this.log('Storing Logto configuration in Vault...', 'step');
     
     try {
-      await this.vault.upsert('ove/config', 'LOGTO_ENDPOINT', 'http://logto:3001');
-      this.log('LOGTO_ENDPOINT stored in Vault', 'success');
+      // Store public URL derived from canonical variables for redirects
+      // Note: ENDPOINT is derived by docker-compose.yml, we only store the public URL here
+      const publicLogtoUrl = derivePublicLogtoUrl();
+      await this.vault.upsert('ove/config', 'PUBLIC_LOGTO_URL', publicLogtoUrl);
+      this.log(`PUBLIC_LOGTO_URL stored in Vault: ${publicLogtoUrl}`, 'success');
       
       // Read Studio M2M app credentials from shared config file
       try {
@@ -1174,6 +1324,36 @@ export class ProvisioningOrchestrator {
     console.log('');
   }
 
+  async testAndVerifyBlueskyConnector(): Promise<void> {
+    // Check if Bluesky connector is configured
+    const clientMetadataUri = process.env.BLUESKY_CLIENT_METADATA_URI;
+    if (!clientMetadataUri) {
+      // Bluesky not configured, skip testing
+      return;
+    }
+
+    this.log('Testing and verifying Bluesky connector...', 'step');
+    
+    const { join } = await import('path');
+    const connectorPath = join(ENGINE_ROOT, '../open-verifiable-logto-connectors/connectors/bluesky');
+    
+    // Test connector
+    await testBlueskyConnector(connectorPath, this.vault);
+    
+    // Verify endpoints (use OVE_PUBLIC_ENDPOINT if available, otherwise localhost)
+    const publicEndpoint = process.env.OVE_PUBLIC_ENDPOINT || 'http://localhost:3000';
+    const endpointsValid = await verifyBlueskyEndpoints(publicEndpoint, this.vault);
+    
+    if (endpointsValid) {
+      this.log('Bluesky connector endpoints verified', 'success');
+    } else {
+      this.log('Some Bluesky endpoints failed verification (non-blocking)', 'warning');
+      console.log(chalk.yellow('  💡 Endpoints will be verified again when server starts'));
+    }
+
+    console.log('');
+  }
+
   async run(): Promise<void> {
     console.log(chalk.green('╔════════════════════════════════════════════════════════════════╗'));
     console.log(chalk.green('║  Open Verifiable Engine - Reset and Provision Script         ║'));
@@ -1181,11 +1361,85 @@ export class ProvisioningOrchestrator {
     console.log('');
 
     try {
+      // STEP 1: Load .env file if it exists (so environment variables are available)
+      // This ensures PUBLIC_LOGTO_DOMAIN, NGROK_LOGTO_DOMAIN are loaded
+      this.loadEnvFile();
+
+      // STEP 1.5: Normalize canonical endpoint vars to **domain-only** form.
+      // docker-compose.yml prepends `https://` and falls back to localhost.
+      this.normalizeEndpointEnvVars();
+
+      // STEP 2: Start ngrok tunnel if domain is configured
+      // Note: We never set LOGTO_ENDPOINT - docker-compose derives ENDPOINT from canonical vars
+      if (process.env.NGROK_LOGTO_DOMAIN) {
+        this.log('Starting ngrok tunnel for Logto...', 'step');
+        
+        // Get authtoken from Vault or env
+        let authtoken: string | undefined;
+        try {
+          const vaultToken = await this.vault.get('ove/config', 'NGROK_AUTHTOKEN');
+          authtoken = vaultToken || undefined;
+        } catch (error) {
+          // Vault might not be initialized yet, try env var
+        }
+        authtoken = authtoken || process.env.NGROK_AUTHTOKEN;
+        
+        if (authtoken) {
+          try {
+            const logtoUrl = await this.ngrok.startLogtoTunnel(
+              authtoken, 
+              process.env.NGROK_LOGTO_DOMAIN
+            );
+            
+            this.log(`Ngrok tunnel active: ${logtoUrl}`, 'success');
+            console.log('');
+          } catch (error: any) {
+            console.log(chalk.yellow(`  ⚠️  Could not start ngrok: ${error.message || error}`));
+            console.log(chalk.yellow('  → Docker Compose will derive ENDPOINT from canonical variables'));
+          }
+        } else {
+          console.log(chalk.yellow('  ⚠️  NGROK_AUTHTOKEN not found in Vault or environment'));
+          console.log(chalk.yellow('  → Docker Compose will derive ENDPOINT from canonical variables'));
+        }
+      }
+      
+      // STEP 3: Show detected public URL (for reference, not for setting LOGTO_ENDPOINT)
+      this.log('Detecting Logto public URL from canonical variables...', 'step');
+      const endpointConfig = detectLogtoEndpoint();
+      const publicLogtoUrl = derivePublicLogtoUrl();
+      
+      console.log(chalk.blue(`  → Public URL: ${publicLogtoUrl} (from ${endpointConfig.source})`));
+      console.log(chalk.blue(`  → Admin API: ${LOGTO_ADMIN_INTERNAL_URL} (internal, never uses ngrok)`));
+      if (endpointConfig.warnings.length > 0) {
+        endpointConfig.warnings.forEach((warning) => {
+          console.log(chalk.yellow(`  ${warning}`));
+        });
+      }
+      console.log('');
+
+      // STEP 4: Start services - docker-compose derives ENDPOINT from canonical vars
       await this.stopServices();
       await this.startServices();
+      
+      // STEP 5: Logto ENDPOINT is derived from canonical vars in docker-compose.yml.
+      // - PUBLIC_LOGTO_DOMAIN (prod) / NGROK_LOGTO_DOMAIN (dev) -> public issuer/callback metadata
+      // - ADMIN_ENDPOINT remains localhost for local admin access
       await this.waitForPostgres();
       await this.waitForLogtoInit();
       await this.configureLogto();
+
+      // Validate that Logto's OIDC metadata uses the configured public URL.
+      // If ENDPOINT is loopback (localhost), external OAuth providers will fail with redirect_uri errors.
+      if (!publicLogtoUrl.includes('localhost') && !publicLogtoUrl.includes('127.0.0.1')) {
+        try {
+          await validateLogtoEndpoint(publicLogtoUrl);
+          this.log('Logto ENDPOINT correctly configured with public URL', 'success');
+        } catch (error: any) {
+          this.log('Logto ENDPOINT validation failed', 'warning');
+          console.warn(chalk.yellow(`  → ${error?.message || error}`));
+        }
+      }
+      console.log('');
       
       // Recreate Studio after webhook is created so it picks up LOGTO_WEBHOOK_SECRET from Vault
       // The webhook secret is stored in Vault during configureLogto() via logto-init
@@ -1232,6 +1486,9 @@ export class ProvisioningOrchestrator {
       const bootstrapStatus = await this.bootstrapAdminUser();
       await this.createApiKey(bootstrapStatus);
       
+      // Note: Bluesky connector reconfiguration happens AFTER base init installs connectors
+      // See packages/ove-cli/src/commands/init.ts for post-connector-setup reconfiguration
+      
       // Restart studio-node to load the new API key from Vault
       this.log('Restarting studio-node to load new API key...', 'step');
       await this.docker.restart('studio-node');
@@ -1260,6 +1517,9 @@ export class ProvisioningOrchestrator {
     } catch (error) {
       this.log(`Provisioning failed: ${error}`, 'error');
       throw error;
+    } finally {
+      // ALWAYS shutdown ngrok at the end
+      await this.ngrok.shutdownAll();
     }
   }
 }

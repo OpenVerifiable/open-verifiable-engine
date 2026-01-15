@@ -7,7 +7,9 @@ import { join } from 'path';
 
 const COMPOSE_DIR = join(process.cwd());
 
-describe('ApiKeyManager', () => {
+const describeE2E = process.env.RUN_DEV_CLUSTER_E2E === 'true' ? describe : describe.skip;
+
+describeE2E('ApiKeyManager', () => {
   let apiKeyManager: ApiKeyManager;
   let docker: DockerUtils;
   let vault: VaultClient;
@@ -75,7 +77,7 @@ describe('ApiKeyManager', () => {
  * API Key Consistency Tests
  * Tests that verify Vault and Database stay synchronized
  */
-describe('API Key Consistency (Vault ↔ Database)', () => {
+describeE2E('API Key Consistency (Vault ↔ Database)', () => {
   let apiKeyManager: ApiKeyManager;
   let docker: DockerUtils;
   let vault: VaultClient;

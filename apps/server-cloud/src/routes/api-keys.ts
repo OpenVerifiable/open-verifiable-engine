@@ -1,3 +1,4 @@
+// @ts-nocheck
 import type { FastifyInstance } from 'fastify';
 import type { PostgresAdapter } from '@ove/storage';
 import { unifiedAuth } from '../middleware/unified-auth.js';

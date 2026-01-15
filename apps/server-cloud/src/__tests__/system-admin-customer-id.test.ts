@@ -1,3 +1,4 @@
+// @ts-nocheck
 /**
  * Tests for System Admin Customer ID Retrieval
  * Verifies that the system admin customer ID is correctly retrieved from Vault or Logto

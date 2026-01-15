@@ -291,7 +291,7 @@ export class VaultSigner implements ISigner {
 
     try {
       // Get public key from Vault via platform manager
-      const platformManager = (this.keyManager as Record<string, unknown> & { platformManager?: { getPublicKey: (keyId: string) => Promise<Buffer> } }).platformManager;
+      const platformManager = (this.keyManager as unknown as Record<string, unknown> & { platformManager?: { getPublicKey: (keyId: string) => Promise<Buffer> } }).platformManager;
       if (platformManager && typeof platformManager.getPublicKey === 'function') {
         const publicKeyDer = await platformManager.getPublicKey(this.keyId);
         // Create multibase-encoded public key (simplified - production should use proper multibase)
@@ -443,7 +443,7 @@ export class StudioSigner implements ISigner {
     console.log(`[StudioSigner] DIDComm message body keys: ${Object.keys(message.body).join(', ')}`);
 
     // Pack message
-    const packedMessage = await manager.packMessage(message, studioNodeDid);
+    const packedMessage = await (manager as { packMessage: (message: unknown, did: string) => Promise<string> }).packMessage(message, studioNodeDid);
 
     console.log(`[StudioSigner] Packed message type: ${typeof packedMessage}`);
     console.log(`[StudioSigner] Packed message length: ${packedMessage?.length}`);
@@ -471,13 +471,13 @@ export class StudioSigner implements ISigner {
       ? JSON.parse(responseBody).message || responseBody
       : responseBody.message || responseBody;
 
-    const unpacked = await manager.unpackMessage(responseMessage);
+    const unpacked = await (manager as { unpackMessage: (message: unknown) => Promise<{ message: { type: string; body?: { credential?: unknown } } }> }).unpackMessage(responseMessage);
 
     if (unpacked.message.type !== 'https://openverifiable.org/credential/issue/1.0/response') {
       throw new Error(`Unexpected response type: ${unpacked.message.type}`);
     }
 
-    const credential = unpacked.message.body.credential as PoUCredential;
+    const credential = (unpacked.message.body as { credential?: unknown })?.credential as PoUCredential;
     
     if (!credential) {
       console.error(`[StudioSigner] ❌ Credential is undefined in DIDComm response`);

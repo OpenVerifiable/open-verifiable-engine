@@ -1,10 +1,30 @@
-import { describe, it, expect, beforeAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { VaultClient } from '../src/lib/vault-client.js';
+import { DockerUtils } from '../src/lib/docker-utils.js';
+import { join } from 'path';
+
+const COMPOSE_DIR = join(process.cwd());
 
 describe('VaultClient', () => {
   let vault: VaultClient;
+  let docker: DockerUtils;
 
   beforeAll(async () => {
+    docker = new DockerUtils(COMPOSE_DIR);
+    // Ensure Vault is running for these integration tests
+    await docker.composeUp(['vault'], {
+      detach: true,
+      forceRecreate: true,
+      noDeps: true,
+    });
+
+    // Ensure KV engine is enabled and baseline secrets are loaded (vault-init provisions kv/)
+    // Run in the foreground so we can await completion.
+    await docker.composeUp(['vault-init'], {
+      detach: false,
+      forceRecreate: true,
+    });
+
     vault = new VaultClient({
       addr: process.env.VAULT_ADDR || 'http://localhost:8200',
       token: process.env.VAULT_TOKEN || 'dev-root-token',
@@ -16,6 +36,14 @@ describe('VaultClient', () => {
       await new Promise((resolve) => setTimeout(resolve, 2000));
       attempts++;
     }
+
+    if (!(await vault.isHealthy())) {
+      throw new Error('Vault did not become healthy for integration tests');
+    }
+  });
+
+  afterAll(async () => {
+    await docker.composeDown({ volumes: false }).catch(() => {});
   });
 
   it('should upsert values', async () => {

@@ -216,7 +216,7 @@ export class OCAOverlayEngine {
     const requiredFields: string[] = [];
 
     for (const condition of overlay.conditional_overlay) {
-      if (this.shouldApplyCondition(condition as Record<string, unknown> & { condition?: string }, context)) {
+      if (this.shouldApplyCondition(condition as unknown as Record<string, unknown> & { condition?: string }, context)) {
         // Hide attributes for this context
         for (const hiddenAttr of condition.hidden_attributes) {
           conditionalUiSchema[hiddenAttr] = { 'ui:widget': 'hidden' };
@@ -347,7 +347,7 @@ export class OCAOverlayEngine {
       
       // Validate conditional overlays don't expose sensitive data
       if (overlay.type === 'spec/overlays/conditional/1.0') {
-        this.validateConditionalOverlay(overlay as Record<string, unknown> & { conditional_overlay?: Array<Record<string, unknown> & { condition?: string }> }, errors);
+        this.validateConditionalOverlay(overlay as unknown as Record<string, unknown> & { conditional_overlay?: Array<Record<string, unknown> & { condition?: string }> }, errors);
       }
     }
     

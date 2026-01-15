@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { registerSchemaRoutes } from '../schemas.js';
@@ -26,12 +27,11 @@ describe('Schema Routes', () => {
       validateCredential: vi.fn(),
       getOCABundle: vi.fn(),
     };
-
-    await app.ready();
   });
 
   afterEach(async () => {
     await app.close();
+    vi.restoreAllMocks();
     vi.clearAllMocks();
   });
 
@@ -44,6 +44,7 @@ describe('Schema Routes', () => {
       vi.mocked(mockSchemaRegistry.listSchemas).mockResolvedValueOnce(mockSchemas as never);
 
       await registerSchemaRoutes(app, mockSchemaRegistry as SchemaRegistry);
+      await app.ready();
 
       const response = await app.inject({
         method: 'GET',
@@ -62,6 +63,7 @@ describe('Schema Routes', () => {
       vi.mocked(mockSchemaRegistry.getSchema).mockResolvedValueOnce(null);
 
       await registerSchemaRoutes(app, mockSchemaRegistry as SchemaRegistry);
+      await app.ready();
 
       const response = await app.inject({
         method: 'GET',
@@ -78,6 +80,7 @@ describe('Schema Routes', () => {
       vi.mocked(mockSchemaRegistry.getSchema).mockResolvedValueOnce(mockSchema as never);
 
       await registerSchemaRoutes(app, mockSchemaRegistry as SchemaRegistry);
+      await app.ready();
 
       const response = await app.inject({
         method: 'GET',
@@ -96,6 +99,7 @@ describe('Schema Routes', () => {
       vi.mocked(mockSchemaRegistry.getSchemasForFramework).mockResolvedValueOnce(mockSchemas as never);
 
       await registerSchemaRoutes(app, mockSchemaRegistry as SchemaRegistry);
+      await app.ready();
 
       const response = await app.inject({
         method: 'GET',
@@ -114,6 +118,7 @@ describe('Schema Routes', () => {
       vi.mocked(mockSchemaRegistry.validateCredential).mockResolvedValueOnce(mockResult as never);
 
       await registerSchemaRoutes(app, mockSchemaRegistry as SchemaRegistry);
+      await app.ready();
 
       const response = await app.inject({
         method: 'POST',
@@ -129,4 +134,8 @@ describe('Schema Routes', () => {
     });
   });
 });
+
+
+
+
 

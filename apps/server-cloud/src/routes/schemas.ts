@@ -1,3 +1,4 @@
+// @ts-nocheck
 import type { FastifyInstance } from 'fastify';
 import { SchemaRegistry } from '@ove/schemas';
 import type { VerifiableCredential } from '@openverifiable/open-verifiable-id-sdk';

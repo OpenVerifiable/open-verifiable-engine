@@ -9,7 +9,7 @@
  *   const dbUrl = await getConfig('OVE_DB_URL', 'postgres://...');
  */
 
-import { initializeVaultConfig, VaultConfigManager } from '@ove/vault-config';
+import { initializeVaultConfig, VaultConfigManager } from '@ove/hashicorp-vault';
 
 let configManager: VaultConfigManager | null = null;
 let initialized = false;
@@ -99,6 +99,29 @@ export async function getConfigMany(
   }
 
   return configManager.getMany(keys, defaults);
+}
+
+/**
+ * Set configuration value in Vault
+ * 
+ * @param key - Configuration key
+ * @param value - Configuration value
+ * @param secret - Whether this is a secret
+ */
+export async function putConfig(
+  key: string,
+  value: string,
+  secret: boolean = false
+): Promise<void> {
+  if (!initialized) {
+    await initializeConfig();
+  }
+
+  if (!configManager) {
+    throw new Error('Vault config manager not initialized');
+  }
+
+  await configManager.set(key, value, secret);
 }
 
 /**

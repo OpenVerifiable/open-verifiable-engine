@@ -43,7 +43,21 @@ export default [
         ignoreRestSiblings: true
       }],
       // Also disable the base no-unused-vars rule to avoid conflicts
-      'no-unused-vars': 'off'
+      'no-unused-vars': 'off',
+      // Boundary enforcement: OVE must not import OriginVault code
+      'no-restricted-imports': ['error', {
+        patterns: [
+          {
+            group: ['*originvault*', '*OriginVault*'],
+            message: 'OVE packages must not import OriginVault code. See ADR-087.'
+          }
+        ]
+      }],
+      // Boundary enforcement: Product concepts should not appear in OVE infrastructure
+      'no-restricted-syntax': ['error', {
+        selector: "Literal[value=/originvault|newsroom|contributor|editor/i]",
+        message: 'Product concepts should not appear in OVE infrastructure. Use generic Entity terminology. See ADR-087.'
+      }]
     }
   },
   {
