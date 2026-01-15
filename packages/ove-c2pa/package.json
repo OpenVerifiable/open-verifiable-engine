@@ -1,0 +1,35 @@
+{
+  "name": "@ove/c2pa",
+  "version": "0.0.1",
+  "type": "module",
+  "main": "src/index.ts",
+  "files": [
+    "src",
+    "python",
+    "scripts",
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "test": "vitest run",
+    "test:coverage": "vitest run && vitest run --coverage",
+    "test:validate": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "lint": "cross-env ESLINT_USE_FLAT_CONFIG=true eslint --config ../../eslint.config.js \"src/**/*.{ts,tsx}\"",
+    "setup-python": "node scripts/setup-python-deps.js",
+    "postinstall": "npm run setup-python",
+    "test:c2pie": "cd ../open-verifiable-c2pie && ../ove-c2pa/.venv/bin/python3 -m pytest",
+    "build:c2pie": "cd ../open-verifiable-c2pie && ../ove-c2pa/.venv/bin/pip install -e . && ../ove-c2pa/.venv/bin/python3 -m pytest"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "typescript": "^5.0.0",
+    "vitest": "^4.0.13"
+  },
+  "dependencies": {
+    "@contentauth/c2pa-node": "^0.4.0",
+    "@contentauth/c2pa-types": "^0.3.1",
+    "@ove/studio-client": "file:../ove-studio-client"
+  }
+}

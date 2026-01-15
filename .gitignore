@@ -1,0 +1,56 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build outputs
+dist/
+build/
+.next/
+.turbo/
+
+# Test coverage
+coverage/
+*.lcov
+
+# Test results (per ADR 0042)
+test-results/
+
+# Environment
+.env
+.env.local
+.env.*.local
+.ove-kms-key
+
+# OVE CLI Configuration (contains credentials)
+.ove-config.json
+
+# IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# Temporary
+tmp/
+temp/
+*.tmp
+
+# Logto provisioning marker
+tools/dev-cluster/.logto-provisioned
+
+
+# Davia
+.davia/
+.cursor/rules/davia-documentation.mdc
+.davia/davia-documentation.md
