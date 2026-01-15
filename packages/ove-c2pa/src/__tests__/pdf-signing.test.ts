@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 /**
  * Tests for PDF signing functionality
  * These tests verify that PDF files are correctly routed to the Python c2pie script
@@ -165,7 +166,7 @@ startxref
         const signer = await C2paSigner.create({
           certificatePath,
           privateKeyPath,
-          algorithm: alg,
+          algorithm: alg as any, // Type cast for fallback
         });
         return signer;
       } catch (error) {

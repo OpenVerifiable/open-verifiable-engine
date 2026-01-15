@@ -17,6 +17,12 @@ import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 import { tmpdir } from 'node:os';
 
+// Type for Vault manager to avoid circular dependency
+interface VaultConfigManagerLike {
+  get(key: string, defaultValue?: string, secret?: boolean): Promise<string | undefined>;
+  set(key: string, value: string, secret?: boolean): Promise<void>;
+}
+
 const PACKAGE_ROOT = path.resolve(
   fileURLToPath(new URL('.', import.meta.url)),
   '..',
@@ -79,7 +85,7 @@ export interface SignerConfig {
   /** Vault key ID for loading from HashiCorp Vault (Level 1+ compliant) */
   vaultKeyId?: string;
   /** Vault manager instance for key retrieval */
-  vaultManager?: any;  // VaultConfigManager type (avoid circular dependency)
+  vaultManager?: VaultConfigManagerLike;
   /** Signing algorithm to use */
   algorithm?: SigningAlg;
   /** Optional TSA (Time Stamping Authority) URL for timestamping */

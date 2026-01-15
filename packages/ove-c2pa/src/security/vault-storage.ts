@@ -27,7 +27,12 @@
  * ```
  */
 
-import type { VaultConfigManager } from '@ove/hashicorp-vault';
+// Import type only to avoid runtime dependency issues
+// VaultConfigManager will be provided at runtime by consumers
+export interface VaultConfigManager {
+  get(key: string, defaultValue?: string, secret?: boolean): Promise<string | undefined>;
+  set(key: string, value: string, secret?: boolean): Promise<void>;
+}
 
 /**
  * Vault-based C2PA Key Storage

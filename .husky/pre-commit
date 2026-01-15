@@ -1,0 +1,20 @@
+#!/usr/bin/env sh
+
+# C2PA Conformance - Pre-commit checks
+# Ensures code quality before committing
+
+echo "🔍 Running pre-commit checks..."
+
+# 1. Build check (TypeScript compilation)
+echo "📦 Building packages..."
+pnpm build || exit 1
+
+# 2. Lint check
+echo "🔍 Linting code..."
+pnpm lint || exit 1
+
+# 3. Run security tests
+echo "🔐 Running security tests..."
+cd packages/ove-c2pa && pnpm vitest run src/security/__tests__/ || exit 1
+
+echo "✅ All pre-commit checks passed!"

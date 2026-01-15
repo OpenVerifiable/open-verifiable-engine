@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 /**
  * End-to-End Validation Tests
  * 
@@ -99,7 +100,7 @@ async function createSignerWithFallback(algorithm: 'es256' | 'ps256' | 'rs256' =
       const signer = await C2paSigner.create({
         certificatePath: DEFAULT_CERT_PATH,
         privateKeyPath: DEFAULT_KEY_PATH,
-        algorithm: alg,
+        algorithm: alg as any, // Type cast for fallback
       });
       return signer;
     } catch (error) {

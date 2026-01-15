@@ -33,7 +33,8 @@
     "start": "npm run dev",
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
-    "diagnose:ngrok": "npx tsx scripts/diagnose-ngrok.ts"
+    "diagnose:ngrok": "npx tsx scripts/diagnose-ngrok.ts",
+    "prepare": "husky"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.1",
@@ -49,6 +50,8 @@
     "execa": "^9.6.1",
     "express": "^4.21.2",
     "globals": "^16.5.0",
+    "husky": "^9.1.7",
+    "lint-staged": "^16.2.7",
     "turbo": "^2.3.3",
     "typescript": "^5.3.3",
     "typescript-eslint": "^8.48.0",
@@ -87,5 +90,10 @@
     "@veramo/kms-local": "^6.0.0",
     "jose": "^6.1.2",
     "pg": "^8.16.3"
+  },
+  "lint-staged": {
+    "packages/**/*.{ts,tsx}": [
+      "eslint --fix --max-warnings=0"
+    ]
   }
 }

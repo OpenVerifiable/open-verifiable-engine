@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 /**
  * Integration tests for C2paSigner
  * These tests use the actual @contentauth/c2pa-node library with real certificates.
@@ -103,7 +104,7 @@ describe('C2paSigner Integration Tests', () => {
         const signer = await C2paSigner.create({
           certificatePath,
           privateKeyPath,
-          algorithm: alg,
+          algorithm: alg as any, // Type cast for fallback
         });
         return signer;
       } catch (error) {

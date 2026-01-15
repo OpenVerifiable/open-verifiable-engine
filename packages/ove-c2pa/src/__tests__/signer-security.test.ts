@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 /**
  * @conformance O.2
  * @description Tests for C2paSigner security features (Level 1 requirements)

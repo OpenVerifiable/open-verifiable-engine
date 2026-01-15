@@ -45,12 +45,3 @@ lerna-debug.log*
 tmp/
 temp/
 *.tmp
-
-# Logto provisioning marker
-tools/dev-cluster/.logto-provisioned
-
-
-# Davia
-.davia/
-.cursor/rules/davia-documentation.mdc
-.davia/davia-documentation.md

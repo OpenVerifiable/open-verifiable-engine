@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 /**
  * @conformance O.2
  * @description Tests for Vault-based C2PA key storage (Level 1 requirement)
