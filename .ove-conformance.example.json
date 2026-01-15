@@ -3,6 +3,7 @@
   "$comment": "Example C2PA conformance configuration for Open Verifiable Engine. Customizable for any implementation. References official C2PA standards from https://github.com/c2pa-org/conformance-public",
   "product": {
     "name": "Open Verifiable Engine",
+    "version": "1.0.0",
     "organization": "Open Verifiable",
     "distinguishedName": {
       "cn": "Open Verifiable Engine C2PA Generator",

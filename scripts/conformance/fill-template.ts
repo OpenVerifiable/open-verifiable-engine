@@ -92,6 +92,7 @@ export async function fillTemplate(
     // Product info
     ['PRODUCT_NAME', config.product.name],
     ['ORGANIZATION', config.product.organization],
+    ['VERSION', (config as any).product.version || '1.0'],  // Default to 1.0 if not specified
     ['CN', config.product.distinguishedName.cn],
     ['O', config.product.distinguishedName.o],
     ['C', config.product.distinguishedName.c],

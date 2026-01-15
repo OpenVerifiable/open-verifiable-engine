@@ -3,6 +3,7 @@
   "$comment": "Customer template - Replace with your product details",
   "product": {
     "name": "YOUR_PRODUCT_NAME",
+    "version": "1.0.0",
     "organization": "YOUR_COMPANY_NAME",
     "distinguishedName": {
       "cn": "YOUR_PRODUCT_NAME C2PA Generator",

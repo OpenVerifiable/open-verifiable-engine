@@ -1,7 +1,7 @@
 # C2PA Generator Product Security Architecture Document
 # {{PRODUCT_NAME}}
 
-**Version**: 1.0  
+**Version**: {{VERSION}}  
 **Date**: {{DATE}}  
 **Applicant**: {{ORGANIZATION}}  
 **Document Status**: Draft for C2PA Conformance Submission

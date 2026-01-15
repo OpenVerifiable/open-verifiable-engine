@@ -44,6 +44,12 @@
           "minLength": 1,
           "examples": ["Open Verifiable Engine", "OriginVault Content Manager"]
         },
+        "version": {
+          "type": "string",
+          "description": "Product version (semver recommended)",
+          "default": "1.0.0",
+          "examples": ["1.0.0", "2.1.0-beta"]
+        },
         "organization": {
           "type": "string",
           "description": "Legal organization name",
