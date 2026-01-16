@@ -34,7 +34,11 @@
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
     "diagnose:ngrok": "npx tsx scripts/diagnose-ngrok.ts",
-    "prepare": "husky"
+    "prepare": "husky",
+    "conformance:provision-cert": "tsx scripts/conformance/provision-test-cert.ts",
+    "conformance:generate-docs": "tsx scripts/conformance/generate-docs.ts",
+    "conformance:collect-evidence": "tsx scripts/conformance/collect-evidence-cli.ts",
+    "conformance:package": "tsx scripts/conformance/package-submission.ts"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.1",
