@@ -16,17 +16,20 @@ import { tmpdir } from 'node:os';
 describe('End-to-End C2PA Signing', () => {
   const examplesDir = join(process.cwd(), '../../examples');
   const certPath = join(examplesDir, 'certificate.pem');
-  const keyPath = join(examplesDir, 'private_key.pk8.pem');
+  const encryptedKeyPath = join(examplesDir, 'private_key.encrypted.json');
   const noCredPath = join(examplesDir, 'no-cred.png');
   const testDir = join(tmpdir(), 'ove-real-signing-test');
-
+  
   let hasCerts = false;
   let hasNoCredImage = false;
 
   beforeAll(async () => {
     await mkdir(testDir, { recursive: true });
-    hasCerts = existsSync(certPath) && existsSync(keyPath);
+    hasCerts = existsSync(certPath) && existsSync(encryptedKeyPath);
     hasNoCredImage = existsSync(noCredPath);
+    
+    // Set password for encrypted key
+    process.env.C2PA_KEY_PASSWORD = 'c2pa-test-password';
     
     if (!hasCerts) {
       console.log('⚠️  Example certificates not found');
@@ -57,13 +60,13 @@ describe('End-to-End C2PA Signing', () => {
     expect(beforeResult.hasManifest).toBe(false);
     console.log('✅ Confirmed: No Content Credential before signing');
 
-    // Step 3: Create signer with example certificates
+    // Step 3: Create signer with encrypted key (Level 1 compliant)
     const signer = await C2paSigner.create({
       certificatePath: certPath,
-      privateKeyPath: keyPath,
+      encryptedKeyPath: encryptedKeyPath,
       algorithm: 'es256'
     });
-    console.log('🔐 Signer created with example certificates');
+    console.log('🔐 Signer created with encrypted key (Level 1 compliant)');
 
     // Step 4: Sign the image
     const signResult = await AssetProcessor.signAsset({
