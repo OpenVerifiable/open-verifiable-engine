@@ -1,0 +1,50 @@
+# Caddyfile for C2PA Minimal Server
+# TLS 1.3 termination (O.5 requirement)
+
+{
+  # Global options
+  auto_https on
+  admin off
+}
+
+# Replace with your actual domain
+c2pa.yourdomain.com {
+  # Reverse proxy to C2PA server
+  reverse_proxy c2pa-server:3000
+  
+  # TLS configuration (O.5 - Level 1 requirement)
+  tls {
+    protocols tls1.3
+  }
+  
+  # Logging
+  log {
+    output file /var/log/caddy/access.log {
+      roll_size 100mb
+      roll_keep 10
+    }
+    format json
+  }
+  
+  # Security headers
+  header {
+    # HSTS
+    Strict-Transport-Security "max-age=31536000; includeSubDomains"
+    # Prevent clickjacking
+    X-Frame-Options "DENY"
+    # Prevent MIME sniffing
+    X-Content-Type-Options "nosniff"
+    # XSS protection
+    X-XSS-Protection "1; mode=block"
+  }
+}
+
+# Localhost for development
+localhost:443 {
+  reverse_proxy c2pa-server:3000
+  
+  tls internal {
+    protocols tls1.3
+  }
+}
+
