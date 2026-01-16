@@ -141,8 +141,8 @@ npm run ove package
 C2PA_KEY_PASSWORD=your-password npm run ove server
 
 # Sign test images
-curl -F "file=@examples/no-cred.png" http://localhost:3000/api/v1/sign -o demo-signed-png.png
-curl -F "file=@test-image.jpg" http://localhost:3000/api/v1/sign -o demo-signed-jpeg.jpg
+curl -F "file=@examples/no-cred.png" http://localhost:3000/v1/sign -o demo-signed-png.png
+curl -F "file=@test-image.jpg" http://localhost:3000/v1/sign -o demo-signed-jpeg.jpg
 
 # Copy to submission
 cp demo-*.* c2pa-submission/demonstration-assets/
@@ -301,4 +301,6 @@ You're ready to submit when:
 ---
 
 *This checklist ensures you meet all C2PA Generator Product requirements for Level 1 conformance.*
+
+
 

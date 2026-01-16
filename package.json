@@ -13,6 +13,7 @@
     "test:coverage": "turbo run test -- --coverage",
     "test:security": "vitest run packages/ove-c2pa/src/security/__tests__/",
     "test:integration": "vitest run packages/ove-c2pa/src/__tests__/integration-security.test.ts packages/ove-c2pa/src/__tests__/end-to-end-signing.test.ts",
+    "test:attacks": "tsx scripts/attacks/run-attacks.ts",
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
     "prepare": "husky",

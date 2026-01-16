@@ -8,7 +8,7 @@
 
 import Fastify from 'fastify';
 import multipart from '@fastify/multipart';
-import { C2paSigner, C2paReader, AssetProcessor } from './packages/ove-c2pa/src/index.js';
+import { C2paSigner, C2paReader, AssetProcessor } from './packages/ove-c2pa/dist/index.js';
 import { existsSync } from 'fs';
 import { join } from 'path';
 import { fileURLToPath } from 'url';
@@ -53,7 +53,7 @@ async function startServer() {
   // Check if Vault is configured (production/Level 1 compliant)
   if (process.env.VAULT_ADDR && process.env.VAULT_TOKEN) {
     fastify.log.info('   Using HashiCorp Vault (Level 1 compliant)');
-    const { VaultConfigManager } = await import('./packages/ove-hashicorp-vault/src/index.js');
+    const { VaultConfigManager } = await import('./packages/ove-hashicorp-vault/dist/index.js');
     
     const vault = new VaultConfigManager({
       vaultAddr: process.env.VAULT_ADDR,
@@ -71,12 +71,8 @@ async function startServer() {
     fastify.log.info('✅ Using Vault keys (Level 1 compliant)');
   }
   // Fallback: Use encrypted file (Level 1 compliant)
-  else if (existsSync('./examples/private_key.encrypted.json')) {
+  else if (existsSync('./examples/private_key.encrypted.json') && process.env.C2PA_KEY_PASSWORD) {
     fastify.log.info('   Using encrypted key file (Level 1 compliant)');
-    
-    if (!process.env.C2PA_KEY_PASSWORD) {
-      throw new Error('C2PA_KEY_PASSWORD required for encrypted keys');
-    }
     
     signer = await C2paSigner.create({
       certificatePath: CERT_PATH,
@@ -86,12 +82,26 @@ async function startServer() {
     
     fastify.log.info('✅ Using encrypted key file (Level 1 compliant)');
   }
-  // Error: No compliant key source
+  // Development fallback: Use plain PEM files (NOT Level 1 compliant)
+  else if (existsSync(KEY_PATH)) {
+    fastify.log.warn('⚠️  Using plain PEM key (NOT Level 1 compliant - for development only)');
+    
+    signer = await C2paSigner.create({
+      certificatePath: CERT_PATH,
+      privateKeyPath: KEY_PATH,
+      algorithm: 'es256',
+      allowPlaintextKeys: true  // Enable for development/testing
+    });
+    
+    fastify.log.warn('⚠️  For production, use Vault or encrypted keys');
+  }
+  // Error: No key source
   else {
     throw new Error(
-      'No Level 1 compliant key source found. Options:\n' +
-      '1. Set VAULT_ADDR and VAULT_TOKEN to use Vault (recommended)\n' +
-      '2. Set C2PA_KEY_PASSWORD and ensure examples/private_key.encrypted.json exists\n' +
+      'No key source found. Options:\n' +
+      '1. Set VAULT_ADDR and VAULT_TOKEN to use Vault (Level 1 compliant)\n' +
+      '2. Set C2PA_KEY_PASSWORD and ensure examples/private_key.encrypted.json exists (Level 1 compliant)\n' +
+      '3. Ensure examples/private_key.pk8.pem exists (development only)\n' +
       '\nC2PA Level 1 requires encrypted keys (O.2 requirement)'
     );
   }
@@ -114,7 +124,7 @@ async function startServer() {
   });
 
   // Sign endpoint
-  fastify.post('/api/v1/sign', async (request, reply) => {
+  fastify.post('/v1/sign', async (request, reply) => {
     const data = await request.file();
     
     if (!data) {
@@ -131,7 +141,7 @@ async function startServer() {
 
     try {
       // Check format support
-      const { getFormatSupport } = await import('./packages/ove-c2pa/src/format-support.js');
+      const { getFormatSupport } = await import('./packages/ove-c2pa/dist/format-support.js');
       const formatSupport = getFormatSupport(mimeType);
       
       if (!formatSupport.librarySupported) {
@@ -172,7 +182,7 @@ async function startServer() {
   });
 
   // Validate endpoint
-  fastify.post('/api/v1/validate', async (request, reply) => {
+  fastify.post('/v1/validate', async (request, reply) => {
     const data = await request.file();
     
     if (!data) {
@@ -216,11 +226,11 @@ async function startServer() {
     console.log(`📍 URL: http://localhost:${PORT}`);
     console.log(`📋 Health: http://localhost:${PORT}/health`);
     console.log('');
-    console.log('📤 Sign endpoint: POST /api/v1/sign');
-    console.log('   curl -F "file=@image.png" http://localhost:3000/api/v1/sign -o signed-image.png');
+    console.log('📤 Sign endpoint: POST /v1/sign');
+    console.log('   curl -F "file=@image.png" http://localhost:3000/v1/sign -o signed-image.png');
     console.log('');
-    console.log('🔍 Validate endpoint: POST /api/v1/validate');
-    console.log('   curl -F "file=@signed-image.png" http://localhost:3000/api/v1/validate');
+    console.log('🔍 Validate endpoint: POST /v1/validate');
+    console.log('   curl -F "file=@signed-image.png" http://localhost:3000/v1/validate');
     console.log('');
     console.log('🔐 Using certificates: examples/certificate.pem');
     console.log('');

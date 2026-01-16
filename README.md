@@ -43,10 +43,10 @@ nano .ove-conformance.json  # Customize with your product name
 C2PA_KEY_PASSWORD=c2pa-test-password npm run ove server
 
 # 4. Test signing
-curl -F "file=@examples/no-cred.png" http://localhost:3000/api/v1/sign -o signed.png
+curl -F "file=@examples/no-cred.png" http://localhost:3000/v1/sign -o signed.png
 
 # 5. Validate
-curl -F "file=@signed.png" http://localhost:3000/api/v1/validate
+curl -F "file=@signed.png" http://localhost:3000/v1/validate
 ```
 
 **Result**: Working C2PA Generator Product! ✅
@@ -199,8 +199,8 @@ docker compose --profile vault --profile tls up -d
              │
 ┌────────────▼────────────────────┐
 │  C2PA API Server                │
-│  - POST /api/v1/sign            │
-│  - POST /api/v1/validate        │
+│  - POST /v1/sign            │
+│  - POST /v1/validate        │
 │  - GET /health                  │
 └─────┬──────────────────┬────────┘
       │                  │

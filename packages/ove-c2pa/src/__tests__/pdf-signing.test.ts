@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 /**
  * Tests for PDF signing functionality
  * These tests verify that PDF files are correctly routed to the Python c2pie script
@@ -158,31 +157,11 @@ startxref
 
   // Helper to create a signer with fallback algorithms
   async function createSignerWithFallback(algorithm: 'es256' | 'ps256' | 'rs256' = 'es256') {
-    const algorithms: Array<'es256' | 'ps256' | 'rs256'> = [algorithm, 'ps256', 'rs256', 'es256'];
-    let lastError: Error | undefined;
-    
-    for (const alg of algorithms) {
-      try {
-        const signer = await C2paSigner.create({
-          certificatePath,
-          privateKeyPath,
-          algorithm: alg as any, // Type cast for fallback
-        });
-        return signer;
-      } catch (error) {
-        lastError = error instanceof Error ? error : new Error(String(error));
-        // If it's a certificate validation error, try next algorithm
-        if (lastError.message.includes('invalid signing credentials') || 
-            lastError.message.includes('invalid') && lastError.message.includes('key')) {
-          continue;
-        }
-        // Other errors (like file not found) should be thrown
-        throw error;
-      }
-    }
-    
-    // If all algorithms failed, throw the last error
-    throw lastError || new Error('Failed to create signer with any algorithm');
+    const { createTestSignerWithFallback } = await import('./test-helpers.js');
+    return createTestSignerWithFallback(
+      [algorithm, 'ps256', 'rs256', 'es256'],
+      { allowPlaintextForTesting: true }
+    );
   }
 
   // Helper to skip tests if prerequisites are not available

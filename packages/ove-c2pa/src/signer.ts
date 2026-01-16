@@ -92,6 +92,8 @@ export interface SignerConfig {
   tsaUrl?: string;
   /** Optional path to Python executable (defaults to 'python3', auto-detects .venv) */
   pythonPath?: string;
+  /** Allow plaintext keys (NOT Level 1 compliant - for development/testing only) */
+  allowPlaintextKeys?: boolean;
 }
 
 export interface ManifestBuilderOptions {
@@ -199,13 +201,30 @@ export class C2paSigner {
       
       console.log('✅ Loaded C2PA key from encrypted file (Level 1 compliant)');
     }
-    // Priority 3: Plaintext files NOT ALLOWED
+    // Priority 3: Plaintext files (only allowed if explicitly enabled for dev/test)
     // C2PA conformance requires encrypted keys at all times (O.2 requirement)
     else if (config.privateKeyPath || config.certificatePath) {
-      throw new Error(
-        'Plaintext key files not allowed. C2PA Level 1 requires encrypted keys. ' +
-        'Use encryptedKeyPath with C2PA_KEY_PASSWORD or Vault (vaultKeyId + vaultManager)'
-      );
+      if (!config.allowPlaintextKeys) {
+        throw new Error(
+          'Plaintext key files not allowed. C2PA Level 1 requires encrypted keys. ' +
+          'Use encryptedKeyPath with C2PA_KEY_PASSWORD or Vault (vaultKeyId + vaultManager). ' +
+          'For development/testing only, set allowPlaintextKeys: true'
+        );
+      }
+      
+      console.warn('⚠️  WARNING: Using plaintext keys (NOT Level 1 compliant - development/testing only)');
+      privateKey = await resolvePemInput({
+        direct: config.privateKeyPem,
+        filePath: config.privateKeyPath,
+        fallbackPath: DEFAULT_PRIVATE_KEY_PATH,
+      });
+      certificate = await resolvePemInput({
+        direct: config.certificatePem,
+        filePath: config.certificatePath,
+        fallbackPath: DEFAULT_CERT_PATH,
+      });
+      
+      console.log('✅ Loaded plaintext keys (development mode)');
     }
     // Priority 4: Direct PEM (for pre-decrypted keys from Vault/encrypted file)
     else if (config.privateKeyPem && config.certificatePem) {

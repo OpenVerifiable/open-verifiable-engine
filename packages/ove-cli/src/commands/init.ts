@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 /**
  * Init Command - Interactive C2PA Setup
  * 
@@ -166,7 +165,7 @@ export async function initCommand(options: { interactive?: boolean } = {}) {
     console.log(chalk.gray('2. Start the server:'));
     console.log(chalk.cyan('   npm run ove start\n'));
     console.log(chalk.gray('3. Test signing:'));
-    console.log(chalk.cyan('   curl -F "file=@image.png" http://localhost:3000/api/v1/sign -o signed.png\n'));
+    console.log(chalk.cyan('   curl -F "file=@image.png" http://localhost:3000/v1/sign -o signed.png\n'));
     console.log(chalk.gray('4. Check conformance status:'));
     console.log(chalk.cyan('   npm run ove conformance\n'));
 

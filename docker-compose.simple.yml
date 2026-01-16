@@ -1,0 +1,53 @@
+# Simplified Production Docker Compose with Caddy
+# Works reliably on OVHcloud
+
+version: '3.8'
+
+services:
+  # C2PA Server
+  c2pa-server:
+    image: originvault/open-verifiable-engine:latest
+    container_name: ove-c2pa-server
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      - HOST=0.0.0.0
+    expose:
+      - "3000"
+    healthcheck:
+      test: ["CMD", "sh", "-c", "curl -f http://localhost:3000/health"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+    networks:
+      - c2pa-network
+
+  # Caddy Reverse Proxy with HTTPS
+  caddy:
+    image: caddy:latest
+    container_name: ove-caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - c2pa-server
+    networks:
+      - c2pa-network
+
+volumes:
+  caddy_data:
+  caddy_config:
+
+networks:
+  c2pa-network:
+    name: ove-c2pa-network
+
+

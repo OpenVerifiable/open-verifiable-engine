@@ -1,0 +1,96 @@
+name: Tests
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  test:
+    name: Test Suite
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v2
+        with:
+          version: 10.23.0
+      
+      - name: Get pnpm store directory
+        id: pnpm-cache
+        shell: bash
+        run: |
+          echo "STORE_PATH=$(pnpm store path)" >> $GITHUB_OUTPUT
+      
+      - name: Setup pnpm cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ steps.pnpm-cache.outputs.STORE_PATH }}
+          key: ${{ runner.os }}-pnpm-store-${{ hashFiles('**/pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-pnpm-store-
+      
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      
+      - name: Lint
+        run: pnpm lint
+      
+      - name: Typecheck
+        run: pnpm typecheck
+      
+      - name: Build packages
+        run: pnpm build
+      
+      - name: Run key rotation tests
+        run: |
+          cd packages/ove-c2pa
+          pnpm test src/security/__tests__/key-rotation.test.ts
+        env:
+          C2PA_KEY_PASSWORD: test-password-for-ci
+      
+      - name: Run all security tests (O.2 compliance)
+        run: |
+          cd packages/ove-c2pa
+          pnpm test src/security/__tests__/
+        env:
+          C2PA_KEY_PASSWORD: test-password-for-ci
+      
+      - name: Run integration tests
+        run: |
+          cd packages/ove-c2pa
+          pnpm test src/__tests__/integration-security.test.ts
+        env:
+          C2PA_KEY_PASSWORD: test-password-for-ci
+      
+      - name: Generate coverage report
+        run: |
+          cd packages/ove-c2pa
+          pnpm test:coverage
+        env:
+          C2PA_KEY_PASSWORD: test-password-for-ci
+      
+      - name: Upload coverage to Codecov
+        uses: codecov/codecov-action@v4
+        with:
+          files: ./packages/ove-c2pa/coverage/coverage-final.json
+          flags: security-tests
+          name: security-coverage
+          fail_ci_if_error: false
+      
+      - name: Check coverage thresholds
+        run: |
+          cd packages/ove-c2pa
+          pnpm test:coverage --reporter=json --coverage.thresholds.statements=80
+        env:
+          C2PA_KEY_PASSWORD: test-password-for-ci
+

@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 /**
  * Conformance Command - C2PA Requirements Check
  * 
@@ -128,4 +127,6 @@ export async function conformanceCommand() {
     process.exit(1);
   }
 }
+
+
 

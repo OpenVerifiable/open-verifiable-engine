@@ -46,6 +46,15 @@ export {
   loadEncryptedKey,
   type EncryptedKeyData,
   VaultC2PAKeyStorage,
+  // Key rotation (O.2 requirement)
+  rotateKeys,
+  rotateVaultKeys,
+  rotateFileBasedKeys,
+  emergencyRotation,
+  checkRotationNeeded,
+  logRotation,
+  type KeyRotationOptions,
+  type KeyRotationResult
 } from './security/index.js';
 
 export interface C2paSummary {

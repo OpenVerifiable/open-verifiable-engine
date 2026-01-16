@@ -1,21 +1,33 @@
 /**
- * C2PA Security Module
+ * Security Module Exports
  * 
- * Provides security features for C2PA Level 1 conformance:
- * - Encrypted key storage (O.2 requirement)
- * - HashiCorp Vault integration
- * - Key rotation support
+ * Provides key storage, encryption, and rotation capabilities
+ * for C2PA Level 1 conformance.
  */
 
+// Key storage and encryption
 export {
   encryptKey,
   decryptKey,
   saveEncryptedKey,
   loadEncryptedKey,
-  type EncryptedKeyData,
+  type EncryptedKeyData
 } from './key-storage.js';
 
+// Vault integration
 export {
   VaultC2PAKeyStorage,
+  type VaultConfigManager
 } from './vault-storage.js';
 
+// Key rotation (O.2 requirement)
+export {
+  rotateKeys,
+  rotateVaultKeys,
+  rotateFileBasedKeys,
+  emergencyRotation,
+  checkRotationNeeded,
+  logRotation,
+  type KeyRotationOptions,
+  type KeyRotationResult
+} from './key-rotation.js';

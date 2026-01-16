@@ -1,7 +1,8 @@
 # Multi-stage Dockerfile for C2PA Minimal Server
 # Production-ready deployment for C2PA Level 1 Generator Product
+# Note: Using Debian-based image for @contentauth/c2pa-node compatibility
 
-FROM node:20-alpine AS base
+FROM node:20-slim AS base
 WORKDIR /app
 RUN npm install -g pnpm@10.23.0
 
@@ -14,7 +15,8 @@ COPY packages/ove-hashicorp-vault/package.json ./packages/ove-hashicorp-vault/
 COPY packages/ove-schemas/package.json ./packages/ove-schemas/
 COPY packages/ove-cli/package.json ./packages/ove-cli/
 
-RUN pnpm install --frozen-lockfile --prod
+# Skip prepare script (husky not needed in Docker)
+RUN pnpm install --frozen-lockfile --prod --ignore-scripts
 
 # Stage 2: Build
 FROM base AS builder
@@ -24,41 +26,47 @@ RUN pnpm install --frozen-lockfile
 RUN pnpm build
 
 # Stage 3: Production
-FROM node:20-alpine AS production
+FROM node:20-slim AS production
 
-# Install production dependencies
-RUN apk add --no-cache \
+# Install production dependencies and tsx for running TypeScript
+RUN apt-get update && apt-get install -y \
     tini \
     curl \
-    ca-certificates
+    ca-certificates \
+    && rm -rf /var/lib/apt/lists/* && \
+    npm install -g tsx@4.20.0
 
 WORKDIR /app
 
 # Copy built artifacts and production dependencies
 COPY --from=deps /app/node_modules ./node_modules
-COPY --from=deps /app/packages/*/node_modules ./packages/
-COPY --from=builder /app/packages/*/dist ./packages/
-COPY --from=builder /app/packages/*/package.json ./packages/
+COPY --from=builder /app/packages ./packages
 COPY package.json pnpm-workspace.yaml ./
 COPY server.ts ./
 
+# Bundle example certificates into the image (for out-of-the-box functionality)
+COPY examples/certificate.pem ./examples/certificate.pem
+COPY examples/private_key.pk8.pem ./examples/private_key.pk8.pem
+COPY examples/private_key.encrypted.json ./examples/private_key.encrypted.json
+
 # Create non-root user
-RUN addgroup -g 1001 -S ove && \
-    adduser -S ove -u 1001 && \
+RUN groupadd --gid 1001 ove && \
+    useradd --uid 1001 --gid ove --shell /bin/bash --create-home ove && \
     chown -R ove:ove /app
 
 USER ove
 
-# Health check
-HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
-  CMD curl -f http://localhost:${PORT:-3000}/health || exit 1
+# Note: Health check uses port 3000 by default. Override with docker-compose healthcheck config.
+# The PORT env var is not available in HEALTHCHECK CMD at build time.
+HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
+  CMD curl -f http://localhost:3000/health || exit 1
 
 # Expose port
 EXPOSE 3000
 
 # Use tini for proper signal handling
-ENTRYPOINT ["/sbin/tini", "--"]
+ENTRYPOINT ["/usr/bin/tini", "--"]
 
-# Start server
-CMD ["node", "--loader", "tsx", "server.ts"]
+# Start server with tsx
+CMD ["tsx", "server.ts"]
 

@@ -50,10 +50,10 @@ docker compose --profile vault --profile tls up -d
 curl http://localhost:3000/health
 
 # Test signing
-curl -F "file=@test-image.png" http://localhost:3000/api/v1/sign -o signed.png
+curl -F "file=@test-image.png" http://localhost:3000/v1/sign -o signed.png
 
 # Verify signature
-curl -F "file=@signed.png" http://localhost:3000/api/v1/validate
+curl -F "file=@signed.png" http://localhost:3000/v1/validate
 ```
 
 ---
@@ -314,4 +314,6 @@ docker compose up -d --build
 
 *Deployment guide for C2PA Level 1 Generator Product*  
 *Meets all O.5 and O.6 requirements for Backend Implementation Class*
+
+
 

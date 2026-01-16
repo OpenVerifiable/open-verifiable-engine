@@ -1,5 +1,5 @@
 {
-  "$schema": "./packages/ove-schemas/schemas/conformance/c2pa-conformance-config.schema.json",
+  "$schema": "./c2pa-conformance.schema.json",
   "$comment": "Example C2PA conformance configuration for Open Verifiable Engine. Customizable for any implementation. References official C2PA standards from https://github.com/c2pa-org/conformance-public",
   "product": {
     "name": "Open Verifiable Engine",

@@ -1,5 +1,5 @@
 {
-  "$schema": "../packages/ove-schemas/schemas/conformance/c2pa-conformance-config.schema.json",
+  "$schema": "./c2pa-conformance.schema.json",
   "$comment": "Customer template - Replace with your product details",
   "product": {
     "name": "YOUR_PRODUCT_NAME",

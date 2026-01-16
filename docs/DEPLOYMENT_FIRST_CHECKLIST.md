@@ -47,7 +47,7 @@ C2PA_KEY_PASSWORD=your-secure-password npm run ove server
 
 ```bash
 # In another terminal
-curl -F "file=@examples/no-cred.png" http://localhost:3000/api/v1/sign -o /tmp/test-signed.png
+curl -F "file=@examples/no-cred.png" http://localhost:3000/v1/sign -o /tmp/test-signed.png
 
 # Check size increased (manifest added)
 ls -lh /tmp/test-signed.png
@@ -58,7 +58,7 @@ ls -lh /tmp/test-signed.png
 ### Step 5: Test Validation
 
 ```bash
-curl -F "file=@/tmp/test-signed.png" http://localhost:3000/api/v1/validate
+curl -F "file=@/tmp/test-signed.png" http://localhost:3000/v1/validate
 ```
 
 **Expected**: JSON with `"hasManifest": true, "signer": {"organization": "SSL.com"}`
@@ -103,10 +103,10 @@ docker compose logs -f c2pa-server
 curl http://localhost:3000/health
 
 # Sign via Docker
-curl -F "file=@examples/no-cred.png" http://localhost:3000/api/v1/sign -o /tmp/docker-signed.png
+curl -F "file=@examples/no-cred.png" http://localhost:3000/v1/sign -o /tmp/docker-signed.png
 
 # Validate
-curl -F "file=@/tmp/docker-signed.png" http://localhost:3000/api/v1/validate
+curl -F "file=@/tmp/docker-signed.png" http://localhost:3000/v1/validate
 ```
 
 **Expected**: Same results as local deployment
@@ -350,4 +350,6 @@ These are for C2PA submission, not deployment:
 ---
 
 *Deployment-first approach: Ship it, use it, then get it certified*
+
+
 

@@ -101,6 +101,27 @@ program
     await conformanceCommand();
   });
 
+// Key rotation command (O.2 requirement)
+program
+  .command('rotate-keys')
+  .description('Rotate C2PA signing keys (zero-downtime with Vault)')
+  .option('--vault', 'Use Vault-based rotation (zero downtime)')
+  .option('--file', 'Use file-based rotation (brief downtime)')
+  .option('--emergency', 'Emergency rotation (key compromise)')
+  .option('--check', 'Check if rotation is needed')
+  .option('--current-key-id <id>', 'Current Vault key ID')
+  .option('--new-key-id <id>', 'New Vault key ID')
+  .option('--cn <name>', 'Certificate Common Name', 'Open Verifiable Engine')
+  .option('--org <name>', 'Organization name', 'Open Verifiable')
+  .option('--country <code>', 'Country code', 'US')
+  .option('--backup-path <path>', 'Backup directory path')
+  .option('--yes', 'Skip confirmation prompts')
+  .action(async (options) => {
+    const { createRotateKeysCommand } = await import('../src/commands/rotate-keys.js');
+    const cmd = createRotateKeysCommand();
+    await cmd.parseAsync(process.argv, { from: 'user' });
+  });
+
 // Error handling
 program.exitOverride((err) => {
   if (err.code !== 'commander.help') {

@@ -45,3 +45,7 @@ lerna-debug.log*
 tmp/
 temp/
 *.tmp
+
+# Attack test fixtures
+tests/fixtures/attacks/generated/
+test-results/attacks-*.zip

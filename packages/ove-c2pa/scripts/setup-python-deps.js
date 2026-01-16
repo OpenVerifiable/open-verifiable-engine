@@ -21,7 +21,7 @@ const CERT_DIR = join(PACKAGE_ROOT, 'tests', 'fixtures', 'certs');
 const RSA_KEY_PATH = join(CERT_DIR, 'private_key.pk8.pem');
 const RSA_CERT_PATH = join(CERT_DIR, 'certificate.pem');
 const CSR_PATH = join(CERT_DIR, 'request.csr.pem');
-const C2PA_API_URL = 'https://api.c2patool.io/api/v1/certificate-requests';
+const C2PA_API_URL = 'https://api.c2patool.io/v1/certificate-requests';
 const RSA_PROFILE_ID = '6ba3b70c-38fe-44c3-803f-910c5873d1d6';
 
 function runCommand(command, args, options = {}) {

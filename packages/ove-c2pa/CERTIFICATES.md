@@ -41,7 +41,7 @@ cat request.csr.pem
 ### Step 2: Request Certificate via API
 
 ```bash
-curl --location 'https://api.c2patool.io/api/v1/certificate-requests' \
+curl --location 'https://api.c2patool.io/v1/certificate-requests' \
   --header 'Content-Type: application/json' \
   --header 'Authorization: Bearer YOUR_API_KEY' \
   --data '{

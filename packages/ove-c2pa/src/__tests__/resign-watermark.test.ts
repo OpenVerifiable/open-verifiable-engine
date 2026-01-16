@@ -9,6 +9,7 @@ import { resolve, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { execSync } from 'child_process';
 import { AssetProcessor } from '../processor.js';
+import { createTestSigner } from './test-helpers.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -136,11 +137,10 @@ describe('Re-sign TAY06399.jpg with watermark', () => {
         trustmarkVariant: 'P',
         trustmarkSchema: 1, // BCH_5
       } as Record<string, unknown>, // Type assertion to allow watermarkId
-      signerConfig: {
-        certificatePath: DEFAULT_CERT_PATH,
-        privateKeyPath: DEFAULT_KEY_PATH,
+      signer: await createTestSigner({
         algorithm: algorithm,
-      },
+        allowPlaintextForTesting: true
+      }),
     });
 
     console.log('✅ Image signed successfully!');

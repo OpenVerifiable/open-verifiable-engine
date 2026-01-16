@@ -98,7 +98,9 @@ export async function createCSR(
     // Cleanup on error
     try {
       await rm(tempDir, { recursive: true, force: true });
-    } catch {}
+    } catch {
+      // Ignore cleanup errors
+    }
     throw error;
   }
 }
@@ -185,7 +187,7 @@ export async function provisionTestCertificate(options: {
   
   // SSL.com configuration
   const sslConfig: SSLConfig = {
-    apiEndpoint: 'https://api.c2patool.io/api/v1',
+    apiEndpoint: 'https://api.c2patool.io/v1',
     apiKey: options.apiKey,
     // Test profile IDs from SSL.com
     certificateProfileId: '764b6cdd-1c1b-4a46-9967-22a112a0b390',

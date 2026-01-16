@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-require-imports */
+/* eslint-disable @typescript-eslint/no-explicit-any */
 /**
  * Sign and Verify Integration Test
  * 
@@ -214,8 +214,8 @@ describe('Sign and Verify Integration', () => {
     }
   });
 
-  it('should support format verification', () => {
-    const { getFormatSupport } = require('../format-support.js');
+  it('should support format verification', async () => {
+    const { getFormatSupport } = await import('../format-support.js');
     
     const pngSupport = getFormatSupport('image/png');
     const jpegSupport = getFormatSupport('image/jpeg');

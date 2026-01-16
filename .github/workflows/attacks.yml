@@ -1,0 +1,126 @@
+name: Security Attack Tests
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    # Run weekly on Mondays at 2 AM UTC
+    - cron: '0 2 * * 1'
+
+jobs:
+  attack-tests:
+    name: C2PA Attack Tests
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v2
+        with:
+          version: 10.23.0
+      
+      - name: Get pnpm store directory
+        id: pnpm-cache
+        shell: bash
+        run: |
+          echo "STORE_PATH=$(pnpm store path)" >> $GITHUB_OUTPUT
+      
+      - name: Setup pnpm cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ steps.pnpm-cache.outputs.STORE_PATH }}
+          key: ${{ runner.os }}-pnpm-store-${{ hashFiles('**/pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-pnpm-store-
+      
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      
+      - name: Build packages
+        run: pnpm build
+      
+      - name: Setup Rust
+        uses: actions-rs/toolchain@v1
+        with:
+          toolchain: stable
+          override: true
+      
+      - name: Cache cargo registry
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cargo/bin
+          key: ${{ runner.os }}-cargo-c2pa-attacks-${{ hashFiles('scripts/attacks/attacks.config.json') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-c2pa-attacks-
+            ${{ runner.os }}-cargo-
+      
+      - name: Read config for c2pa-attacks
+        id: config
+        run: |
+          # Read binary repo and rev from config
+          BINARY_REPO=$(grep -o '"binaryRepo": "[^"]*"' scripts/attacks/attacks.config.json | cut -d'"' -f4)
+          BINARY_REV=$(grep -o '"binaryRev": "[^"]*"' scripts/attacks/attacks.config.json | cut -d'"' -f4)
+          SOURCE_REPO=$(grep -o '"sourceRepo": "[^"]*"' scripts/attacks/attacks.config.json | cut -d'"' -f4)
+          SOURCE_REV=$(grep -o '"sourceRev": "[^"]*"' scripts/attacks/attacks.config.json | cut -d'"' -f4)
+          echo "BINARY_REPO=$BINARY_REPO" >> $GITHUB_OUTPUT
+          echo "BINARY_REV=$BINARY_REV" >> $GITHUB_OUTPUT
+          echo "SOURCE_REPO=$SOURCE_REPO" >> $GITHUB_OUTPUT
+          echo "SOURCE_REV=$SOURCE_REV" >> $GITHUB_OUTPUT
+      
+      - name: Install c2pa-attacks (pinned)
+        run: |
+          echo "Installing c2pa-attacks from ${{ steps.config.outputs.BINARY_REPO }} at rev: ${{ steps.config.outputs.BINARY_REV }}"
+          cargo install --git ${{ steps.config.outputs.BINARY_REPO }} --rev ${{ steps.config.outputs.BINARY_REV }} c2pa-attacks
+          c2pa-attacks -V || echo "Binary installed but version check failed"
+        env:
+          CARGO_HOME: ~/.cargo
+      
+      - name: Checkout c2pa-attacks (for sample files)
+        uses: actions/checkout@v4
+        with:
+          repository: contentauth/c2pa-attacks
+          ref: ${{ steps.config.outputs.SOURCE_REV }}
+          path: ../c2pa-attacks
+          sparse-checkout: |
+            attacks/
+            sample/
+      
+      - name: Run attack tests
+        run: |
+          # Update config path for CI (c2pa-attacks is checked out at ../c2pa-attacks)
+          # The run-attacks script will handle this automatically via the config
+          pnpm test:attacks
+        env:
+          C2PA_KEY_PASSWORD: test-password-for-ci
+          C2PA_ATTACKS_PATH: ${{ github.workspace }}/../c2pa-attacks
+        continue-on-error: true
+      
+      - name: Run core fixture tests (Vitest)
+        run: |
+          cd packages/ove-c2pa
+          pnpm test:attacks:unit
+        env:
+          C2PA_KEY_PASSWORD: test-password-for-ci
+      
+      - name: Upload attack test report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: attacks-report
+          path: |
+            test-results/attacks-report.json
+            test-results/attacks-failures.zip
+          retention-days: 30
+      
+

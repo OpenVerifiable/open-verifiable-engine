@@ -14,6 +14,7 @@ import { encryptKey, saveEncryptedKey } from '../security/key-storage.js';
 import { writeFile, rm, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
+import { createTestSigner } from './test-helpers.js';
 
 // Mock LocalSigner to avoid certificate validation issues in tests
 vi.mock('@contentauth/c2pa-node', async () => {
@@ -241,10 +242,9 @@ describe('C2paSigner security features', () => {
     it('should allow plaintext keys in development', async () => {
       process.env.NODE_ENV = 'development';
       
-      const signer = await C2paSigner.create({
-        certificatePath: testCertPath,
-        privateKeyPath: testKeyPath,
-        algorithm: 'es256'
+      const signer = await createTestSigner({
+        algorithm: 'es256',
+        allowPlaintextForTesting: true
       });
       
       expect(signer).toBeDefined();
@@ -292,10 +292,9 @@ describe('C2paSigner security features', () => {
     });
 
     it('should use privateKeyPath as last resort (dev only)', async () => {
-      const signer = await C2paSigner.create({
-        certificatePath: testCertPath,
-        privateKeyPath: testKeyPath,
-        algorithm: 'es256'
+      const signer = await createTestSigner({
+        algorithm: 'es256',
+        allowPlaintextForTesting: true
       });
       
       expect(signer).toBeDefined();

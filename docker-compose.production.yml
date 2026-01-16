@@ -1,0 +1,139 @@
+# Production Docker Compose Configuration
+# Complete setup with C2PA Server + Caddy for HTTPS
+
+version: '3.8'
+
+services:
+  # C2PA API Server
+  c2pa-server:
+    image: originvault/open-verifiable-engine:latest
+    container_name: ove-c2pa-server
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      - HOST=0.0.0.0
+      # Key storage configuration
+      - C2PA_KEY_PASSWORD=${C2PA_KEY_PASSWORD:-}
+      - VAULT_ADDR=${VAULT_ADDR:-http://vault:8200}
+      - VAULT_TOKEN=${VAULT_TOKEN:-}
+      - VAULT_KEY_ID=${VAULT_KEY_ID:-example-cert}
+    volumes:
+      # Using bundled certificates from Docker image
+      - ./logs:/app/logs
+    # Internal port only - accessed via Caddy
+    expose:
+      - "3000"
+    healthcheck:
+      test: ["CMD", "sh", "-c", "curl -f http://localhost:3000/health"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    networks:
+      - c2pa-network
+
+  # Caddy - Automatic HTTPS with Let's Encrypt
+  caddy:
+    image: caddy:latest
+    container_name: ove-caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"  # HTTP/3 support
+    environment:
+      - DOMAIN=${DOMAIN:-c2pa.example.com}
+      - EMAIL=${CADDY_EMAIL:-admin@example.com}
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    command: |
+      sh -c "cat > /etc/caddy/Caddyfile << 'EOF'
+      
+      # Main C2PA API
+      $${DOMAIN} {
+        # Automatic HTTPS via Let's Encrypt
+        tls $${EMAIL}
+        
+        # Reverse proxy to C2PA server
+        reverse_proxy c2pa-server:3000
+        
+        # Logging
+        log {
+          output stdout
+          format console
+        }
+        
+        # CORS headers (if needed)
+        header {
+          Access-Control-Allow-Origin *
+          Access-Control-Allow-Methods "GET, POST, OPTIONS"
+          Access-Control-Allow-Headers "Content-Type, Authorization"
+        }
+        
+        # Rate limiting (optional)
+        # rate_limit {
+        #   zone c2pa {
+        #     key {remote_host}
+        #     events 100
+        #     window 1m
+        #   }
+        # }
+      }
+      
+      # Health check endpoint (HTTP only)
+      :80/health {
+        respond \"OK\" 200
+      }
+      
+      EOF
+      caddy run --config /etc/caddy/Caddyfile --adapter caddyfile"
+    depends_on:
+      - c2pa-server
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:80/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks:
+      - c2pa-network
+
+  # HashiCorp Vault (optional, for production key storage)
+  vault:
+    image: hashicorp/vault:latest
+    container_name: ove-vault
+    restart: unless-stopped
+    ports:
+      - "8200:8200"
+    environment:
+      - VAULT_DEV_ROOT_TOKEN_ID=${VAULT_TOKEN:-dev-token}
+      - VAULT_DEV_LISTEN_ADDRESS=0.0.0.0:8200
+    cap_add:
+      - IPC_LOCK
+    volumes:
+      - vault_data:/vault/data
+    command: server -dev
+    networks:
+      - c2pa-network
+    profiles:
+      - vault
+
+volumes:
+  caddy_data:
+    name: ove-caddy-data
+  caddy_config:
+    name: ove-caddy-config
+  vault_data:
+    name: ove-vault-data
+
+networks:
+  c2pa-network:
+    name: ove-c2pa-network
+
+

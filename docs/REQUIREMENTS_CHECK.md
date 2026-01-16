@@ -115,12 +115,12 @@ C2PA_KEY_PASSWORD=your-password npm run ove server
 
 ✅ **Sign images**:
 ```bash
-curl -F "file=@image.png" http://localhost:3000/api/v1/sign -o signed.png
+curl -F "file=@image.png" http://localhost:3000/v1/sign -o signed.png
 ```
 
 ✅ **Validate credentials**:
 ```bash
-curl -F "file=@signed.png" http://localhost:3000/api/v1/validate
+curl -F "file=@signed.png" http://localhost:3000/v1/validate
 ```
 
 ✅ **Deploy to OVHcloud**:
@@ -222,4 +222,6 @@ docker compose up -d
 *Requirements verification based on C2PA Generator Product Security Requirements v0.1*  
 *All Level 1 Backend Implementation Class requirements met*  
 *Ready for immediate deployment*
+
+
 

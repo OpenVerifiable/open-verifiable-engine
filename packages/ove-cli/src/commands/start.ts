@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 /**
  * Start Command - Smart Server Startup
  * 
@@ -73,4 +72,6 @@ export async function startCommand(options: { port: string; host: string }) {
     process.exit(1);
   }
 }
+
+
 

@@ -57,7 +57,7 @@ openssl req -new -key private_key.pk8.pem -out request.csr \
 CSR=$(cat request.csr | tr -d '\n')
 
 # Request certificate
-curl --location 'https://api.c2patool.io/api/v1/certificate-requests' \
+curl --location 'https://api.c2patool.io/v1/certificate-requests' \
   --header 'Content-Type: application/json' \
   --header "Authorization: Bearer $SSL_COM_API_KEY" \
   --data "{
@@ -108,7 +108,7 @@ vault kv put kv/ove/config/C2PA_CERTIFICATE_test-cert \
 
 ### API Endpoints
 
-- **Base URL**: `https://api.c2patool.io/api/v1`
+- **Base URL**: `https://api.c2patool.io/v1`
 - **Certificate Requests**: `POST /certificate-requests`
 - **Documentation**: https://api.c2patool.io/docs
 
@@ -219,4 +219,6 @@ npm run test:integration
 ---
 
 *This process is automated by Open Verifiable Engine for faster C2PA conformance.*
+
+
 

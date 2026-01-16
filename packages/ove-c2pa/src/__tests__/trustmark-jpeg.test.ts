@@ -14,6 +14,7 @@ import { existsSync } from 'fs';
 import { AssetProcessor } from '../processor.js';
 import { fileURLToPath } from 'url';
 import { dirname } from 'path';
+import { createTestSigner } from './test-helpers.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -134,6 +135,10 @@ describe('TrustMark Soft-Binding for JPEG', () => {
 
     // Sign with TrustMark watermarkId (as binary string)
     const watermarkId = '00100111100001110011100011001100111110111100110100100011000010111010';
+    const signer = await createTestSigner({
+      algorithm: detectedAlgorithm,
+      allowPlaintextForTesting: true
+    });
     const result = await AssetProcessor.signAsset({
       asset: { buffer: testImageBuffer, mimeType: 'image/jpeg' },
       manifestOptions: {
@@ -144,11 +149,7 @@ describe('TrustMark Soft-Binding for JPEG', () => {
         trustmarkVariant: 'P',
         trustmarkSchema: 1, // BCH_5
       },
-      signerConfig: {
-        certificatePath: DEFAULT_CERT_PATH,
-        privateKeyPath: DEFAULT_KEY_PATH,
-        algorithm: detectedAlgorithm,
-      },
+      signer,
     });
 
     expect(result.signedAsset).toBeDefined();
@@ -207,6 +208,10 @@ describe('TrustMark Soft-Binding for JPEG', () => {
     // Sign with TrustMark watermarkId as a string (not binary)
     // The signer should convert it to binary
     const watermarkId = 'test_watermark_123';
+    const signer = await createTestSigner({
+      algorithm: detectedAlgorithm,
+      allowPlaintextForTesting: true
+    });
     const result = await AssetProcessor.signAsset({
       asset: { buffer: testImageBuffer, mimeType: 'image/jpeg' },
       manifestOptions: {
@@ -217,11 +222,7 @@ describe('TrustMark Soft-Binding for JPEG', () => {
         trustmarkVariant: 'Q',
         trustmarkSchema: 2, // BCH_4
       },
-      signerConfig: {
-        certificatePath: DEFAULT_CERT_PATH,
-        privateKeyPath: DEFAULT_KEY_PATH,
-        algorithm: detectedAlgorithm,
-      },
+      signer,
     });
 
     expect(result.signedAsset).toBeDefined();
