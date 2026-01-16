@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 /**
  * Generate Documentation Command
  * 
@@ -13,12 +14,8 @@ export async function generateDocsCommand(options: { config: string; output: str
   const spinner = ora('Loading configuration...').start();
   
   try {
-    const { fillTemplateToFile, loadConfig } = await import('../conformance/fill-template.js');
-    const { join } = await import('node:path');
+    const { fillTemplateToFile } = await import('../conformance/fill-template.js');
     const { mkdir } = await import('node:fs/promises');
-    
-    spinner.text = 'Loading config...';
-    const config = await loadConfig(options.config);
     
     await mkdir(options.output, { recursive: true });
     

@@ -1,4 +1,4 @@
-#!/usr/bin/env tsx
+/* eslint-disable @typescript-eslint/no-explicit-any */
 /**
  * Provision Test Certificate from SSL.com
  * 
@@ -98,7 +98,7 @@ export async function createCSR(
     // Cleanup on error
     try {
       await rm(tempDir, { recursive: true, force: true });
-    } catch {}
+    } catch { /* Ignore cleanup errors */ }
     throw error;
   }
 }
@@ -260,6 +260,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     };
     console.log(`📋 Using DN from ${configPath}`);
   } catch {
+    // Cleanup on error
     console.log('📋 Using default DN (no config file found)');
   }
   

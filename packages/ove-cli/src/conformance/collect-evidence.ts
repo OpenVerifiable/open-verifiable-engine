@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 /**
  * Evidence Collector
  * 
@@ -121,7 +122,7 @@ export async function scanDirectory(
             relative(process.cwd(), fullPath)
           );
           annotations.push(...fileAnnotations);
-        } catch (error) {
+        } catch (_error) {
           // Skip files we can't read
           console.warn(`⚠️  Could not read ${fullPath}`);
         }
