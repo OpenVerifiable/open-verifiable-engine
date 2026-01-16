@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
+#!/usr/bin/env tsx
 /**
  * Provision Test Certificate from SSL.com
  * 
@@ -14,7 +14,7 @@
  *   tsx scripts/conformance/provision-test-cert.ts --api-key <SSL.com API key>
  */
 
-import { generateKeyPairSync } from 'node:crypto';
+import { generateKeyPairSync, createSign } from 'node:crypto';
 import { writeFile } from 'node:fs/promises';
 
 interface CSRRequest {
@@ -98,7 +98,7 @@ export async function createCSR(
     // Cleanup on error
     try {
       await rm(tempDir, { recursive: true, force: true });
-    } catch { /* Ignore cleanup errors */ }
+    } catch {}
     throw error;
   }
 }
@@ -260,7 +260,6 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     };
     console.log(`📋 Using DN from ${configPath}`);
   } catch {
-    // Cleanup on error
     console.log('📋 Using default DN (no config file found)');
   }
   

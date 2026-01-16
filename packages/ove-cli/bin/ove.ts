@@ -70,14 +70,35 @@ program
     await serverCommand(options);
   });
 
-// Init command
+// Init command (enhanced)
 program
   .command('init')
-  .description('Initialize C2PA conformance setup')
+  .description('Initialize C2PA conformance setup (interactive)')
   .option('--interactive', 'Interactive mode', true)
   .action(async (options) => {
     const { initCommand } = await import('../src/commands/init.js');
     await initCommand(options);
+  });
+
+// Start command (new - smart server)
+program
+  .command('start')
+  .description('Start C2PA API server (auto-configured)')
+  .option('--port <port>', 'Server port', '3000')
+  .option('--host <host>', 'Server host', '0.0.0.0')
+  .action(async (options) => {
+    const { startCommand } = await import('../src/commands/start.js');
+    await startCommand(options);
+  });
+
+// Conformance command (new - status check)
+program
+  .command('conformance')
+  .alias('check')
+  .description('Check C2PA conformance status')
+  .action(async () => {
+    const { conformanceCommand } = await import('../src/commands/conformance.js');
+    await conformanceCommand();
   });
 
 // Error handling
