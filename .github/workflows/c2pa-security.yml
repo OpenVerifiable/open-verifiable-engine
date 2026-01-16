@@ -63,7 +63,7 @@ jobs:
       - name: Check 90-Day Remediation SLA
         run: |
           echo "Checking vulnerability remediation timeline..."
-          node scripts/check-vulnerability-age.js
+          node packages/ove-cli/src/check-vulnerability-age.js
         env:
           MAX_AGE_DAYS: 90
 

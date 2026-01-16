@@ -14,7 +14,7 @@
  *   tsx scripts/conformance/provision-test-cert.ts --api-key <SSL.com API key>
  */
 
-import { generateKeyPairSync, createSign } from 'node:crypto';
+import { generateKeyPairSync } from 'node:crypto';
 import { writeFile } from 'node:fs/promises';
 
 interface CSRRequest {
@@ -216,7 +216,7 @@ export async function provisionTestCertificate(options: {
   // Optional: Save to files for backup
   if (options.saveToFiles) {
     console.log('5️⃣  Saving backup to files...');
-    const { encryptKey, saveEncryptedKey } = await import('../../packages/ove-c2pa/src/security/key-storage.js');
+    const { encryptKey, saveEncryptedKey } = await import('@ove/c2pa');
     
     const password = process.env.C2PA_KEY_PASSWORD || 'change-this-password';
     const encrypted = await encryptKey(privateKey, password);

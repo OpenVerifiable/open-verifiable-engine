@@ -17,10 +17,7 @@
     "typecheck": "turbo run typecheck",
     "prepare": "husky",
     "start": "tsx server.ts",
-    "conformance:provision-cert": "tsx scripts/conformance/provision-test-cert.ts",
-    "conformance:generate-docs": "tsx scripts/conformance/generate-docs.ts",
-    "conformance:collect-evidence": "tsx scripts/conformance/collect-evidence-cli.ts",
-    "conformance:package": "tsx scripts/conformance/package-submission.ts"
+    "ove": "tsx packages/ove-cli/bin/ove.ts"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.1",
