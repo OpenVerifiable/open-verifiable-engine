@@ -199,30 +199,15 @@ export class C2paSigner {
       
       console.log('✅ Loaded C2PA key from encrypted file (Level 1 compliant)');
     }
-    // Priority 3: Plaintext files (development only)
+    // Priority 3: Plaintext files NOT ALLOWED
+    // C2PA conformance requires encrypted keys at all times (O.2 requirement)
     else if (config.privateKeyPath || config.certificatePath) {
-      // Production safeguard
-      if (process.env.NODE_ENV === 'production') {
-        throw new Error(
-          'Plaintext key files not allowed in production. ' +
-          'Use encryptedKeyPath or Vault (vaultKeyId + vaultManager)'
-        );
-      }
-      
-      certificate = await resolvePemInput({
-        direct: config.certificatePem,
-        filePath: config.certificatePath,
-        fallbackPath: DEFAULT_CERT_PATH,
-      });
-      privateKey = await resolvePemInput({
-        direct: config.privateKeyPem,
-        filePath: config.privateKeyPath,
-        fallbackPath: DEFAULT_PRIVATE_KEY_PATH,
-      });
-      
-      console.warn('⚠️  Using plaintext keys (development only, not Level 1 compliant)');
+      throw new Error(
+        'Plaintext key files not allowed. C2PA Level 1 requires encrypted keys. ' +
+        'Use encryptedKeyPath with C2PA_KEY_PASSWORD or Vault (vaultKeyId + vaultManager)'
+      );
     }
-    // Priority 4: Direct PEM (for pre-decrypted keys)
+    // Priority 4: Direct PEM (for pre-decrypted keys from Vault/encrypted file)
     else if (config.privateKeyPem && config.certificatePem) {
       certificate = Buffer.isBuffer(config.certificatePem) 
         ? config.certificatePem 
@@ -230,23 +215,18 @@ export class C2paSigner {
       privateKey = Buffer.isBuffer(config.privateKeyPem) 
         ? config.privateKeyPem 
         : Buffer.from(config.privateKeyPem, 'utf8');
-    }
-    // No key source provided - use defaults (dev/test only)
-    else {
-      if (process.env.NODE_ENV === 'production') {
-        throw new Error('No key source provided in production');
-      }
       
-      certificate = await resolvePemInput({
-        direct: config.certificatePem,
-        filePath: config.certificatePath,
-        fallbackPath: DEFAULT_CERT_PATH,
-      });
-      privateKey = await resolvePemInput({
-        direct: config.privateKeyPem,
-        filePath: config.privateKeyPath,
-        fallbackPath: DEFAULT_PRIVATE_KEY_PATH,
-      });
+      console.log('✅ Using pre-decrypted keys (from Vault or encrypted file)');
+    }
+    // No compliant key source provided
+    else {
+      throw new Error(
+        'No C2PA Level 1 compliant key source provided. Required options:\n' +
+        '1. vaultKeyId + vaultManager (HashiCorp Vault - recommended)\n' +
+        '2. encryptedKeyPath + C2PA_KEY_PASSWORD environment variable\n' +
+        '3. privateKeyPem + certificatePem (for pre-decrypted keys)\n\n' +
+        'C2PA Level 1 requirement O.2: Keys must be encrypted at rest'
+      );
     }
     
     const signer = LocalSigner.newSigner(

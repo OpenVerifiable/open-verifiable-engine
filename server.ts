@@ -45,14 +45,56 @@ async function startServer() {
     process.exit(1);
   }
 
-  // Initialize C2PA signer with example certificates
-  fastify.log.info('🔐 Initializing C2PA signer with example certificates...');
+  // Initialize C2PA signer with Vault or encrypted keys
+  fastify.log.info('🔐 Initializing C2PA signer...');
   
-  const signer = await C2paSigner.create({
-    certificatePath: CERT_PATH,
-    privateKeyPath: KEY_PATH,
-    algorithm: 'es256'
-  });
+  let signer;
+  
+  // Check if Vault is configured (production/Level 1 compliant)
+  if (process.env.VAULT_ADDR && process.env.VAULT_TOKEN) {
+    fastify.log.info('   Using HashiCorp Vault (Level 1 compliant)');
+    const { VaultConfigManager } = await import('./packages/ove-hashicorp-vault/src/index.js');
+    
+    const vault = new VaultConfigManager({
+      vaultAddr: process.env.VAULT_ADDR,
+      vaultToken: process.env.VAULT_TOKEN
+    });
+    
+    await vault.initialize();
+    
+    signer = await C2paSigner.create({
+      vaultKeyId: process.env.VAULT_KEY_ID || 'example-cert',
+      vaultManager: vault,
+      algorithm: 'es256'
+    });
+    
+    fastify.log.info('✅ Using Vault keys (Level 1 compliant)');
+  }
+  // Fallback: Use encrypted file (Level 1 compliant)
+  else if (existsSync('./examples/private_key.encrypted.json')) {
+    fastify.log.info('   Using encrypted key file (Level 1 compliant)');
+    
+    if (!process.env.C2PA_KEY_PASSWORD) {
+      throw new Error('C2PA_KEY_PASSWORD required for encrypted keys');
+    }
+    
+    signer = await C2paSigner.create({
+      certificatePath: CERT_PATH,
+      encryptedKeyPath: './examples/private_key.encrypted.json',
+      algorithm: 'es256'
+    });
+    
+    fastify.log.info('✅ Using encrypted key file (Level 1 compliant)');
+  }
+  // Error: No compliant key source
+  else {
+    throw new Error(
+      'No Level 1 compliant key source found. Options:\n' +
+      '1. Set VAULT_ADDR and VAULT_TOKEN to use Vault (recommended)\n' +
+      '2. Set C2PA_KEY_PASSWORD and ensure examples/private_key.encrypted.json exists\n' +
+      '\nC2PA Level 1 requires encrypted keys (O.2 requirement)'
+    );
+  }
 
   const reader = new C2paReader();
 
