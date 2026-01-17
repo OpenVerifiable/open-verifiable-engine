@@ -63,6 +63,35 @@ node packages/ove-cli/src/check-vulnerability-age.js
 # Should pass with no violations
 ```
 
+### 4a. Download CI Artifacts ✅
+
+**Required**: Download security scan artifacts from GitHub Actions
+
+- [ ] Download `trivy-scan-results` artifact (Trivy vulnerability scan)
+- [ ] Download `npm-audit-results` artifact (NPM dependency audit)
+- [ ] Download `sbom-files` artifact (SBOM in CycloneDX + SPDX formats)
+
+**How to Download**:
+```bash
+# Option 1: Via GitHub Actions UI
+# 1. Go to Actions → Latest workflow run
+# 2. Scroll to "Artifacts" section
+# 3. Download all three artifacts
+
+# Option 2: Via GitHub CLI
+gh run list --workflow=c2pa-security.yml
+gh run download <run-id> -n trivy-scan-results
+gh run download <run-id> -n npm-audit-results
+gh run download <run-id> -n sbom-files
+```
+
+**What You Get**:
+- `trivy-results.txt` + `trivy-results.json` - Vulnerability scan evidence
+- `npm-audit-results.json` - Dependency audit evidence
+- `sbom.cyclonedx.json` + `sbom.spdx.json` - SBOM evidence
+
+**Use For**: O.3 and O.4 Static Evidence requirements
+
 ---
 
 ## Documentation Generation
@@ -110,6 +139,27 @@ npm run ove collect-evidence
 - [ ] References are correct
 - [ ] Coverage is complete (O.1 through O.6)
 
+### 7a. Include CI Artifacts in Evidence
+
+**Required**: Add CI artifacts to evidence collection
+
+- [ ] Extract downloaded CI artifacts to a temporary directory
+- [ ] Copy artifacts to evidence directory:
+  ```bash
+  # After downloading artifacts, extract and copy:
+  mkdir -p c2pa-submission/evidence/ci-artifacts
+  cp trivy-results.json c2pa-submission/evidence/ci-artifacts/
+  cp npm-audit-results.json c2pa-submission/evidence/ci-artifacts/
+  cp sbom.cyclonedx.json c2pa-submission/evidence/ci-artifacts/
+  cp sbom.spdx.json c2pa-submission/evidence/ci-artifacts/
+  ```
+
+**Reference in Security Architecture Document**:
+- [ ] Add CI artifacts to O.3 Static Evidence section
+- [ ] Reference workflow file (`.github/workflows/c2pa-security.yml`)
+- [ ] Document tools used (Trivy, npm audit, Anchore SBOM)
+- [ ] Include artifact files as attachments
+
 ---
 
 ## Submission Package
@@ -129,6 +179,9 @@ npm run ove package
 - [ ] TOE_DESCRIPTION.md
 - [ ] FUNCTIONAL_SPECIFICATION.md
 - [ ] evidence/ directory (code references)
+  - [ ] CI artifacts (trivy-results.json, npm-audit-results.json, SBOM files)
+  - [ ] Workflow configuration (c2pa-security.yml)
+  - [ ] Code evidence files
 - [ ] demonstration-assets/ (signed images)
 - [ ] README.txt (submission instructions)
 
@@ -160,6 +213,8 @@ cp demo-*.* c2pa-submission/demonstration-assets/
 - [ ] All documents complete (no `<!-- MANUAL -->` remaining)
 - [ ] All `{{PLACEHOLDERS}}` filled
 - [ ] Evidence files referenced exist
+- [ ] CI artifacts included in evidence directory
+- [ ] CI artifacts referenced in Security Architecture Document
 - [ ] Demonstration assets validate correctly
 - [ ] Organization info correct
 - [ ] Contact information correct
@@ -195,8 +250,11 @@ cp demo-*.* c2pa-submission/demonstration-assets/
 2. Demonstration assets
 3. Test results
 4. Architecture diagrams
+5. CI artifacts (Trivy, npm audit, SBOM files)
 
 **Via**: C2PA conformance portal or email to conformance team
+
+**Note**: CI artifacts provide evidence for O.3 and O.4 requirements (vulnerability scanning and SBOM generation). Include them in the evidence/ directory.
 
 ### 14. Technical Review
 

@@ -406,6 +406,7 @@ startxref
           privateKeyPath,
           algorithm: signer.getAlgorithm(), // Use the algorithm that worked
           pythonPath: '/nonexistent/python3', // Invalid Python path
+          allowPlaintextKeys: true,
         });
 
         await expect(

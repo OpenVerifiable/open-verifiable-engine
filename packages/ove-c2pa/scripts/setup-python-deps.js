@@ -423,21 +423,42 @@ async function main() {
   const venvPip = join(venvPath, 'bin', 'pip');
 
   // Check if venv exists
-  const venvExists = existsSync(venvPython);
+  let venvExists = existsSync(venvPython);
 
   if (!venvExists) {
     console.log('📦 Creating Python virtual environment...');
     try {
+      // Ensure the parent directory exists
+      const venvParent = dirname(venvPath);
+      if (!existsSync(venvParent)) {
+        mkdirSync(venvParent, { recursive: true });
+      }
+      
       await runCommand(pythonPath, ['-m', 'venv', venvPath], { stdio: 'inherit', shell: false });
+      
+      // Verify the venv was created successfully
+      venvExists = existsSync(venvPython);
+      if (!venvExists) {
+        throw new Error('Virtual environment was not created successfully');
+      }
+      
       console.log('✅ Virtual environment created\n');
     } catch (error) {
       console.error('❌ Failed to create virtual environment.');
+      console.error(`   Error: ${error instanceof Error ? error.message : 'Unknown error'}`);
       console.error('   Create it manually:');
       console.error(`   cd ${PACKAGE_ROOT}`);
       console.error('   python3 -m venv .venv');
       console.error('   .venv/bin/pip install c2pie\n');
       process.exit(0);
     }
+  }
+
+  // Double-check venv exists before using it
+  if (!existsSync(venvPython)) {
+    console.error('❌ Virtual environment Python not found at:', venvPython);
+    console.error('   Please run: python3 -m venv .venv\n');
+    process.exit(0);
   }
 
   console.log('📦 Installing c2pie from local development version...');

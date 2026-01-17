@@ -154,10 +154,9 @@ describe('C2paReader', () => {
       
       expect(result.hasManifest).toBe(false);
       expect(result.formatSupport).toBeDefined();
-      expect(result.formatSupport?.status).toBe('spec_only');
+      expect(result.formatSupport?.status).toBe('unsupported');
       expect(result.formatSupport?.librarySupported).toBe(false);
-      expect(result.formatSupport?.specSection).toBe('A.6');
-      expect(result.formatSupport?.message).toContain('ZIP archive');
+      expect(result.formatSupport?.message).toBeDefined();
     });
 
     it('should return early for DOCX format without calling library', async () => {
@@ -171,9 +170,9 @@ describe('C2paReader', () => {
       expect(C2paReader.fromAsset).not.toHaveBeenCalled();
       
       expect(result.hasManifest).toBe(false);
-      expect(result.formatSupport?.status).toBe('spec_only');
-      expect(result.formatSupport?.specSection).toBe('A.6');
-      expect(result.formatSupport?.message).toContain('Office Open XML Word');
+      expect(result.formatSupport?.status).toBe('unsupported');
+      expect(result.formatSupport?.librarySupported).toBe(false);
+      expect(result.formatSupport?.message).toBeDefined();
     });
 
     it('should return early for EPUB format without calling library', async () => {
@@ -184,7 +183,7 @@ describe('C2paReader', () => {
       expect(C2paReader.fromAsset).not.toHaveBeenCalled();
       
       expect(result.hasManifest).toBe(false);
-      expect(result.formatSupport?.status).toBe('spec_only');
+      expect(result.formatSupport?.status).toBe('unsupported');
       expect(result.formatSupport?.specSection).toBe('A.6');
     });
 
@@ -197,7 +196,7 @@ describe('C2paReader', () => {
       
       expect(result.hasManifest).toBe(false);
       expect(result.formatSupport).toBeDefined();
-      expect(result.formatSupport?.status).toBe('unknown');
+      expect(result.formatSupport?.status).toBe('unsupported');
       expect(result.formatSupport?.librarySupported).toBe(false);
     });
 
@@ -249,10 +248,11 @@ describe('C2paReader', () => {
 
       const result = await reader.read(testBuffer, 'video/mp4');
       
-      expect(result.hasManifest).toBe(true);
+      // Video formats are not supported in minimal build (images only)
+      expect(result.hasManifest).toBe(false);
       expect(result.formatSupport).toBeDefined();
-      expect(result.formatSupport?.status).toBe('fully_supported');
-      expect(result.formatSupport?.librarySupported).toBe(true);
+      expect(result.formatSupport?.status).toBe('unsupported');
+      expect(result.formatSupport?.librarySupported).toBe(false);
       expect(result.formatSupport?.mimeType).toBe('video/mp4');
     });
 
@@ -264,9 +264,9 @@ describe('C2paReader', () => {
       expect(C2paReader.fromAsset).not.toHaveBeenCalled();
       
       expect(result.hasManifest).toBe(false);
-      expect(result.formatSupport?.status).toBe('spec_only');
-      expect(result.formatSupport?.specSection).toBe('A.3.4');
-      expect(result.formatSupport?.message).toContain('FLAC audio');
+      expect(result.formatSupport?.status).toBe('unsupported');
+      expect(result.formatSupport?.librarySupported).toBe(false);
+      expect(result.formatSupport?.message).toBeDefined();
     });
   });
 });

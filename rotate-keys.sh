@@ -265,3 +265,4 @@ cat key-rotation.log | tail -10
 echo -e "\n${GREEN}✅ Key rotation complete!${NC}"
 echo -e "${YELLOW}📖 See KEY_ROTATION_GUIDE.md for full documentation${NC}"
 
+

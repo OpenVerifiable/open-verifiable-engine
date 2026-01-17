@@ -312,3 +312,4 @@ docker compose up -d c2pa-server
 Later, get a domain and add Caddy for HTTPS.
 
 
+

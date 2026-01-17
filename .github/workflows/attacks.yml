@@ -1,7 +1,7 @@
 name: Security Attack Tests
 
 on:
-  push:
+  pull_request:
     branches: [main]
   workflow_dispatch:
   schedule:
@@ -44,7 +44,27 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
       
-      - name: Build packages
+      - name: Build dependency first
+        run: |
+          # Explicitly build hashicorp-vault first to ensure dist files exist
+          # before c2pa tries to resolve the module during compilation
+          echo "Building @ove/hashicorp-vault..."
+          pnpm --filter @ove/hashicorp-vault build
+          
+          # Verify the build output exists (check from workspace root)
+          echo "Verifying build output..."
+          if [ ! -f "packages/ove-hashicorp-vault/dist/index.js" ]; then
+            echo "❌ hashicorp-vault build failed - dist/index.js not found"
+            echo "Current directory: $(pwd)"
+            echo "Checking for dist directory:"
+            ls -la packages/ove-hashicorp-vault/ || true
+            echo "Checking if dist exists:"
+            ls -la packages/ove-hashicorp-vault/dist/ || true
+            exit 1
+          fi
+          echo "✅ hashicorp-vault build successful"
+      
+      - name: Build all packages
         run: pnpm build
       
       - name: Setup Rust
@@ -81,7 +101,30 @@ jobs:
       - name: Install c2pa-attacks (pinned)
         run: |
           echo "Installing c2pa-attacks from ${{ steps.config.outputs.BINARY_REPO }} at rev: ${{ steps.config.outputs.BINARY_REV }}"
+          set +e  # Don't exit on error
           cargo install --git ${{ steps.config.outputs.BINARY_REPO }} --rev ${{ steps.config.outputs.BINARY_REV }} c2pa-attacks
+          INSTALL_STATUS=$?
+          set -e  # Re-enable exit on error
+          
+          if [ $INSTALL_STATUS -ne 0 ]; then
+            echo "⚠️  Failed with rev '${{ steps.config.outputs.BINARY_REV }}', trying alternative branches..."
+            # Try common default branch names
+            for branch in master main; do
+              echo "Trying branch: $branch"
+              set +e
+              cargo install --git ${{ steps.config.outputs.BINARY_REPO }} --rev $branch c2pa-attacks
+              BRANCH_STATUS=$?
+              set -e
+              if [ $BRANCH_STATUS -eq 0 ]; then
+                echo "✅ Installed from branch: $branch"
+                exit 0
+              fi
+            done
+            
+            echo "❌ Failed to install from any branch. Trying without --rev (latest)..."
+            cargo install --git ${{ steps.config.outputs.BINARY_REPO }} c2pa-attacks
+          fi
+          
           c2pa-attacks -V || echo "Binary installed but version check failed"
         env:
           CARGO_HOME: ~/.cargo

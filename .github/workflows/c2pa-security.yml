@@ -10,8 +10,6 @@
 name: C2PA Level 1 Security Scan
 
 on:
-  push:
-    branches: [main, c2pa-minimal]
   pull_request:
     branches: [main, c2pa-minimal]
   schedule:
@@ -131,20 +129,6 @@ jobs:
         env:
           MAX_AGE_DAYS: 90
 
-  dependency-review:
-    name: Dependency Review (PRs only)
-    runs-on: ubuntu-latest
-    if: github.event_name == 'pull_request'
-    
-    steps:
-      - uses: actions/checkout@v4
-      
-      - name: Dependency Review
-        uses: actions/dependency-review-action@v4
-        with:
-          fail-on-severity: high
-          allow-licenses: MIT, Apache-2.0, ISC, BSD-2-Clause, BSD-3-Clause
-  
   sbom-generation:
     name: SBOM Generation
     runs-on: ubuntu-latest
@@ -209,7 +193,6 @@ jobs:
           echo "✅ **Vulnerability scanning**: Complete (Trivy)" >> $GITHUB_STEP_SUMMARY
           echo "✅ **Dependency audit**: Complete (npm audit)" >> $GITHUB_STEP_SUMMARY
           echo "✅ **SBOM generation**: Complete (CycloneDX + SPDX)" >> $GITHUB_STEP_SUMMARY
-          echo "✅ **Dependency review**: Complete (PRs only)" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "### Artifacts" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY

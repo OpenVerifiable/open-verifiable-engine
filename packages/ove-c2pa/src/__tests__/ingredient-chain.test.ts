@@ -146,6 +146,7 @@ describe('C2PA Ingredient Chain Validation', () => {
         certificatePath: DEFAULT_CERT_PATH,
         privateKeyPath: DEFAULT_KEY_PATH,
         algorithm: detectedAlgorithm,
+        allowPlaintextKeys: true,
       },
     });
     expect(resultB.signedAsset).toBeDefined();
@@ -174,6 +175,7 @@ describe('C2PA Ingredient Chain Validation', () => {
         certificatePath: DEFAULT_CERT_PATH,
         privateKeyPath: DEFAULT_KEY_PATH,
         algorithm: detectedAlgorithm,
+        allowPlaintextKeys: true,
       },
     });
     expect(resultC.signedAsset).toBeDefined();
@@ -202,6 +204,7 @@ describe('C2PA Ingredient Chain Validation', () => {
         certificatePath: DEFAULT_CERT_PATH,
         privateKeyPath: DEFAULT_KEY_PATH,
         algorithm: detectedAlgorithm,
+        allowPlaintextKeys: true,
       },
     });
     expect(resultD.signedAsset).toBeDefined();

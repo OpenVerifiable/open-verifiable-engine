@@ -155,6 +155,7 @@ describe('C2PA Manifest Structure Validation', () => {
         certificatePath: DEFAULT_CERT_PATH,
         privateKeyPath: DEFAULT_KEY_PATH,
         algorithm: detectedAlgorithm,
+        allowPlaintextKeys: true,
       },
     });
 
@@ -243,6 +244,7 @@ describe('C2PA Manifest Structure Validation', () => {
         certificatePath: DEFAULT_CERT_PATH,
         privateKeyPath: DEFAULT_KEY_PATH,
         algorithm: detectedAlgorithm,
+        allowPlaintextKeys: true,
       },
     });
 

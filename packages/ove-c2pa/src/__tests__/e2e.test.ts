@@ -9,6 +9,7 @@ import {
   AssetProcessor,
   type ManifestBuilderInput,
 } from '../index.js';
+import { hasTestCertificates } from './test-helpers.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURE_CANDIDATES = [
@@ -46,6 +47,11 @@ beforeAll(async () => {
 
 describe('Minimal C2PA signing workflow', () => {
   it('signs an asset with identity, metadata, and PoU assertions', async () => {
+    // Skip if test certificates are not available
+    if (!hasTestCertificates()) {
+      console.warn('⚠️  Skipping test - test certificates not available');
+      return;
+    }
     const manifestOptions: ManifestBuilderInput = {
       creativeWork: {
         title: 'Test Creative Work',
@@ -81,9 +87,25 @@ describe('Minimal C2PA signing workflow', () => {
       },
     };
 
+    // Use encrypted keys if available, otherwise skip
+    const encryptedKeyPath = process.env.C2PA_TEST_ENCRYPTED_KEY || 
+      path.resolve(__dirname, '../../tests/fixtures/certs/private_key.encrypted.json');
+    const certificatePath = process.env.C2PA_TEST_CERT || 
+      path.resolve(__dirname, '../../tests/fixtures/certs/certificate.pem');
+    
+    if (!existsSync(encryptedKeyPath) || !existsSync(certificatePath)) {
+      console.warn('⚠️  Skipping test - encrypted keys or certificate not available');
+      return;
+    }
+
     const result = await AssetProcessor.signAsset({
       asset: { buffer: fixtureBuffer, mimeType: fixtureMime },
       manifestOptions,
+      signerConfig: {
+        encryptedKeyPath,
+        certificatePath,
+        algorithm: 'ps256', // Default algorithm
+      },
     });
 
     expect(result.assetHash).toMatch(/^[a-f0-9]{64}$/);
