@@ -317,6 +317,11 @@ export class C2paSigner {
       }
     }
 
+    // Note: Actions are added during signAsset() via builder.addAction()
+    // The actions assertion is automatically created by c2pa-rs when actions are added
+    // We don't add a default action here because actions depend on ingredients and intent
+    // which are only known during the signing process
+
     // Set intent if provided
     // Note: Intent is typically set in the manifest definition, not via setIntent
     // setIntent is for more complex intent structures

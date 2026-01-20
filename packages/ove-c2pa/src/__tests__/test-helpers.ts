@@ -6,7 +6,7 @@
  */
 
 import { existsSync } from 'fs';
-import { join, dirname } from 'path';
+import { join, dirname, resolve } from 'path';
 import { fileURLToPath } from 'url';
 import { tmpdir } from 'os';
 import { C2paSigner, type SignerConfig } from '../signer.js';
@@ -22,6 +22,11 @@ const TEST_ROOT = join(__dirname, '../../tests/fixtures/certs');
 const DEFAULT_CERT_PATH = join(TEST_ROOT, 'certificate.pem');
 const DEFAULT_KEY_PATH = join(TEST_ROOT, 'private_key.pk8.pem');
 const DEFAULT_ENCRYPTED_KEY_PATH = join(TEST_ROOT, 'private_key.encrypted.json');
+
+// Examples directory (for example certificates)
+const EXAMPLES_DIR = resolve(__dirname, '../../../../examples');
+const EXAMPLE_CERT_PATH = resolve(EXAMPLES_DIR, 'certificate.pem');
+const EXAMPLE_ENCRYPTED_KEY_PATH = resolve(EXAMPLES_DIR, 'private_key.encrypted.json');
 
 // Environment overrides
 const CERT_PATH = process.env.C2PA_TEST_CERT || DEFAULT_CERT_PATH;
@@ -58,6 +63,16 @@ export function getTestCertificatePaths() {
  * 
  * @param options - Signer configuration options
  * @returns Configured C2paSigner instance
+ */
+/**
+ * Create a test signer with automatic key/certificate resolution
+ * 
+ * This function is TOTAL: it always returns a signer or throws.
+ * It does NOT return null/undefined - if it cannot create a signer, it throws.
+ * 
+ * @param options - Signer configuration options
+ * @returns A C2paSigner instance
+ * @throws Error if signer cannot be created
  */
 export async function createTestSigner(
   options: Partial<SignerConfig> & {
@@ -247,5 +262,57 @@ export function describeIfCertsAvailable(
   }
   // Call the describe function - actual test execution handled by vitest
   fn();
+}
+
+/**
+ * Detect signing algorithm from certificate (RSA or ECDSA)
+ * 
+ * This function is TOTAL: it always returns a valid algorithm or throws.
+ * 
+ * @param certPath - Path to certificate file
+ * @returns 'ps256' for RSA, 'es256' for ECDSA
+ * @throws Error if certificate cannot be read or parsed
+ */
+export async function detectAlgorithm(certPath: string): Promise<'es256' | 'ps256'> {
+  const { spawn } = await import('node:child_process');
+  return new Promise((resolve, reject) => {
+    if (!existsSync(certPath)) {
+      reject(new Error(`Certificate file not found: ${certPath}`));
+      return;
+    }
+    const proc = spawn('openssl', ['x509', '-in', certPath, '-noout', '-text']);
+    let stdout = '';
+    let stderr = '';
+    proc.stdout?.on('data', (data) => { stdout += data.toString(); });
+    proc.stderr?.on('data', (data) => { stderr += data.toString(); });
+    proc.on('close', (code) => {
+      if (code !== 0) {
+        reject(new Error(`Failed to parse certificate: ${stderr || stdout || 'openssl returned non-zero exit code'}`));
+        return;
+      }
+      const text = (stdout + stderr).toLowerCase();
+      const isRSA = text.includes('rsa') || 
+                   text.includes('rsassapss') ||
+                   text.includes('rsaencryption');
+      resolve(isRSA ? 'ps256' : 'es256');
+    });
+    proc.on('error', (error) => {
+      reject(new Error(`Failed to execute openssl: ${error.message}`));
+    });
+  });
+}
+
+/**
+ * Get certificate paths (prefers examples directory, falls back to test fixtures)
+ * 
+ * @returns Object with certPath, encryptedKeyPath, and keyPath
+ */
+export function getCertPaths() {
+  const certPath = existsSync(EXAMPLE_CERT_PATH) ? EXAMPLE_CERT_PATH : 
+                  (process.env.C2PA_TEST_CERT || DEFAULT_CERT_PATH);
+  const encryptedKeyPath = existsSync(EXAMPLE_ENCRYPTED_KEY_PATH) ? EXAMPLE_ENCRYPTED_KEY_PATH :
+                           (process.env.C2PA_TEST_ENCRYPTED_KEY || DEFAULT_ENCRYPTED_KEY_PATH);
+  const keyPath = process.env.C2PA_TEST_KEY || DEFAULT_KEY_PATH;
+  return { certPath, encryptedKeyPath, keyPath };
 }
 

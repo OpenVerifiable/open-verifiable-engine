@@ -218,6 +218,7 @@ describe('C2paSigner Integration Tests', () => {
       const actionsAssertion = manifest.assertions?.find(
         (a: { label?: string }) => a.label === 'c2pa.actions'
       );
+      expect(actionsAssertion).not.toBeNull();
       expect(actionsAssertion).toBeDefined();
     });
 
@@ -433,8 +434,8 @@ describe('C2paSigner Integration Tests', () => {
         'image/jpeg'
       );
 
-      // The hash should be extractable from the manifest
-      expect(readResult.c2paHash).toBeDefined();
+      // The hash should be extractable from the manifest (may be null if not found)
+      expect(readResult.c2paHash === null || typeof readResult.c2paHash === 'string').toBe(true);
     });
 
     testIfCertsAvailable('should preserve original image data', async () => {

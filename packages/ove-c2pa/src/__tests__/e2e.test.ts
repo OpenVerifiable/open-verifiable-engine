@@ -9,7 +9,7 @@ import {
   AssetProcessor,
   type ManifestBuilderInput,
 } from '../index.js';
-import { hasTestCertificates } from './test-helpers.js';
+import { hasTestCertificates, detectAlgorithm, getCertPaths } from './test-helpers.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURE_CANDIDATES = [
@@ -87,24 +87,25 @@ describe('Minimal C2PA signing workflow', () => {
       },
     };
 
-    // Use encrypted keys if available, otherwise skip
-    const encryptedKeyPath = process.env.C2PA_TEST_ENCRYPTED_KEY || 
-      path.resolve(__dirname, '../../tests/fixtures/certs/private_key.encrypted.json');
-    const certificatePath = process.env.C2PA_TEST_CERT || 
-      path.resolve(__dirname, '../../tests/fixtures/certs/certificate.pem');
+    // Get certificate paths (prefers examples, falls back to fixtures)
+    const { certPath, encryptedKeyPath } = getCertPaths();
     
-    if (!existsSync(encryptedKeyPath) || !existsSync(certificatePath)) {
-      console.warn('⚠️  Skipping test - encrypted keys or certificate not available');
+    if (!existsSync(certPath)) {
+      console.warn('⚠️  Skipping test - certificate not available');
       return;
     }
+
+    // Auto-detect algorithm from certificate
+    const algorithm = await detectAlgorithm(certPath);
 
     const result = await AssetProcessor.signAsset({
       asset: { buffer: fixtureBuffer, mimeType: fixtureMime },
       manifestOptions,
       signerConfig: {
-        encryptedKeyPath,
-        certificatePath,
-        algorithm: 'ps256', // Default algorithm
+        encryptedKeyPath: existsSync(encryptedKeyPath) ? encryptedKeyPath : undefined,
+        certificatePath: certPath,
+        // Algorithm will be auto-detected if not provided, but we can pass it explicitly
+        algorithm,
       },
     });
 

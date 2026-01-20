@@ -17,13 +17,13 @@
 import { generateKeyPairSync, createSign } from 'node:crypto';
 import { writeFile } from 'node:fs/promises';
 
-interface CSRRequest {
+export interface CSRRequest {
   cn: string;  // Common Name
   o: string;   // Organization
   c: string;   // Country
 }
 
-interface SSLConfig {
+export interface SSLConfig {
   certificateProfileId: string;
   conformingProductId: string;
   apiKey: string;
@@ -139,9 +139,42 @@ export async function requestCertificate(
 
   const data = await response.json();
   
+  // Log response for debugging (in CI)
+  if (process.env.CI || process.env.DEBUG) {
+    console.log('API Response keys:', Object.keys(data).join(', '));
+    if (process.env.DEBUG) {
+      console.log('Full API Response:', JSON.stringify(data, null, 2));
+    }
+  }
+  
+  // Handle different possible response structures
+  // New API structure: { id, certificates: [{ pem, serial, ... }] }
+  let certificate: string | undefined;
+  let serialNumber: string | undefined;
+  
+  if (data.certificates && Array.isArray(data.certificates) && data.certificates.length > 0) {
+    // New structure: certificates array
+    const certObj = data.certificates[0];
+    certificate = certObj.pem || certObj.certificate || certObj.cert;
+    serialNumber = certObj.serial || certObj.serial_number || certObj.serialNumber;
+  } else {
+    // Legacy structure: direct fields
+    certificate = data.certificate || data.cert || data.certificate_pem || data.pem || data.certificate_chain?.[0];
+    serialNumber = data.serial_number || data.serialNumber || data.serial || data.id || data.certificate_id;
+  }
+  
+  if (!certificate) {
+    const errorMsg = `Certificate not found in API response. Available keys: ${Object.keys(data).join(', ')}`;
+    console.error('API Response:', JSON.stringify(data, null, 2));
+    throw new Error(errorMsg);
+  }
+  
+  // Ensure certificate is a string
+  const certString = typeof certificate === 'string' ? certificate : String(certificate);
+  
   return {
-    certificate: data.certificate,
-    serialNumber: data.serial_number
+    certificate: certString,
+    serialNumber: serialNumber ? String(serialNumber) : 'N/A'
   };
 }
 

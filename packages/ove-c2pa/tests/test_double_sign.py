@@ -32,7 +32,7 @@ def main():
     # Create manifest JSON
     manifest_data = {
         "title": "OpenVerifiable Manifest",
-        "claimGenerator": "OriginVault/1.0",
+        "claimGenerator": "OpenVerifiable/1.0",
         "vendor": "openverifiable",
         "format": "application/pdf",
         "originalFilename": "sample-1.pdf",  # Original filename

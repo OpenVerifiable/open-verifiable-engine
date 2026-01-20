@@ -167,7 +167,7 @@ export class ManifestBuilderFactory {
   }
 }
 
-function buildTrainingMiningAssertion(input: TrainingMiningInput) {
+export function buildTrainingMiningAssertion(input: TrainingMiningInput) {
   const entries: Record<string, { use: string }> = {};
   
   if (input.aiInference !== undefined) {
@@ -202,7 +202,7 @@ function buildCreativeWorkAssertion(
   };
 }
 
-function buildIdentityAssertion(input: IdentityAssertionInput) {
+export function buildIdentityAssertion(input: IdentityAssertionInput) {
   // Build referenced assertions array
   // Always include hash data assertion if assetHash is provided
   const referencedAssertions: Array<{ url: string; hash: string; alg: string }> = [];
@@ -237,14 +237,27 @@ function buildIdentityAssertion(input: IdentityAssertionInput) {
   };
 }
 
-function buildMetadataAssertion(input: MetadataAssertionInput) {
-  return {
-    '@context': input.context ?? ['https://schema.org'],
-    ...input.metadata,
+export function buildMetadataAssertion(input: MetadataAssertionInput) {
+  // Ensure the result is always a proper object (map) for CBOR encoding
+  // The @context should be an array, but the overall structure must be a map
+  const context = input.context ?? ['https://schema.org'];
+  
+  // Build a proper object structure - ensure metadata is spread correctly
+  // and the result is always an object, not an array
+  const result: Record<string, unknown> = {
+    '@context': Array.isArray(context) ? context : [context],
   };
+  
+  // Spread metadata properties into the result object
+  // This ensures we have a proper map structure for CBOR encoding
+  if (input.metadata && typeof input.metadata === 'object' && !Array.isArray(input.metadata)) {
+    Object.assign(result, input.metadata);
+  }
+  
+  return result;
 }
 
-function buildProofOfUploadAssertion(
+export function buildProofOfUploadAssertion(
   input: OpenVerifiableProofOfUploadInput,
 ) {
   const uploader =
@@ -267,7 +280,8 @@ function buildProofOfUploadAssertion(
 
   return {
     '@context':
-      'https://raw.githubusercontent.com/decentralized-identity/credential-schemas/main/community-schemas/OriginVault/draft-schemas/proof-of-upload/context.json',
+      // External schema reference (DIF credential-schemas repository)
+      'https://raw.githubusercontent.com/decentralized-identity/credential-schemas/main/community-schemas/OpenVerifiable/draft-schemas/proof-of-upload/context.json',
     credentialSubject: {
       id: input.contentId,
       'schema:identifier': {

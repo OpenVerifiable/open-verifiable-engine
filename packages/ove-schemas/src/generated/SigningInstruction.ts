@@ -67,7 +67,7 @@ export interface ManifestDefinition {
    */
   vendor?: string;
   /**
-   * Claim generator string (e.g. 'OriginVault/1.0')
+   * Claim generator string (e.g. 'OpenVerifiable/1.0')
    */
   claim_generator?: string;
   /**

@@ -42,7 +42,7 @@
           "type": "string",
           "description": "Product name (user-facing)",
           "minLength": 1,
-          "examples": ["Open Verifiable Engine", "OriginVault Content Manager"]
+          "examples": ["Open Verifiable Engine"]
         },
         "version": {
           "type": "string",
@@ -54,7 +54,7 @@
           "type": "string",
           "description": "Legal organization name",
           "minLength": 1,
-          "examples": ["Open Verifiable", "OriginVault Inc"]
+          "examples": ["Open Verifiable"]
         },
         "distinguishedName": {
           "type": "object",

@@ -1,67 +1,7 @@
 {
-  "c2paAttacks": {
-    "sourceRepo": "https://github.com/contentauth/c2pa-attacks",
-    "sourceRev": "main",
-    "binaryRepo": "https://github.com/contentauth/c2pa-rs",
-    "binaryRev": "main",
-    "binary": "c2pa-attacks"
-  },
-  "testCases": [
-    {
-      "id": "xss-title",
-      "name": "XSS in title field",
-      "attackFile": "attacks/xss.attack",
-      "manifest": "sample/test.json",
-      "field": "title",
-      "format": "jpg",
-      "expectedResult": "reject",
-      "core": true
-    },
-    {
-      "id": "sql-author",
-      "name": "SQL injection in author field",
-      "attackFile": "attacks/sql_injection.attack",
-      "manifest": "sample/test.json",
-      "field": "author",
-      "format": "jpg",
-      "expectedResult": "reject",
-      "core": true
-    },
-    {
-      "id": "buffer-title",
-      "name": "Buffer overflow in title",
-      "attackFile": "attacks/ten_thousand_characters.attack",
-      "manifest": "sample/test.json",
-      "field": "title",
-      "format": "jpg",
-      "expectedResult": "reject",
-      "core": true
-    },
-    {
-      "id": "special-title",
-      "name": "Special characters in title",
-      "attackFile": "attacks/special_characters.attack",
-      "manifest": "sample/test.json",
-      "field": "title",
-      "format": "jpg",
-      "expectedResult": "reject",
-      "core": true
-    },
-    {
-      "id": "rendering-title",
-      "name": "UI rendering attack in title",
-      "attackFile": "attacks/rendering.attack",
-      "manifest": "sample/test.json",
-      "field": "title",
-      "format": "jpg",
-      "expectedResult": "reject",
-      "core": true
-    }
-  ],
-  "formats": ["jpeg", "png"],
-  "apiUrl": "http://localhost:3000",
-  "apiPath": "/v1",
-  "sampleImage": "sample/C.jpg",
-  "c2paAttacksPath": "../../ContentAuth/c2pa-attacks"
+  "binaryRepo": "https://github.com/contentauth/c2pa-attacks",
+  "binaryRev": "main",
+  "sourceRepo": "https://github.com/contentauth/c2pa-attacks",
+  "sourceRev": "main"
 }
 

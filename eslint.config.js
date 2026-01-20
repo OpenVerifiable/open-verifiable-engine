@@ -57,6 +57,13 @@ export default [
         message: 'Product concepts should not appear in OVE infrastructure. Use generic Entity terminology. See ADR-087.'
       }]
     }
+  },
+  {
+    // Explicit override for test files to allow 'any' types (common in mocks)
+    files: ['**/*.test.ts', '**/__tests__/**/*.ts', '**/*.spec.ts'],
+    rules: {
+      '@typescript-eslint/no-explicit-any': 'off'
+    }
   }
   // Note: React-related rules removed for C2PA minimal build (no apps/ directory)
 ];

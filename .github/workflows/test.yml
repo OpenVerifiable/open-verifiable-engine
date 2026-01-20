@@ -63,6 +63,24 @@ jobs:
       - name: Build all packages
         run: pnpm build
       
+      - name: Install OpenSSL (for certificate provisioning)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y openssl
+      
+      - name: Provision test certificates
+        run: |
+          echo "🔐 Provisioning test certificates from SSL.com..."
+          if [ -z "$SSL_COM_API_KEY" ]; then
+            echo "⚠️  SSL_COM_API_KEY not set, skipping certificate provisioning"
+            echo "   Tests will use existing certificates if available"
+          else
+            pnpm tsx scripts/ci/provision-test-certs.ts
+          fi
+        env:
+          SSL_COM_API_KEY: ${{ secrets.SSL_COM_API_KEY }}
+          C2PA_KEY_PASSWORD: test-password-for-ci
+      
       - name: Lint
         run: pnpm lint
       

@@ -67,6 +67,25 @@ jobs:
       - name: Build all packages
         run: pnpm build
       
+      - name: Install OpenSSL (for certificate provisioning)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y openssl
+      
+      - name: Provision test certificates
+        run: |
+          echo "🔐 Provisioning test certificates from SSL.com..."
+          if [ -z "$SSL_COM_API_KEY" ]; then
+            echo "⚠️  SSL_COM_API_KEY not set, skipping certificate provisioning"
+            echo "   Tests will use existing certificates if available"
+          else
+            pnpm tsx scripts/ci/provision-test-certs.ts
+          fi
+        env:
+          SSL_COM_API_KEY: ${{ secrets.SSL_COM_API_KEY }}
+          C2PA_KEY_PASSWORD: test-password-for-ci
+        continue-on-error: true
+      
       - name: Setup Rust
         uses: actions-rs/toolchain@v1
         with:
@@ -88,15 +107,25 @@ jobs:
       - name: Read config for c2pa-attacks
         id: config
         run: |
-          # Read binary repo and rev from config
-          BINARY_REPO=$(grep -o '"binaryRepo": "[^"]*"' scripts/attacks/attacks.config.json | cut -d'"' -f4)
-          BINARY_REV=$(grep -o '"binaryRev": "[^"]*"' scripts/attacks/attacks.config.json | cut -d'"' -f4)
-          SOURCE_REPO=$(grep -o '"sourceRepo": "[^"]*"' scripts/attacks/attacks.config.json | cut -d'"' -f4)
-          SOURCE_REV=$(grep -o '"sourceRev": "[^"]*"' scripts/attacks/attacks.config.json | cut -d'"' -f4)
+          # Default to c2pa-attacks repository (not c2pa-rs)
+          BINARY_REPO="https://github.com/contentauth/c2pa-attacks"
+          BINARY_REV="main"
+          SOURCE_REPO="https://github.com/contentauth/c2pa-attacks"
+          SOURCE_REV="main"
+          
+          # Try to read from config file if it exists
+          if [ -f "scripts/attacks/attacks.config.json" ]; then
+            BINARY_REPO=$(grep -o '"binaryRepo": "[^"]*"' scripts/attacks/attacks.config.json | cut -d'"' -f4 || echo "$BINARY_REPO")
+            BINARY_REV=$(grep -o '"binaryRev": "[^"]*"' scripts/attacks/attacks.config.json | cut -d'"' -f4 || echo "$BINARY_REV")
+            SOURCE_REPO=$(grep -o '"sourceRepo": "[^"]*"' scripts/attacks/attacks.config.json | cut -d'"' -f4 || echo "$SOURCE_REPO")
+            SOURCE_REV=$(grep -o '"sourceRev": "[^"]*"' scripts/attacks/attacks.config.json | cut -d'"' -f4 || echo "$SOURCE_REV")
+          fi
+          
           echo "BINARY_REPO=$BINARY_REPO" >> $GITHUB_OUTPUT
           echo "BINARY_REV=$BINARY_REV" >> $GITHUB_OUTPUT
           echo "SOURCE_REPO=$SOURCE_REPO" >> $GITHUB_OUTPUT
           echo "SOURCE_REV=$SOURCE_REV" >> $GITHUB_OUTPUT
+          echo "Using repository: $BINARY_REPO at rev: $BINARY_REV"
       
       - name: Install c2pa-attacks (pinned)
         run: |

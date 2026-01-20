@@ -68,7 +68,7 @@ export class SchemaRegistry {
     // Also load from other sources for compatibility
     await this.loadFromGitHub(
       'decentralized-identity/credential-schemas',
-      'community-schemas/OriginVault/draft-schemas'
+      'community-schemas/OpenVerifiable/draft-schemas'
     );
     // await this.loadFromGitHub(
     //   'decentralized-identity/credential-schemas',
@@ -242,7 +242,7 @@ export class SchemaRegistry {
         await this.loadSchemaFromFile(cawgEndorsementAssertionPath);
       }
 
-      // Try to load all schemas from OpenVerifiable and OriginVault if they exist
+      // Try to load all schemas from OpenVerifiable if they exist
       const openVerifiablePath = join(
         basePath,
         'community-schemas/OpenVerifiable/draft-schemas'
@@ -251,13 +251,7 @@ export class SchemaRegistry {
         await this.loadSchemasFromDirectory(openVerifiablePath);
       }
 
-      const originVaultPath = join(
-        basePath,
-        'community-schemas/OriginVault/draft-schemas'
-      );
-      if (existsSync(originVaultPath)) {
-        await this.loadSchemasFromDirectory(originVaultPath);
-      }
+      // Legacy schemas removed - use OpenVerifiable schemas instead
 
     } catch (error) {
       console.warn('Failed to load local schemas:', error);

@@ -1,0 +1,61 @@
+name: Boundary Enforcement
+on: [push, pull_request]
+jobs:
+  check-boundaries:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+      - name: Setup Node.js
+        uses: actions/setup-node@v3
+        with:
+          node-version: '20'
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v2
+        with:
+          version: 10.23.0
+      - name: Get pnpm store directory
+        id: pnpm-cache
+        shell: bash
+        run: |
+          echo "STORE_PATH=$(pnpm store path)" >> $GITHUB_OUTPUT
+      - name: Setup pnpm cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ steps.pnpm-cache.outputs.STORE_PATH }}
+          key: ${{ runner.os }}-pnpm-store-${{ hashFiles('**/pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-pnpm-store-
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Check for OriginVault contamination
+        run: |
+          # Check for OriginVault references, excluding binary files
+          # Use --text to treat binary files as text (but we'll filter them out)
+          # or use --files-with-matches and filter out binary files
+          matches=$(grep -r "originvault\|OriginVault" packages/ \
+            --exclude-dir=node_modules \
+            --exclude-dir=dist \
+            --exclude-dir=coverage \
+            --exclude="*.md" \
+            --exclude="*.jpg" \
+            --exclude="*.jpeg" \
+            --exclude="*.png" \
+            --exclude="*.gif" \
+            --exclude="*.pdf" \
+            --exclude="*.zip" \
+            --exclude="*.bin" \
+            2>/dev/null | grep -v "binary file" || true)
+          
+          if [ -n "$matches" ]; then
+            echo "❌ OriginVault references found in OVE packages:"
+            echo "$matches"
+            exit 1
+          else
+            echo "✅ No OriginVault references found in code files"
+          fi
+      - name: Check import boundaries
+        run: pnpm run lint
+      - name: Run boundary check script
+        run: bash scripts/check-boundaries.sh
+
+

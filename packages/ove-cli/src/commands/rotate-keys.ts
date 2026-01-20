@@ -146,8 +146,8 @@ export function createRotateKeysCommand(): Command {
             console.log(`   1. Update .env: VAULT_KEY_ID=${result.newKeyId}`);
             console.log('   2. Restart: docker compose restart c2pa-server');
           } else {
-            console.log('   1. Rebuild: docker build -t originvault/open-verifiable-engine:latest .');
-            console.log('   2. Push: docker push originvault/open-verifiable-engine:latest');
+            console.log('   1. Rebuild: docker build -t openverifiable/open-verifiable-engine:latest .');
+            console.log('   2. Push: docker push openverifiable/open-verifiable-engine:latest');
             console.log('   3. Deploy: docker compose pull && docker compose up -d');
           }
           

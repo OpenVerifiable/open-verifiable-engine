@@ -33,6 +33,12 @@ describe('format-support (minimal - images only)', () => {
         expect(result.librarySupported).toBe(true);
       });
 
+      it('should identify SVG as fully supported', () => {
+        const result = getFormatSupport('image/svg+xml');
+        expect(result.status).toBe('fully_supported');
+        expect(result.librarySupported).toBe(true);
+      });
+
       it('should support all core image formats', () => {
         const formats = [
           'image/jpeg',
@@ -44,6 +50,7 @@ describe('format-support (minimal - images only)', () => {
           'image/tiff',
           'image/heic',
           'image/heif',
+          'image/svg+xml',
         ];
 
         formats.forEach((format) => {
@@ -76,8 +83,9 @@ describe('format-support (minimal - images only)', () => {
 
       it('should reject ZIP-based formats', () => {
         const result = getFormatSupport('application/zip');
-        expect(result.status).toBe('unsupported');
+        expect(result.status).toBe('spec_only');
         expect(result.librarySupported).toBe(false);
+        expect(result.specSection).toBe('A.6');
       });
 
       it('should reject unknown formats', () => {
@@ -126,6 +134,7 @@ describe('format-support (minimal - images only)', () => {
       expect(isLibrarySupported('image/png')).toBe(true);
       expect(isLibrarySupported('image/webp')).toBe(true);
       expect(isLibrarySupported('image/avif')).toBe(true);
+      expect(isLibrarySupported('image/svg+xml')).toBe(true);
     });
 
     it('should return false for non-image formats', () => {
@@ -146,6 +155,7 @@ describe('format-support (minimal - images only)', () => {
       expect(isSpecSupported('image/jpeg')).toBe(true);
       expect(isSpecSupported('image/png')).toBe(true);
       expect(isSpecSupported('image/webp')).toBe(true);
+      expect(isSpecSupported('image/svg+xml')).toBe(true);
     });
 
     it('should return false for non-image formats', () => {

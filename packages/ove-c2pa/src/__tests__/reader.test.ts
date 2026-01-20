@@ -87,7 +87,7 @@ describe('C2paReader', () => {
     const result = await reader.read(testBuffer, 'image/jpeg');
     
     expect(result.hasManifest).toBe(true);
-    expect(result.c2paHash).toBeUndefined();
+    expect(result.c2paHash).toBeNull();
   });
 
   it('should handle read errors gracefully', async () => {
@@ -149,13 +149,14 @@ describe('C2paReader', () => {
       
       const result = await reader.read(testBuffer, 'application/zip');
       
-      // Should not call the library for unsupported formats
+      // Should not call the library for spec-only formats
       expect(C2paReader.fromAsset).not.toHaveBeenCalled();
       
       expect(result.hasManifest).toBe(false);
       expect(result.formatSupport).toBeDefined();
-      expect(result.formatSupport?.status).toBe('unsupported');
+      expect(result.formatSupport?.status).toBe('spec_only');
       expect(result.formatSupport?.librarySupported).toBe(false);
+      expect(result.formatSupport?.specSection).toBe('A.6');
       expect(result.formatSupport?.message).toBeDefined();
     });
 
@@ -170,8 +171,9 @@ describe('C2paReader', () => {
       expect(C2paReader.fromAsset).not.toHaveBeenCalled();
       
       expect(result.hasManifest).toBe(false);
-      expect(result.formatSupport?.status).toBe('unsupported');
+      expect(result.formatSupport?.status).toBe('spec_only');
       expect(result.formatSupport?.librarySupported).toBe(false);
+      expect(result.formatSupport?.specSection).toBe('A.6');
       expect(result.formatSupport?.message).toBeDefined();
     });
 
@@ -183,8 +185,10 @@ describe('C2paReader', () => {
       expect(C2paReader.fromAsset).not.toHaveBeenCalled();
       
       expect(result.hasManifest).toBe(false);
-      expect(result.formatSupport?.status).toBe('unsupported');
+      expect(result.formatSupport?.status).toBe('spec_only');
       expect(result.formatSupport?.specSection).toBe('A.6');
+      expect(result.formatSupport?.librarySupported).toBe(false);
+      expect(result.formatSupport?.message).toBeDefined();
     });
 
     it('should return early for unknown formats without calling library', async () => {

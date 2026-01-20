@@ -30,7 +30,7 @@ def main():
     
     # Create manifest JSON for first signing
     manifest_data_1 = {
-        "claim_generator": "OriginVault/1.0",
+        "claim_generator": "OpenVerifiable/1.0",
         "format": "application/pdf",
         "title": "First Signing",
         "assertions": [
@@ -99,7 +99,7 @@ def main():
     
     # Create manifest JSON for second signing
     manifest_data_2 = {
-        "claim_generator": "OriginVault/1.0",
+        "claim_generator": "OpenVerifiable/1.0",
         "format": "application/pdf",
         "title": "Second Signing",
         "assertions": [

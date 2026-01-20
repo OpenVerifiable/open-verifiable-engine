@@ -11,8 +11,8 @@
     },
     "claim_generator": {
       "type": "string",
-      "description": "Claim generator string (e.g. 'OriginVault/1.0')",
-      "default": "OriginVault/1.0"
+      "description": "Claim generator string (e.g. 'OpenVerifiable/1.0')",
+      "default": "OpenVerifiable/1.0"
     },
     "title": {
       "type": "string",

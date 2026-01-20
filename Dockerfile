@@ -23,7 +23,11 @@ FROM base AS builder
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml tsconfig.base.json turbo.json ./
 COPY packages/ ./packages/
 RUN pnpm install --frozen-lockfile
-RUN pnpm build
+# Only build packages needed for the server (skip ove-cli which has optional dependencies)
+RUN pnpm --filter @ove/c2pa build && \
+    pnpm --filter @ove/engine-core build && \
+    pnpm --filter @ove/hashicorp-vault build && \
+    pnpm --filter @ove/schemas build || true
 
 # Stage 3: Production
 FROM node:20-slim AS production

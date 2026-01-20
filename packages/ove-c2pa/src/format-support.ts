@@ -9,6 +9,7 @@
 
 export type FormatSupportStatus = 
   | 'fully_supported'  
+  | 'spec_only'        // In spec but not library-supported in minimal build
   | 'unsupported'; 
 
 export interface FormatSupportInfo {
@@ -38,6 +39,7 @@ const SUPPORTED_IMAGE_FORMATS = new Set([
   'image/tiff',
   'image/heic',
   'image/heif',
+  'image/svg+xml',
 ]);
 
 /**
@@ -54,6 +56,24 @@ export function getFormatSupport(mimeType: string): FormatSupportInfo {
       status: 'fully_supported',
       mimeType: normalizedMime,
       librarySupported: true,
+    };
+  }
+  
+  // Spec-only formats (in C2PA spec but not library-supported in minimal build)
+  // C2PA Spec Appendix A.6 - ZIP-based formats
+  const specOnlyFormats: Record<string, string> = {
+    'application/zip': 'A.6',
+    'application/epub+zip': 'A.6',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'A.6',
+  };
+  
+  if (specOnlyFormats[normalizedMime]) {
+    return {
+      status: 'spec_only',
+      mimeType: normalizedMime,
+      specSection: specOnlyFormats[normalizedMime],
+      librarySupported: false,
+      message: `Format ${normalizedMime} is in C2PA spec (${specOnlyFormats[normalizedMime]}) but not supported in minimal build`,
     };
   }
   

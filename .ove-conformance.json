@@ -1,0 +1,60 @@
+{
+  "$schema": "./c2pa-conformance.schema.json",
+  "product": {
+    "name": "OpenVerifiable",
+    "version": "1.0.0",
+    "organization": "OriginVault Inc.",
+    "distinguishedName": {
+      "cn": "OpenVerifiable C2PA Generator",
+      "o": "OriginVault Inc.",
+      "c": "US"
+    },
+    "description": "C2PA Level 1 conforming generator product"
+  },
+  "implementation": {
+    "class": "backend",
+    "targetLevel": 1,
+    "capabilities": {
+      "generator": [
+        "image/jpeg",
+        "image/png"
+      ],
+      "validator": [
+        "image/jpeg",
+        "image/png"
+      ]
+    }
+  },
+  "security": {
+    "keyStorage": {
+      "method": "vault-kv",
+      "encryption": "aes-256-gcm",
+      "accessControl": "vault-policy"
+    },
+    "certificates": {
+      "provider": "ssl.com",
+      "enrollmentMethod": "manual"
+    },
+    "hosting": {
+      "provider": "ovhcloud",
+      "region": "local",
+      "deployment": "docker"
+    },
+    "vulnerabilityManagement": {
+      "scanFrequency": "weekly",
+      "remediationSLA": {
+        "critical": 30,
+        "high": 90,
+        "medium": 180
+      },
+      "tools": [
+        "trivy",
+        "npm-audit"
+      ]
+    }
+  },
+  "automation": {
+    "documentGeneration": true,
+    "evidenceCollection": true
+  }
+}

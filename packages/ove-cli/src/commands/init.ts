@@ -9,6 +9,8 @@ import inquirer from 'inquirer';
 import ora from 'ora';
 import { writeFile, mkdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
+import { provisionCertificate } from '../conformance/provision-cert-service.js';
+import { checkCertificateExists } from '../conformance/vault-utils.js';
 
 export async function initCommand(options: { interactive?: boolean } = {}) {
   console.log(chalk.bold.cyan('\n🚀 OVE C2PA Initialization\n'));
@@ -73,8 +75,8 @@ export async function initCommand(options: { interactive?: boolean } = {}) {
     {
       type: 'confirm',
       name: 'provisionCert',
-      message: 'Provision SSL.com certificate now?',
-      default: false
+      message: 'Provision SSL.com certificate now? (uses test API key automatically)',
+      default: true
     }
   ]);
 
@@ -141,15 +143,66 @@ export async function initCommand(options: { interactive?: boolean } = {}) {
     // Ensure examples directory
     await mkdir('examples', { recursive: true });
 
-    // Setup encrypted key
-    if (!existsSync('examples/private_key.encrypted.json')) {
-      spinner.text = 'Setting up encrypted key...';
+    // Automatic certificate provisioning
+    if (answers.provisionCert) {
+      const vaultKeyId = 'test-cert';
       
-      if (answers.provisionCert) {
-        spinner.text = 'Provisioning SSL.com certificate...';
-        console.log(chalk.yellow('\n⚠️  Certificate provisioning requires SSL_COM_API_KEY'));
-        console.log(chalk.gray('   Run manually: npm run ove provision-cert --api-key=YOUR_KEY\n'));
-      } else {
+      try {
+        spinner.text = 'Checking for existing certificate...';
+        
+        // Check if certificate already exists
+        let shouldProvision = true;
+        try {
+          const exists = await checkCertificateExists(vaultKeyId);
+          if (exists) {
+            shouldProvision = false;
+            spinner.text = 'Certificate already exists in Vault';
+          }
+        } catch (error) {
+          // Vault might not be running yet, that's okay - we'll start it
+          shouldProvision = true;
+        }
+        
+        if (shouldProvision) {
+          spinner.text = 'Provisioning SSL.com certificate...';
+          
+          // Determine API key: use custom if set, otherwise test key
+          const apiKey = process.env.SSL_COM_API_KEY || undefined;
+          if (apiKey) {
+            console.log(chalk.gray('\n   Using custom API key from SSL_COM_API_KEY'));
+          } else {
+            console.log(chalk.gray('\n   Using test API key (for development/testing)'));
+          }
+          
+          const subject = {
+            cn: config.product.distinguishedName.cn,
+            o: config.product.distinguishedName.o,
+            c: config.product.distinguishedName.c
+          };
+          
+          const result = await provisionCertificate({
+            vaultKeyId,
+            subject,
+            apiKey
+          });
+          
+          spinner.text = 'Certificate provisioned successfully';
+          console.log(chalk.green(`\n   ✅ Certificate issued (Serial: ${result.serialNumber})`));
+          console.log(chalk.gray(`   Stored in Vault: kv/ove/config/C2PA_*_${vaultKeyId}\n`));
+        } else {
+          console.log(chalk.green(`\n   ✅ Certificate already exists in Vault (${vaultKeyId})\n`));
+        }
+      } catch (error) {
+        spinner.text = 'Certificate provisioning failed';
+        console.log(chalk.yellow(`\n   ⚠️  Certificate provisioning failed: ${(error as Error).message}`));
+        console.log(chalk.gray('   You can provision manually later with:'));
+        console.log(chalk.cyan('   npm run ove provision-cert --vault-key-id=test-cert\n'));
+        // Continue with initialization even if provisioning fails
+      }
+    } else {
+      // Setup encrypted key for non-Vault mode
+      if (!existsSync('examples/private_key.encrypted.json')) {
+        spinner.text = 'Setting up encrypted key...';
         console.log(chalk.gray('\n📝 Note: Using example certificate'));
         console.log(chalk.gray('   For production, provision real certificate:\n'));
         console.log(chalk.gray('   npm run ove provision-cert --api-key=YOUR_KEY\n'));

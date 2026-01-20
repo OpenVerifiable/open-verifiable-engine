@@ -336,8 +336,8 @@ export async function rotateFileBasedKeys(
     
     console.log('\n🎉 Key rotation complete!');
     console.log('\n📝 Next steps:');
-    console.log('   1. Rebuild Docker image: docker build -t originvault/open-verifiable-engine:latest .');
-    console.log('   2. Push to Docker Hub: docker push originvault/open-verifiable-engine:latest');
+    console.log('   1. Rebuild Docker image: docker build -t openverifiable/open-verifiable-engine:latest .');
+    console.log('   2. Push to Docker Hub: docker push openverifiable/open-verifiable-engine:latest');
     console.log('   3. Deploy to production: docker compose pull && docker compose up -d');
     console.log(`   4. Old keys backed up to: ${backupDir}`);
     

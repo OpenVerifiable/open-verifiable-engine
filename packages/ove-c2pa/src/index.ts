@@ -72,7 +72,7 @@ export interface C2paManifestResult {
     organization?: string;
     commonName?: string;
   };
-  c2paHash?: string;
+  c2paHash: string | null; // Always present, null if hash not found
   formatSupport?: FormatSupportInfo;
   actions?: Array<{
     action?: string;
@@ -216,6 +216,7 @@ export class C2paReader {
         console.log(`⚠️ C2PA: Format ${mimeType} is not supported (images only in minimal build)`);
         return { 
           hasManifest: false,
+          c2paHash: null,
           formatSupport
         };
       }
@@ -232,6 +233,7 @@ export class C2paReader {
           unlinkSync(tempFile);
           return { 
             hasManifest: false,
+            c2paHash: null,
             formatSupport
           };
         }
@@ -243,21 +245,91 @@ export class C2paReader {
           unlinkSync(tempFile);
           return { 
             hasManifest: false,
+            c2paHash: null,
             formatSupport
           };
         }
         
         console.log('✅ C2PA: Manifest found!');
 
-        let c2paHash: string | undefined;
-        if (activeManifest.assertions) {
-          const hashAssertion = activeManifest.assertions.find((a: Record<string, unknown>) => 
-            a.label === 'c2pa.hash.data'
-          ) as { data?: { hash?: string } } | undefined;
-          if (hashAssertion?.data?.hash) {
-            c2paHash = hashAssertion.data.hash;
+        /**
+         * Extract hash from c2pa.hash.data assertion
+         * 
+         * The hash can be stored in multiple locations depending on the C2PA library version
+         * and encoding format. We try multiple paths in order of likelihood.
+         * 
+         * Returns null if hash cannot be found (never undefined).
+         */
+        const extractHash = (manifest: Record<string, unknown>): string | null => {
+          // Helper function to convert hash to hex string
+          const hashToHex = (hash: unknown): string | null => {
+            if (typeof hash === 'string' && hash.length > 0) {
+              return hash;
+            } else if (Buffer.isBuffer(hash)) {
+              return hash.toString('hex');
+            } else if (hash instanceof Uint8Array || (hash && typeof hash === 'object' && 'length' in hash)) {
+              return Buffer.from(hash as Uint8Array).toString('hex');
+            }
+            return null;
+          };
+
+          if (!manifest.assertions || !Array.isArray(manifest.assertions)) {
+            return null;
           }
-        }
+
+          const hashAssertion = manifest.assertions.find((a: Record<string, unknown>) => 
+            a.label === 'c2pa.hash.data'
+          ) as { data?: unknown; hash?: unknown } | undefined;
+
+          if (!hashAssertion) {
+            return null;
+          }
+
+          // Path 1: hashAssertion.hash (direct property on assertion)
+          if (hashAssertion.hash) {
+            const hash = hashToHex(hashAssertion.hash);
+            if (hash) return hash;
+          }
+
+          // Path 2: hashAssertion.data paths
+          if (hashAssertion.data) {
+            const hashData = hashAssertion.data as Record<string, unknown>;
+            
+            // Path 2a: data.hash (direct) - based on Python schema structure
+            // Schema: { "name": "jumbf manifest", "alg": "sha256", "hash": hashed_data (bytes), ... })
+            if (hashData.hash) {
+              const hash = hashToHex(hashData.hash);
+              if (hash) return hash;
+            }
+            
+            // Path 2b: data.metadata.hash (from useC2paUpload pattern)
+            if (hashData.metadata && typeof hashData.metadata === 'object') {
+              const metadata = hashData.metadata as Record<string, unknown>;
+              if (metadata.hash) {
+                const hash = hashToHex(metadata.hash);
+                if (hash) return hash;
+              }
+            }
+            
+            // Path 2c: data.data.hash (nested)
+            if (hashData.data && typeof hashData.data === 'object') {
+              const nestedData = hashData.data as Record<string, unknown>;
+              if (nestedData.hash) {
+                const hash = hashToHex(nestedData.hash);
+                if (hash) return hash;
+              }
+            }
+            
+            // Path 2d: data itself might be the hash (if data is a Buffer/Uint8Array)
+            if (Buffer.isBuffer(hashData) || hashData instanceof Uint8Array) {
+              return Buffer.from(hashData as Uint8Array).toString('hex');
+            }
+          }
+
+          return null;
+        };
+
+        const c2paHash = extractHash(activeManifest);
 
         const signerInfo: { organization?: string; commonName?: string } = {};
         if (activeManifest.signature_info) {
@@ -321,6 +393,7 @@ export class C2paReader {
           }
           return { 
             hasManifest: false,
+            c2paHash: null,
             formatSupport
           };
         }
@@ -331,6 +404,7 @@ export class C2paReader {
         // Don't throw - return gracefully so upload can continue
         return { 
           hasManifest: false,
+          c2paHash: null,
           formatSupport
         };
       }
@@ -338,6 +412,7 @@ export class C2paReader {
       console.log('❌ C2PA: Read failed:', error);
       return { 
         hasManifest: false,
+        c2paHash: null,
         formatSupport
       };
     }
