@@ -145,9 +145,37 @@ export class AssetProcessor {
       const metadataPayload = buildMetadataAssertion(manifestOptions.metadataAssertion);
       // Ensure it's an object (map), not an array
       if (metadataPayload && typeof metadataPayload === 'object' && !Array.isArray(metadataPayload)) {
+        // CRITICAL: Create a fresh plain object to avoid any prototype or serialization issues
+        // This ensures the object is a true map when passed through the Neon boundary
+        const plainMetadata: Record<string, unknown> = {};
+        for (const key in metadataPayload) {
+          if (Object.prototype.hasOwnProperty.call(metadataPayload, key)) {
+            plainMetadata[key] = metadataPayload[key];
+          }
+        }
+        
+        // Final validation: ensure we have multiple properties to guarantee map encoding
+        const keys = Object.keys(plainMetadata);
+        if (keys.length < 2) {
+          // Force at least 2 properties to ensure map encoding
+          if (!plainMetadata['@type']) {
+            plainMetadata['@type'] = 'CreativeWork';
+          }
+          if (!plainMetadata['@context']) {
+            plainMetadata['@context'] = ['https://schema.org'];
+          }
+        }
+        
+        // Debug logging
+        if (process.env.DEBUG_METADATA) {
+          console.log('🔍 Processor: Metadata payload structure:', JSON.stringify(plainMetadata, null, 2));
+          console.log('🔍 Processor: Is array?', Array.isArray(plainMetadata));
+          console.log('🔍 Processor: Keys:', Object.keys(plainMetadata));
+        }
+        
         customAssertions.push({
           label: 'cawg.metadata',
-          data: metadataPayload,
+          data: plainMetadata,
           kind: 'Cbor',
         });
       }

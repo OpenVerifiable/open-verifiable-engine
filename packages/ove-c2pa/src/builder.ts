@@ -245,22 +245,35 @@ export function buildMetadataAssertion(input: MetadataAssertionInput) {
   const context = input.context ?? ['https://schema.org'];
   
   // Start with a guaranteed map structure with multiple non-array properties
-  // This ensures CBOR always encodes it as a map, not a sequence
+  // CRITICAL: We need at least 2 non-array properties to guarantee map encoding
+  // If we only have @context (array) and @type (string), that's 1 array + 1 string = might encode as sequence
+  // So we ensure we have multiple string properties
   const result: Record<string, unknown> = {
     '@context': Array.isArray(context) ? context : [context],
     '@type': 'CreativeWork', // Always include @type as a string property
+    // Add a second string property to guarantee map encoding
+    // This ensures we have at least 2 non-array properties
+    'schema:name': input.metadata && typeof input.metadata === 'object' && !Array.isArray(input.metadata) && 'schema:name' in input.metadata
+      ? (input.metadata as Record<string, unknown>)['schema:name']
+      : 'Metadata Assertion', // Default name if not provided
   };
   
-  // Spread metadata properties into the result object (this may overwrite @type if provided)
+  // Spread metadata properties into the result object (this may overwrite properties if provided)
   // This ensures we have a proper map structure for CBOR encoding
   if (input.metadata && typeof input.metadata === 'object' && !Array.isArray(input.metadata)) {
     Object.assign(result, input.metadata);
   }
   
-  // CRITICAL: Ensure @type exists (metadata might not have it)
+  // CRITICAL: Ensure @type exists and is a string (not an array)
   // This guarantees we have at least one non-array property
   if (!result['@type'] || Array.isArray(result['@type'])) {
     result['@type'] = 'CreativeWork';
+  }
+  
+  // CRITICAL: Ensure we have at least 2 non-array properties for map encoding
+  // If schema:name was overwritten with an array or removed, add it back
+  if (!result['schema:name'] || Array.isArray(result['schema:name'])) {
+    result['schema:name'] = 'Metadata Assertion';
   }
   
   // CRITICAL FIX: Create a new plain object to avoid any prototype issues
@@ -277,22 +290,29 @@ export function buildMetadataAssertion(input: MetadataAssertionInput) {
     plainObject['@type'] = result['@type'];
   }
   
-  // Copy remaining properties
+  // Copy remaining properties (but ensure schema:name is preserved)
   for (const key in result) {
     if (key !== '@context' && key !== '@type' && Object.prototype.hasOwnProperty.call(result, key)) {
       plainObject[key] = result[key];
     }
   }
   
-  // Final validation: ensure we have at least one non-array property
+  // CRITICAL: Ensure schema:name exists as a string (not array) to guarantee map encoding
+  // This must come AFTER copying other properties to ensure it's not overwritten
+  if (!plainObject['schema:name'] || Array.isArray(plainObject['schema:name'])) {
+    plainObject['schema:name'] = 'Metadata Assertion';
+  }
+  
+  // Final validation: ensure we have at least 2 non-array properties for map encoding
   const nonArrayKeys = Object.keys(plainObject).filter(key => {
     const value = plainObject[key];
     return !Array.isArray(value) && value !== null && value !== undefined;
   });
   
-  if (nonArrayKeys.length === 0) {
-    // Force a string property to ensure map encoding
-    plainObject['@type'] = 'CreativeWork';
+  if (nonArrayKeys.length < 2) {
+    // Force multiple string properties to ensure map encoding
+    plainObject['@type'] = plainObject['@type'] || 'CreativeWork';
+    plainObject['schema:name'] = plainObject['schema:name'] || 'Metadata Assertion';
   }
   
   // Final validation: ensure result is an object, not an array
