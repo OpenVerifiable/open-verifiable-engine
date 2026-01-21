@@ -244,6 +244,7 @@ export function buildMetadataAssertion(input: MetadataAssertionInput) {
   
   // Build a proper object structure - ensure metadata is spread correctly
   // and the result is always an object, not an array
+  // CRITICAL: We must ensure at least one non-array property exists to guarantee map encoding
   const result: Record<string, unknown> = {
     '@context': Array.isArray(context) ? context : [context],
   };
@@ -254,7 +255,30 @@ export function buildMetadataAssertion(input: MetadataAssertionInput) {
     Object.assign(result, input.metadata);
   }
   
-  return result;
+  // CRITICAL FIX: Ensure the object is always a proper map (object), not a sequence (array)
+  // Create a new plain object to avoid any prototype issues that might cause CBOR encoding problems
+  const plainObject: Record<string, unknown> = {};
+  
+  // Copy all properties to ensure it's a plain object
+  for (const key in result) {
+    if (Object.prototype.hasOwnProperty.call(result, key)) {
+      plainObject[key] = result[key];
+    }
+  }
+  
+  // Ensure at least one non-array property exists to guarantee map encoding
+  // If only @context exists (which is an array), add @type
+  const keys = Object.keys(plainObject);
+  if (keys.length === 1 && keys[0] === '@context' && Array.isArray(plainObject['@context'])) {
+    plainObject['@type'] = plainObject['@type'] || 'CreativeWork';
+  }
+  
+  // Final validation: ensure result is an object, not an array
+  if (Array.isArray(plainObject)) {
+    throw new Error('buildMetadataAssertion: Result cannot be an array - must be an object (map)');
+  }
+  
+  return plainObject;
 }
 
 export function buildProofOfUploadAssertion(
