@@ -115,7 +115,7 @@ describe('C2paReader', () => {
     } as unknown as Awaited<ReturnType<typeof C2paReader.fromAsset>>);
 
     const result = await reader.read(testBuffer, 'image/png');
-    expect(result.c2paHash).toBeUndefined();
+    expect(result.c2paHash).toBeNull();
   });
 
   describe('format support', () => {
