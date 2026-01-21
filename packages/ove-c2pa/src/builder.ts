@@ -320,6 +320,14 @@ export function buildMetadataAssertion(input: MetadataAssertionInput) {
     throw new Error('buildMetadataAssertion: Result cannot be an array - must be an object (map)');
   }
   
+  // GUARDRAIL: Final hard check before returning
+  if (plainObject == null || typeof plainObject !== 'object' || Array.isArray(plainObject)) {
+    throw new Error(
+      `buildMetadataAssertion: Must return an object/map. Got: ${Array.isArray(plainObject) ? 'array' : typeof plainObject}. ` +
+      `Value: ${JSON.stringify(plainObject).substring(0, 200)}`
+    );
+  }
+  
   // Debug: log structure if needed
   if (process.env.DEBUG_METADATA) {
     console.log('🔍 Metadata assertion structure:', JSON.stringify(plainObject, null, 2));

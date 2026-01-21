@@ -132,6 +132,13 @@ export class AssetProcessor {
       const identityPayload = buildIdentityAssertion(manifestOptions.identityAssertion);
       // Ensure it's an object (map), not an array
       if (identityPayload && typeof identityPayload === 'object' && !Array.isArray(identityPayload)) {
+        // GUARDRAIL: Hard check that CBOR assertion is an object, not an array
+        if (Array.isArray(identityPayload) || identityPayload == null || typeof identityPayload !== 'object') {
+          throw new Error(
+            `CBOR assertion payload must be an object/map. Got: ${Array.isArray(identityPayload) ? 'array' : typeof identityPayload}. ` +
+            `Value: ${JSON.stringify(identityPayload).substring(0, 200)}`
+          );
+        }
         customAssertions.push({
           label: 'cawg.identity',
           data: identityPayload,
@@ -164,6 +171,15 @@ export class AssetProcessor {
           if (!plainMetadata['@context']) {
             plainMetadata['@context'] = ['https://schema.org'];
           }
+        }
+        
+        // GUARDRAIL: Hard check that CBOR assertion is an object, not an array
+        // This will immediately catch if something upstream converted it to an array
+        if (Array.isArray(plainMetadata) || plainMetadata == null || typeof plainMetadata !== 'object') {
+          throw new Error(
+            `CBOR assertion payload must be an object/map. Got: ${Array.isArray(plainMetadata) ? 'array' : typeof plainMetadata}. ` +
+            `Value: ${JSON.stringify(plainMetadata).substring(0, 200)}`
+          );
         }
         
         // Debug logging

@@ -310,6 +310,17 @@ export class C2paSigner {
     // Add custom assertions
     if (options.assertions) {
       for (const assertion of options.assertions) {
+        // GUARDRAIL: Hard check that CBOR assertions are objects, not arrays
+        // This catches any array conversion that happened between processor and signer
+        if (assertion.kind === 'Cbor') {
+          if (Array.isArray(assertion.data) || assertion.data == null || typeof assertion.data !== 'object') {
+            throw new Error(
+              `CBOR assertion "${assertion.label}" payload must be an object/map. Got: ${Array.isArray(assertion.data) ? 'array' : typeof assertion.data}. ` +
+              `Value: ${JSON.stringify(assertion.data).substring(0, 200)}`
+            );
+          }
+        }
+        
         const assertionData = assertion.kind === 'Json' 
           ? JSON.stringify(assertion.data)
           : assertion.data;
