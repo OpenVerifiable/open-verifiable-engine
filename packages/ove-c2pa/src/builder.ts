@@ -240,17 +240,15 @@ export function buildIdentityAssertion(input: IdentityAssertionInput) {
 export function buildMetadataAssertion(input: MetadataAssertionInput) {
   // CRITICAL: Ensure the result is always a proper object (map) for CBOR encoding
   // CBOR will encode as a sequence (array) if the object structure is ambiguous
-  // We must ensure at least one non-array property exists to guarantee map encoding
+  // We must ensure multiple non-array properties exist to guarantee map encoding
   
   const context = input.context ?? ['https://schema.org'];
   
-  // Start with a guaranteed map structure - always include @context AND at least one string property
-  // This ensures CBOR encodes it as a map, not a sequence
+  // Start with a guaranteed map structure with multiple non-array properties
+  // This ensures CBOR always encodes it as a map, not a sequence
   const result: Record<string, unknown> = {
     '@context': Array.isArray(context) ? context : [context],
-    // Always include @type to ensure we have a non-array property
-    // This guarantees map encoding even if metadata is empty
-    '@type': 'CreativeWork',
+    '@type': 'CreativeWork', // Always include @type as a string property
   };
   
   // Spread metadata properties into the result object (this may overwrite @type if provided)
@@ -259,32 +257,55 @@ export function buildMetadataAssertion(input: MetadataAssertionInput) {
     Object.assign(result, input.metadata);
   }
   
+  // CRITICAL: Ensure @type exists (metadata might not have it)
+  // This guarantees we have at least one non-array property
+  if (!result['@type'] || Array.isArray(result['@type'])) {
+    result['@type'] = 'CreativeWork';
+  }
+  
   // CRITICAL FIX: Create a new plain object to avoid any prototype issues
   // that might cause CBOR encoding problems
   const plainObject: Record<string, unknown> = {};
   
-  // Copy all properties to ensure it's a plain object with no prototype chain
+  // Copy all properties in a specific order to ensure it's a plain object
+  // Put @context first (array), then @type (string), then other properties
+  // This ordering helps ensure map encoding
+  if ('@context' in result) {
+    plainObject['@context'] = result['@context'];
+  }
+  if ('@type' in result) {
+    plainObject['@type'] = result['@type'];
+  }
+  
+  // Copy remaining properties
   for (const key in result) {
-    if (Object.prototype.hasOwnProperty.call(result, key)) {
+    if (key !== '@context' && key !== '@type' && Object.prototype.hasOwnProperty.call(result, key)) {
       plainObject[key] = result[key];
     }
   }
   
   // Final validation: ensure we have at least one non-array property
-  // This is critical - if all properties are arrays, CBOR might encode as sequence
-  const hasNonArrayProperty = Object.keys(plainObject).some(key => {
+  const nonArrayKeys = Object.keys(plainObject).filter(key => {
     const value = plainObject[key];
     return !Array.isArray(value) && value !== null && value !== undefined;
   });
   
-  if (!hasNonArrayProperty) {
+  if (nonArrayKeys.length === 0) {
     // Force a string property to ensure map encoding
-    plainObject['@type'] = plainObject['@type'] || 'CreativeWork';
+    plainObject['@type'] = 'CreativeWork';
   }
   
   // Final validation: ensure result is an object, not an array
   if (Array.isArray(plainObject)) {
     throw new Error('buildMetadataAssertion: Result cannot be an array - must be an object (map)');
+  }
+  
+  // Debug: log structure if needed
+  if (process.env.DEBUG_METADATA) {
+    console.log('🔍 Metadata assertion structure:', JSON.stringify(plainObject, null, 2));
+    console.log('🔍 Is array?', Array.isArray(plainObject));
+    console.log('🔍 Keys:', Object.keys(plainObject));
+    console.log('🔍 Non-array keys:', nonArrayKeys);
   }
   
   return plainObject;

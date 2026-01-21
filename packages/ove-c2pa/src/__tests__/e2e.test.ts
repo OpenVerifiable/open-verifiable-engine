@@ -9,7 +9,7 @@ import {
   AssetProcessor,
   type ManifestBuilderInput,
 } from '../index.js';
-import { hasTestCertificates, detectAlgorithm, getCertPaths, createTestSigner } from './test-helpers.js';
+import { hasTestCertificates, detectAlgorithm, getCertPaths, createTestSigner, createMinimalTestImage } from './test-helpers.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURE_CANDIDATES = [
@@ -41,8 +41,10 @@ beforeAll(async () => {
   }
 
   console.log('Using fallback image fixture');
-  fixtureBuffer = Buffer.from(FALLBACK_IMAGE_BASE64, 'base64');
-  fixtureMime = FALLBACK_MIME;
+  // Use createMinimalTestImage() which creates a valid JPEG instead of minimal PNG
+  // c2pa-node has trouble parsing very minimal PNG images
+  fixtureBuffer = createMinimalTestImage();
+  fixtureMime = 'image/jpeg';
 });
 
 describe('Minimal C2PA signing workflow', () => {
