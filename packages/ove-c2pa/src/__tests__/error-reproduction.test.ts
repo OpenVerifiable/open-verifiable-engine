@@ -104,7 +104,9 @@ describe('Error Reproduction Tests - TDD', () => {
       );
 
       // Read the signed asset and check for actions assertion
-      const reader = new C2paReader();
+      // Import C2paReader directly to avoid any initialization issues
+      const { C2paReader: ReaderClass } = await import('../index.js');
+      const reader = new ReaderClass();
       const readResult = await reader.read(
         result.signedAsset!,
         'image/jpeg'
