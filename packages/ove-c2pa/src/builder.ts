@@ -149,6 +149,9 @@ export class ManifestBuilderFactory {
 
     if (options.metadataAssertion) {
       const metadataPayload = buildMetadataAssertion(options.metadataAssertion);
+      // CAWG Metadata Assertion: c2pa-rs expects CBOR-encoded Metadata struct
+      // Even though CAWG spec says JSON-LD, c2pa-rs decodes it as CBOR with Metadata struct
+      // The Metadata struct expects: { "@context": HashMap<String, String>, ...flattened fields }
       builder.addAssertion('cawg.metadata', metadataPayload, 'Cbor');
     }
 
@@ -181,7 +184,7 @@ export function buildTrainingMiningAssertion(input: TrainingMiningInput) {
   return { entries };
 }
 
-function buildCreativeWorkAssertion(
+export function buildCreativeWorkAssertion(
   options: CreativeWorkOptions,
   fallbackTitle: string,
 ) {
@@ -203,8 +206,15 @@ function buildCreativeWorkAssertion(
 }
 
 export function buildIdentityAssertion(input: IdentityAssertionInput) {
+  // STRICT VALIDATION: Ensure input is valid
+  if (!input || typeof input !== 'object') {
+    throw new Error('identityAssertion input must be an object');
+  }
+
   // Build referenced assertions array
-  // Always include hash data assertion if assetHash is provided
+  // CAWG identity assertion requires at least one referenced assertion per spec: [1* $hashed-uri-map]
+  // If assetHash is not provided, we can't create a valid identity assertion
+  // For now, we'll allow empty array but this may cause validation issues
   const referencedAssertions: Array<{ url: string; hash: string; alg: string }> = [];
   
   if (input.assetHash) {
@@ -215,128 +225,101 @@ export function buildIdentityAssertion(input: IdentityAssertionInput) {
     });
   }
 
-  return {
-    '@context': [
-      'https://www.w3.org/2018/credentials/v1',
-      'https://cawg.io/identity/contexts/v1',
-    ],
-    type: ['VerifiableCredential', 'IdentityClaimsAggregationCredential'],
-    issuer: input.issuer,
-    validFrom: input.validFrom,
-    credentialSubject: {
-      id: input.subjectId,
-      verifiedIdentities: input.verifiedIdentities,
-      c2paAsset: input.assetHash
-        ? {
-            referenced_assertions: referencedAssertions.length > 0 ? referencedAssertions : undefined,
-            sig_type: input.signatureType ?? 'cawg.identity_claims_aggregation',
-            role: input.role,
-          }
-        : undefined,
-    },
+  // CAWG Identity Assertion Structure (per CAWG spec and c2pa-rs examples):
+  // {
+  //   "signer_payload": {
+  //     "referenced_assertions": [...],  // Required: at least one entry per spec
+  //     "sig_type": "...",
+  //     "role": [...]  // optional, array of strings
+  //   },
+  //   "signature": bstr,  // Added by c2pa-rs during signing
+  //   "pad1": bstr,       // Added by c2pa-rs
+  //   "pad2": bstr        // Optional, added by c2pa-rs
+  // }
+  //
+  // We only provide signer_payload here. The signature and padding are handled by c2pa-rs.
+  //
+  // NOTE: Since we're emitting as JSON temporarily, the structure should still be valid.
+  // If referenced_assertions is empty, c2pa-rs may reject it. Consider requiring assetHash.
+  
+  // Build signer_payload - MUST be an object (map), never an array
+  const signerPayload: Record<string, unknown> = {
+    referenced_assertions: referencedAssertions.length > 0 ? referencedAssertions : [],
+    sig_type: input.signatureType ?? 'cawg.identity_claims_aggregation',
   };
-}
 
-export function buildMetadataAssertion(input: MetadataAssertionInput) {
-  // CRITICAL: Ensure the result is always a proper object (map) for CBOR encoding
-  // CBOR will encode as a sequence (array) if the object structure is ambiguous
-  // We must ensure multiple non-array properties exist to guarantee map encoding
-  
-  const context = input.context ?? ['https://schema.org'];
-  
-  // Start with a guaranteed map structure with multiple non-array properties
-  // CRITICAL: We need at least 2 non-array properties to guarantee map encoding
-  // If we only have @context (array) and @type (string), that's 1 array + 1 string = might encode as sequence
-  // So we ensure we have multiple string properties
+  // Add role if provided (CAWG spec allows role to be an array of strings)
+  if (input.role) {
+    signerPayload.role = Array.isArray(input.role) ? input.role : [input.role];
+  }
+
+  // Build root map - MUST be an object, never an array
+  // Note: signature, pad1, pad2 are added by c2pa-rs during signing
   const result: Record<string, unknown> = {
-    '@context': Array.isArray(context) ? context : [context],
-    '@type': 'CreativeWork', // Always include @type as a string property
-    // Add a second string property to guarantee map encoding
-    // This ensures we have at least 2 non-array properties
-    'schema:name': input.metadata && typeof input.metadata === 'object' && !Array.isArray(input.metadata) && 'schema:name' in input.metadata
-      ? (input.metadata as Record<string, unknown>)['schema:name']
-      : 'Metadata Assertion', // Default name if not provided
+    signer_payload: signerPayload,
   };
-  
-  // Spread metadata properties into the result object (this may overwrite properties if provided)
-  // This ensures we have a proper map structure for CBOR encoding
-  if (input.metadata && typeof input.metadata === 'object' && !Array.isArray(input.metadata)) {
-    Object.assign(result, input.metadata);
-  }
-  
-  // CRITICAL: Ensure @type exists and is a string (not an array)
-  // This guarantees we have at least one non-array property
-  if (!result['@type'] || Array.isArray(result['@type'])) {
-    result['@type'] = 'CreativeWork';
-  }
-  
-  // CRITICAL: Ensure we have at least 2 non-array properties for map encoding
-  // If schema:name was overwritten with an array or removed, add it back
-  if (!result['schema:name'] || Array.isArray(result['schema:name'])) {
-    result['schema:name'] = 'Metadata Assertion';
-  }
-  
-  // CRITICAL FIX: Create a new plain object to avoid any prototype issues
-  // that might cause CBOR encoding problems
-  const plainObject: Record<string, unknown> = {};
-  
-  // Copy all properties in a specific order to ensure it's a plain object
-  // Put @context first (array), then @type (string), then other properties
-  // This ordering helps ensure map encoding
-  if ('@context' in result) {
-    plainObject['@context'] = result['@context'];
-  }
-  if ('@type' in result) {
-    plainObject['@type'] = result['@type'];
-  }
-  
-  // Copy remaining properties (but ensure schema:name is preserved)
-  for (const key in result) {
-    if (key !== '@context' && key !== '@type' && Object.prototype.hasOwnProperty.call(result, key)) {
-      plainObject[key] = result[key];
-    }
-  }
-  
-  // CRITICAL: Ensure schema:name exists as a string (not array) to guarantee map encoding
-  // This must come AFTER copying other properties to ensure it's not overwritten
-  if (!plainObject['schema:name'] || Array.isArray(plainObject['schema:name'])) {
-    plainObject['schema:name'] = 'Metadata Assertion';
-  }
-  
-  // Final validation: ensure we have at least 2 non-array properties for map encoding
-  const nonArrayKeys = Object.keys(plainObject).filter(key => {
-    const value = plainObject[key];
-    return !Array.isArray(value) && value !== null && value !== undefined;
-  });
-  
-  if (nonArrayKeys.length < 2) {
-    // Force multiple string properties to ensure map encoding
-    plainObject['@type'] = plainObject['@type'] || 'CreativeWork';
-    plainObject['schema:name'] = plainObject['schema:name'] || 'Metadata Assertion';
-  }
-  
-  // Final validation: ensure result is an object, not an array
-  if (Array.isArray(plainObject)) {
-    throw new Error('buildMetadataAssertion: Result cannot be an array - must be an object (map)');
-  }
-  
-  // GUARDRAIL: Final hard check before returning
-  if (plainObject == null || typeof plainObject !== 'object' || Array.isArray(plainObject)) {
+
+  // FINAL VALIDATION: Ensure result is a map (object), not an array
+  if (Array.isArray(result) || result == null || typeof result !== 'object') {
     throw new Error(
-      `buildMetadataAssertion: Must return an object/map. Got: ${Array.isArray(plainObject) ? 'array' : typeof plainObject}. ` +
-      `Value: ${JSON.stringify(plainObject).substring(0, 200)}`
+      `buildIdentityAssertion: Must return an object/map. Got: ${Array.isArray(result) ? 'array' : typeof result}`
     );
   }
-  
-  // Debug: log structure if needed
-  if (process.env.DEBUG_METADATA) {
-    console.log('🔍 Metadata assertion structure:', JSON.stringify(plainObject, null, 2));
-    console.log('🔍 Is array?', Array.isArray(plainObject));
-    console.log('🔍 Keys:', Object.keys(plainObject));
-    console.log('🔍 Non-array keys:', nonArrayKeys);
+
+  return result;
+}
+
+/**
+ * Build metadata assertion payload
+ * 
+ * CRITICAL: This function MUST return a plain object (map), never an array.
+ * The CBOR encoder will encode arrays as sequences, which causes decoding errors.
+ * 
+ * @param input - Metadata assertion input
+ * @returns Plain object (map) with @context as object and metadata properties
+ * @throws Error if input is invalid or result would be an array
+ */
+export function buildMetadataAssertion(input: MetadataAssertionInput) {
+  // STRICT VALIDATION: metadata must be an object (map), not an array
+  if (!input || !input.metadata || typeof input.metadata !== 'object' || Array.isArray(input.metadata)) {
+    throw new Error('metadataAssertion.metadata must be a JSON object (map), not an array');
   }
+
+  // Convert context to object format (c2pa-rs expects HashMap<String, String>)
+  // JSON-LD allows @context as array, but C2PA metadata assertions require object format
+  // See: c2pa-rs/sdk/src/assertions/metadata.rs:38-39
+  const ctx = input.context ?? ['https://schema.org'];
+  const contextArr = Array.isArray(ctx) ? ctx : [ctx];
   
-  return plainObject;
+  // Convert array to object: ["https://schema.org"] -> { "schema": "https://schema.org" }
+  const contextObj: Record<string, string> = {};
+  contextArr.forEach((uri, index) => {
+    const prefix = index === 0 ? 'schema' : `schema${index}`;
+    contextObj[prefix] = typeof uri === 'string' ? uri : String(uri);
+  });
+
+  // Build root map - MUST be an object, never an array
+  // CRITICAL: Build explicitly to ensure proper structure
+  // Don't use spread if input.metadata might have conflicting properties
+  const result: Record<string, unknown> = {
+    '@context': contextObj,
+  };
+  
+  // Add all properties from input.metadata explicitly
+  for (const key in input.metadata) {
+    if (Object.prototype.hasOwnProperty.call(input.metadata, key) && key !== '@context') {
+      result[key] = input.metadata[key];
+    }
+  }
+
+  // FINAL VALIDATION: Ensure result is a map (object), not an array
+  if (Array.isArray(result) || result == null || typeof result !== 'object') {
+    throw new Error(
+      `buildMetadataAssertion: Must return an object/map. Got: ${Array.isArray(result) ? 'array' : typeof result}`
+    );
+  }
+
+  return result;
 }
 
 export function buildProofOfUploadAssertion(

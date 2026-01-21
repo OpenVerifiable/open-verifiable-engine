@@ -38,7 +38,6 @@ describe('Algorithm Auto-Detection - TDD Tests', () => {
         // Test that signer can be created with detected algorithm
         const signer = await createTestSigner({
           algorithm: detectedAlgorithm,
-          allowPlaintextForTesting: true,
         }).catch(() => null);
 
         if (!signer) {
@@ -71,7 +70,6 @@ describe('Algorithm Auto-Detection - TDD Tests', () => {
         // Test that signer can be created with detected algorithm
         const signer = await createTestSigner({
           algorithm: detectedAlgorithm,
-          allowPlaintextForTesting: true,
         }).catch(() => null);
 
         if (!signer) {
@@ -106,7 +104,6 @@ describe('Algorithm Auto-Detection - TDD Tests', () => {
       // This should fail if there's a mismatch (which is correct behavior)
       const signer = await createTestSigner({
         algorithm: overrideAlgorithm,
-        allowPlaintextForTesting: true,
       }).catch(() => null);
 
       // If signer creation fails, that's expected for mismatched algorithm
@@ -136,7 +133,6 @@ describe('Algorithm Auto-Detection - TDD Tests', () => {
       // (This will require fixing AssetProcessor to auto-detect)
       const signer = await createTestSigner({
         algorithm: expectedAlgorithm,
-        allowPlaintextForTesting: true,
       }).catch(() => null);
 
       if (!signer) {
@@ -173,7 +169,6 @@ describe('Algorithm Auto-Detection - TDD Tests', () => {
       // Use createTestSigner to handle key decryption gracefully
       const signer = await createTestSigner({
         algorithm: expectedAlgorithm,
-        allowPlaintextForTesting: true,
       }).catch(() => null);
 
       if (!signer) {

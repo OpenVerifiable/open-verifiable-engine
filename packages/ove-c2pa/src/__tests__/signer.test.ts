@@ -70,8 +70,11 @@ describe('C2paSigner Integration Tests', () => {
     privateKeyPath =
       KEY_PATH && existsSync(KEY_PATH) ? KEY_PATH : DEFAULT_KEY_PATH;
 
+    // Check for encrypted key instead of plaintext key
+    const encryptedKeyPath = process.env.C2PA_TEST_ENCRYPTED_KEY || 
+      path.join(path.dirname(certificatePath), 'private_key.encrypted.json');
     hasTestCerts =
-      existsSync(certificatePath) && existsSync(privateKeyPath);
+      existsSync(certificatePath) && existsSync(encryptedKeyPath);
     if (!hasTestCerts) {
       console.error('❌ Test certificates not found. Skipping signer tests.');
     }
@@ -101,12 +104,11 @@ describe('C2paSigner Integration Tests', () => {
   describe('Signer Creation', () => {
     testIfCerts('should create a signer instance with valid config', async () => {
       const signer = await createTestSigner({
-        algorithm: 'es256',
-        allowPlaintextForTesting: true
       });
 
       expect(signer).toBeDefined();
-      expect(signer.getAlgorithm()).toBe('es256');
+      // Algorithm is auto-detected from certificate
+      expect(['es256', 'ps256']).toContain(signer.getAlgorithm());
       expect(signer.getCertificates().length).toBeGreaterThan(0);
     });
 
@@ -115,7 +117,6 @@ describe('C2paSigner Integration Tests', () => {
         C2paSigner.create({
           certificatePath: '/nonexistent/cert.pem',
           privateKeyPath,
-          algorithm: 'es256',
         })
       ).rejects.toThrow();
     });
@@ -125,26 +126,21 @@ describe('C2paSigner Integration Tests', () => {
         C2paSigner.create({
           certificatePath,
           privateKeyPath: '/nonexistent/key.pem',
-          algorithm: 'es256',
         })
       ).rejects.toThrow();
     });
 
-    testIfCerts('should support ES256 algorithm', async () => {
-      // Note: We only test ES256 since we generate EC keys for that algorithm
-      // Other algorithms (ES384, ES512) would require different key types
+    testIfCerts('should auto-detect algorithm from certificate', async () => {
+      // Algorithm is auto-detected from certificate
       const signer = await createTestSigner({
-        algorithm: 'es256',
-        allowPlaintextForTesting: true
       });
-      expect(signer.getAlgorithm()).toBe('es256');
+      // Should detect either es256 (ECDSA) or ps256 (RSA) based on certificate
+      expect(['es256', 'ps256']).toContain(signer.getAlgorithm());
     });
 
     testIfCerts('should support TSA URL configuration', async () => {
       const signer = await createTestSigner({
-        algorithm: 'es256',
         tsaUrl: 'https://timestamp.digicert.com',
-        allowPlaintextForTesting: true
       });
 
       expect(signer).toBeDefined();
@@ -153,10 +149,8 @@ describe('C2paSigner Integration Tests', () => {
 
   describe('Manifest Builder', () => {
     testIfCertsAvailable('should create a manifest builder with default options', async () => {
-      const signer = await createTestSigner({ allowPlaintextForTesting: true, 
+      const signer = await createTestSigner({ 
         certificatePath,
-        privateKeyPath,
-        algorithm: 'es256',
       });
 
       const builder = signer.createManifestBuilder();
@@ -170,10 +164,8 @@ describe('C2paSigner Integration Tests', () => {
     });
 
     testIfCertsAvailable('should create a manifest builder with custom options', async () => {
-      const signer = await createTestSigner({ allowPlaintextForTesting: true, 
+      const signer = await createTestSigner({ 
         certificatePath,
-        privateKeyPath,
-        algorithm: 'es256',
       });
 
       const builder = signer.createManifestBuilder({
@@ -205,10 +197,8 @@ describe('C2paSigner Integration Tests', () => {
     });
 
     testIfCertsAvailable('should include default actions assertion', async () => {
-      const signer = await createTestSigner({ allowPlaintextForTesting: true, 
+      const signer = await createTestSigner({ 
         certificatePath,
-        privateKeyPath,
-        algorithm: 'es256',
       });
 
       const builder = signer.createManifestBuilder();
@@ -223,10 +213,8 @@ describe('C2paSigner Integration Tests', () => {
     });
 
     testIfCertsAvailable('should include custom assertions', async () => {
-      const signer = await createTestSigner({ allowPlaintextForTesting: true, 
+      const signer = await createTestSigner({ 
         certificatePath,
-        privateKeyPath,
-        algorithm: 'es256',
       });
 
       const builder = signer.createManifestBuilder({
@@ -249,10 +237,8 @@ describe('C2paSigner Integration Tests', () => {
 
   describe('Asset Hash Computation', () => {
     testIfCertsAvailable('should compute SHA-256 hash of asset buffer', async () => {
-      const signer = await createTestSigner({ allowPlaintextForTesting: true, 
+      const signer = await createTestSigner({ 
         certificatePath,
-        privateKeyPath,
-        algorithm: 'es256',
       });
 
       const hash = signer.computeAssetHash(testImageBuffer);
@@ -262,10 +248,8 @@ describe('C2paSigner Integration Tests', () => {
     });
 
     testIfCertsAvailable('should produce consistent hashes for same input', async () => {
-      const signer = await createTestSigner({ allowPlaintextForTesting: true, 
+      const signer = await createTestSigner({ 
         certificatePath,
-        privateKeyPath,
-        algorithm: 'es256',
       });
 
       const hash1 = signer.computeAssetHash(testImageBuffer);
@@ -275,10 +259,8 @@ describe('C2paSigner Integration Tests', () => {
     });
 
     testIfCertsAvailable('should produce different hashes for different inputs', async () => {
-      const signer = await createTestSigner({ allowPlaintextForTesting: true, 
+      const signer = await createTestSigner({ 
         certificatePath,
-        privateKeyPath,
-        algorithm: 'es256',
       });
 
       const hash1 = signer.computeAssetHash(testImageBuffer);
@@ -291,10 +273,8 @@ describe('C2paSigner Integration Tests', () => {
 
   describe('File Signing', () => {
     testIfCertsAvailable('should sign a file and create output file', async () => {
-      const signer = await createTestSigner({ allowPlaintextForTesting: true, 
+      const signer = await createTestSigner({ 
         certificatePath,
-        privateKeyPath,
-        algorithm: 'es256',
       });
 
       const outputPath = path.join(tempDir, 'signed-output.jpg');
@@ -319,10 +299,8 @@ describe('C2paSigner Integration Tests', () => {
     });
 
     testIfCertsAvailable('should include asset hash in result', async () => {
-      const signer = await createTestSigner({ allowPlaintextForTesting: true, 
+      const signer = await createTestSigner({ 
         certificatePath,
-        privateKeyPath,
-        algorithm: 'es256',
       });
 
       const outputPath = path.join(tempDir, 'signed-output-hash.jpg');
@@ -336,10 +314,8 @@ describe('C2paSigner Integration Tests', () => {
 
   describe('Buffer Signing', () => {
     testIfCertsAvailable('should sign a buffer and return signed buffer', async () => {
-      const signer = await createTestSigner({ allowPlaintextForTesting: true, 
+      const signer = await createTestSigner({ 
         certificatePath,
-        privateKeyPath,
-        algorithm: 'es256',
       });
 
       const result = await signer.signBuffer(
@@ -357,10 +333,8 @@ describe('C2paSigner Integration Tests', () => {
     });
 
     testIfCertsAvailable('should produce signed asset that can be read back', async () => {
-      const signer = await createTestSigner({ allowPlaintextForTesting: true, 
+      const signer = await createTestSigner({ 
         certificatePath,
-        privateKeyPath,
-        algorithm: 'es256',
       });
 
       const result = await signer.signBuffer(
@@ -382,10 +356,8 @@ describe('C2paSigner Integration Tests', () => {
 
   describe('Integration with C2paReader', () => {
     testIfCertsAvailable('should create signed asset that can be read by C2paReader', async () => {
-      const signer = await createTestSigner({ allowPlaintextForTesting: true, 
+      const signer = await createTestSigner({ 
         certificatePath,
-        privateKeyPath,
-        algorithm: 'es256',
       });
 
       const result = await signer.signBuffer(
@@ -413,10 +385,8 @@ describe('C2paSigner Integration Tests', () => {
     });
 
     testIfCertsAvailable('should preserve asset hash in signed manifest', async () => {
-      const signer = await createTestSigner({ allowPlaintextForTesting: true, 
+      const signer = await createTestSigner({ 
         certificatePath,
-        privateKeyPath,
-        algorithm: 'es256',
       });
 
       const assetHash = signer.computeAssetHash(testImageBuffer);
@@ -439,10 +409,8 @@ describe('C2paSigner Integration Tests', () => {
     });
 
     testIfCertsAvailable('should preserve original image data', async () => {
-      const signer = await createTestSigner({ allowPlaintextForTesting: true, 
+      const signer = await createTestSigner({ 
         certificatePath,
-        privateKeyPath,
-        algorithm: 'es256',
       });
 
       const result = await signer.signBuffer(testImageBuffer, 'image/jpeg');
@@ -459,10 +427,8 @@ describe('C2paSigner Integration Tests', () => {
 
   describe('Error Handling', () => {
     testIfCertsAvailable('should handle invalid input file gracefully', async () => {
-      const signer = await createTestSigner({ allowPlaintextForTesting: true, 
+      const signer = await createTestSigner({ 
         certificatePath,
-        privateKeyPath,
-        algorithm: 'es256',
       });
 
       await expect(
@@ -474,10 +440,8 @@ describe('C2paSigner Integration Tests', () => {
     });
 
     testIfCertsAvailable('should handle invalid output directory gracefully', async () => {
-      const signer = await createTestSigner({ allowPlaintextForTesting: true, 
+      const signer = await createTestSigner({ 
         certificatePath,
-        privateKeyPath,
-        algorithm: 'es256',
       });
 
       await expect(
@@ -491,10 +455,8 @@ describe('C2paSigner Integration Tests', () => {
 
   describe('Custom Assertions', () => {
     testIfCertsAvailable('should create manifest with custom assertions', async () => {
-      const signer = await createTestSigner({ allowPlaintextForTesting: true, 
+      const signer = await createTestSigner({ 
         certificatePath,
-        privateKeyPath,
-        algorithm: 'es256',
       });
 
       const result = await signer.signBuffer(
@@ -530,35 +492,19 @@ describe('C2paSigner Integration Tests', () => {
   });
 
   describe('Content Title Customization', () => {
-    // Helper to detect algorithm from key type
+    // Helper to detect algorithm from certificate
     const getAlgorithm = async (): Promise<'es256' | 'ps256'> => {
-      if (certificatePath && privateKeyPath && existsSync(privateKeyPath)) {
-        const { spawn } = await import('node:child_process');
-        return new Promise((resolve) => {
-          const proc = spawn('openssl', ['pkey', '-in', privateKeyPath, '-text', '-noout']);
-          let stdout = '';
-          let stderr = '';
-          proc.stdout?.on('data', (data) => { stdout += data.toString(); });
-          proc.stderr?.on('data', (data) => { stderr += data.toString(); });
-          proc.on('close', () => {
-            const text = (stdout + stderr).toLowerCase();
-            const isRSA = text.includes('modulus') || 
-                         text.includes('rsa private key') ||
-                         text.includes('private-key: (2048 bit') ||
-                         text.includes('private-key: (4096 bit');
-            resolve(isRSA ? 'ps256' : 'es256');
-          });
-          proc.on('error', () => resolve('es256'));
-        });
+      if (certificatePath && existsSync(certificatePath)) {
+        const { detectAlgorithm } = await import('./test-helpers.js');
+        return await detectAlgorithm(certificatePath);
       }
       return 'es256';
     };
 
     testIfCertsAvailable('should set custom title when signing with signBuffer', async () => {
       const algorithm = await getAlgorithm();
-      const signer = await createTestSigner({ allowPlaintextForTesting: true, 
+      const signer = await createTestSigner({ 
         certificatePath,
-        privateKeyPath,
         algorithm,
       });
 
@@ -583,9 +529,8 @@ describe('C2paSigner Integration Tests', () => {
 
     testIfCertsAvailable('should set custom title when signing with signFile', async () => {
       const algorithm = await getAlgorithm();
-      const signer = await createTestSigner({ allowPlaintextForTesting: true, 
+      const signer = await createTestSigner({ 
         certificatePath,
-        privateKeyPath,
         algorithm,
       });
 
@@ -613,9 +558,8 @@ describe('C2paSigner Integration Tests', () => {
 
     testIfCertsAvailable('should use default title when no title is provided', async () => {
       const algorithm = await getAlgorithm();
-      const signer = await createTestSigner({ allowPlaintextForTesting: true, 
+      const signer = await createTestSigner({ 
         certificatePath,
-        privateKeyPath,
         algorithm,
       });
 
@@ -638,9 +582,8 @@ describe('C2paSigner Integration Tests', () => {
 
     testIfCertsAvailable('should allow different titles for different assets', async () => {
       const algorithm = await getAlgorithm();
-      const signer = await createTestSigner({ allowPlaintextForTesting: true, 
+      const signer = await createTestSigner({ 
         certificatePath,
-        privateKeyPath,
         algorithm,
       });
 
@@ -675,9 +618,8 @@ describe('C2paSigner Integration Tests', () => {
 
     testIfCertsAvailable('should preserve title when reading manifest store directly', async () => {
       const algorithm = await getAlgorithm();
-      const signer = await createTestSigner({ allowPlaintextForTesting: true, 
+      const signer = await createTestSigner({ 
         certificatePath,
-        privateKeyPath,
         algorithm,
       });
 
@@ -707,9 +649,8 @@ describe('C2paSigner Integration Tests', () => {
 
     testIfCertsAvailable('should set title via manifest builder options', async () => {
       const algorithm = await getAlgorithm();
-      const signer = await createTestSigner({ allowPlaintextForTesting: true, 
+      const signer = await createTestSigner({ 
         certificatePath,
-        privateKeyPath,
         algorithm,
       });
 
@@ -726,9 +667,8 @@ describe('C2paSigner Integration Tests', () => {
 
     testIfCertsAvailable('should allow title with special characters', async () => {
       const algorithm = await getAlgorithm();
-      const signer = await createTestSigner({ allowPlaintextForTesting: true, 
+      const signer = await createTestSigner({ 
         certificatePath,
-        privateKeyPath,
         algorithm,
       });
 
@@ -751,9 +691,8 @@ describe('C2paSigner Integration Tests', () => {
 
     testIfCertsAvailable('should allow long titles', async () => {
       const algorithm = await getAlgorithm();
-      const signer = await createTestSigner({ allowPlaintextForTesting: true, 
+      const signer = await createTestSigner({ 
         certificatePath,
-        privateKeyPath,
         algorithm,
       });
 

@@ -32,7 +32,7 @@ const __dirname = dirname(__filename);
 
 // Test certificate paths
 const DEFAULT_CERT_PATH = resolve(__dirname, '../../tests/fixtures/certs/certificate.pem');
-const DEFAULT_KEY_PATH = resolve(__dirname, '../../tests/fixtures/certs/private_key.pk8.pem');
+const DEFAULT_ENCRYPTED_KEY_PATH = resolve(__dirname, '../../tests/fixtures/certs/private_key.encrypted.json');
 
 function checkC2patoolAvailable(): boolean {
   try {
@@ -99,7 +99,7 @@ async function createSignerWithFallback(algorithm: 'es256' | 'ps256' | 'rs256' =
     try {
       const signer = await C2paSigner.create({
         certificatePath: DEFAULT_CERT_PATH,
-        privateKeyPath: DEFAULT_KEY_PATH,
+        encryptedKeyPath: DEFAULT_ENCRYPTED_KEY_PATH,
         algorithm: alg as any, // Type cast for fallback
       });
       return signer;
@@ -129,7 +129,7 @@ describe('End-to-End C2PA Validation', () => {
     tempDir = join(tmpdir(), `c2pa-e2e-test-${Date.now()}`);
     await mkdir(tempDir, { recursive: true });
 
-    hasTestCerts = existsSync(DEFAULT_CERT_PATH) && existsSync(DEFAULT_KEY_PATH);
+    hasTestCerts = existsSync(DEFAULT_CERT_PATH) && existsSync(DEFAULT_ENCRYPTED_KEY_PATH);
     
     if (hasTestCerts) {
       try {

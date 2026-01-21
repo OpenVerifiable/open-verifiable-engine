@@ -95,11 +95,11 @@ describe('Schema Generation Integration', () => {
     it('should verify generated type files exist', () => {
       const typesFile = path.join(originalOutputDir, 'types.ts');
       const validationFile = path.join(originalOutputDir, 'validation.ts');
-      const c2paFile = path.join(originalOutputDir, 'C2PAManifestStore.ts');
+      const riskFlagFile = path.join(originalOutputDir, 'RiskFlag.ts');
 
       expect(fs.existsSync(typesFile)).toBe(true);
       expect(fs.existsSync(validationFile)).toBe(true);
-      expect(fs.existsSync(c2paFile)).toBe(true);
+      expect(fs.existsSync(riskFlagFile)).toBe(true);
     });
 
     it('should verify generated types file exports', () => {
@@ -107,7 +107,7 @@ describe('Schema Generation Integration', () => {
       const content = fs.readFileSync(typesFile, 'utf8');
 
       expect(content).toContain('export * from');
-      expect(content).toContain('C2PAManifestStore');
+      expect(content).toContain('RiskFlag');
     });
 
     it('should verify generated validation file structure', () => {
@@ -115,18 +115,18 @@ describe('Schema Generation Integration', () => {
       const content = fs.readFileSync(validationFile, 'utf8');
 
       expect(content).toContain('SCHEMAS');
-      expect(content).toContain('validateC2PAManifestStore');
-      expect(content).toContain('assertC2PAManifestStore');
+      expect(content).toContain('validateRiskFlag');
+      expect(content).toContain('assertRiskFlag');
       expect(content).toContain('import Ajv');
     });
 
-    it('should verify generated C2PA type file structure', () => {
-      const c2paFile = path.join(originalOutputDir, 'C2PAManifestStore.ts');
-      const content = fs.readFileSync(c2paFile, 'utf8');
+    it('should verify generated RiskFlag type file structure', () => {
+      const riskFlagFile = path.join(originalOutputDir, 'RiskFlag.ts');
+      const content = fs.readFileSync(riskFlagFile, 'utf8');
 
-      expect(content).toContain('export interface C2PAManifestStore');
-      expect(content).toContain('active_manifest');
-      expect(content).toContain('manifests');
+      expect(content).toContain('export interface RiskFlag');
+      expect(content).toContain('flagId');
+      expect(content).toContain('severity');
     });
   });
 });

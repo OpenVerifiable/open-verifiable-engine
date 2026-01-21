@@ -62,12 +62,7 @@ describe('Metadata Assertion Structure - TDD Tests', () => {
         return;
       }
 
-      const algorithm = await detectAlgorithm(certPath);
-      
-      const signer = await createTestSigner({
-        algorithm,
-        allowPlaintextForTesting: true,
-      }).catch(() => null);
+      const signer = await createTestSigner().catch(() => null);
 
       if (!signer) {
         console.warn('⚠️  Skipping test - could not create signer');
@@ -94,8 +89,8 @@ describe('Metadata Assertion Structure - TDD Tests', () => {
     });
   });
 
-  describe('Step 3: Metadata encodes as CBOR map', () => {
-    it('should encode metadata assertion as CBOR map (not sequence)', async () => {
+  describe('Step 3: Metadata encodes as JSON-LD', () => {
+    it('should encode metadata assertion as JSON-LD (per CAWG spec)', async () => {
       const { certPath } = getCertPaths();
       
       if (!existsSync(certPath)) {
@@ -103,12 +98,7 @@ describe('Metadata Assertion Structure - TDD Tests', () => {
         return;
       }
 
-      const algorithm = await detectAlgorithm(certPath);
-      
-      const signer = await createTestSigner({
-        algorithm,
-        allowPlaintextForTesting: true,
-      }).catch(() => null);
+      const signer = await createTestSigner().catch(() => null);
 
       if (!signer) {
         console.warn('⚠️  Skipping test - could not create signer');
@@ -164,12 +154,7 @@ describe('Metadata Assertion Structure - TDD Tests', () => {
         return;
       }
 
-      const algorithm = await detectAlgorithm(certPath);
-      
-      const signer = await createTestSigner({
-        algorithm,
-        allowPlaintextForTesting: true,
-      }).catch(() => null);
+      const signer = await createTestSigner().catch(() => null);
 
       if (!signer) {
         console.warn('⚠️  Skipping test - could not create signer');

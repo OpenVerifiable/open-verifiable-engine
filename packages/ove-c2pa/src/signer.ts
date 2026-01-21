@@ -307,26 +307,47 @@ export class C2paSigner {
 
     const builder = Builder.withJson(manifestDefinition);
 
+    // INVARIANT: CBOR assertions must be plain objects (maps), never strings/Buffers/arrays
+    function assertCborMap(label: string, value: unknown): void {
+      if (!value || typeof value !== 'object' || Array.isArray(value) || Buffer.isBuffer(value) || value instanceof Uint8Array) {
+        const typeStr = value == null ? 'null/undefined' : 
+                       Array.isArray(value) ? 'array' :
+                       Buffer.isBuffer(value) ? 'Buffer' :
+                       value instanceof Uint8Array ? 'Uint8Array' :
+                       typeof value === 'string' ? 'string' :
+                       Object.prototype.toString.call(value);
+        throw new Error(
+          `[${label}] must be a plain object (CBOR map root). Got: ${typeStr}. ` +
+          `Value preview: ${JSON.stringify(value).substring(0, 200)}`
+        );
+      }
+    }
+
+    // Track attempted assertion labels for diagnostics
+    const attemptedLabels: string[] = [];
+
     // Add custom assertions
     if (options.assertions) {
       for (const assertion of options.assertions) {
-        // GUARDRAIL: Hard check that CBOR assertions are objects, not arrays
-        // This catches any array conversion that happened between processor and signer
+        attemptedLabels.push(assertion.label);
+        
+        // STRICT INVARIANT CHECK: CBOR assertions must be plain objects
+        // Note: cawg.metadata is JSON-LD per spec, not CBOR
         if (assertion.kind === 'Cbor') {
-          if (Array.isArray(assertion.data) || assertion.data == null || typeof assertion.data !== 'object') {
-            throw new Error(
-              `CBOR assertion "${assertion.label}" payload must be an object/map. Got: ${Array.isArray(assertion.data) ? 'array' : typeof assertion.data}. ` +
-              `Value: ${JSON.stringify(assertion.data).substring(0, 200)}`
-            );
-          }
+          assertCborMap(assertion.label, assertion.data);
         }
         
+        // Prepare assertion data based on kind
         const assertionData = assertion.kind === 'Json' 
           ? JSON.stringify(assertion.data)
           : assertion.data;
+        
         builder.addAssertion(assertion.label, assertionData, assertion.kind);
       }
     }
+    
+    // Store attempted labels for diagnostics (will be used if manifest read fails)
+    (builder as any).__attemptedAssertionLabels = attemptedLabels;
 
     // Note: Actions are added during signAsset() via builder.addAction()
     // The actions assertion is automatically created by c2pa-rs when actions are added

@@ -239,12 +239,12 @@ describe('C2paSigner security features', () => {
       expect(signer).toBeDefined();
     });
 
-    it('should allow plaintext keys in development', async () => {
+    it('should allow encrypted keys in development', async () => {
       process.env.NODE_ENV = 'development';
+      process.env.C2PA_KEY_PASSWORD = process.env.C2PA_KEY_PASSWORD || 'c2pa-test-password';
       
       const signer = await createTestSigner({
         algorithm: 'es256',
-        allowPlaintextForTesting: true
       });
       
       expect(signer).toBeDefined();
@@ -291,10 +291,10 @@ describe('C2paSigner security features', () => {
       expect(signer).toBeDefined();
     });
 
-    it('should use privateKeyPath as last resort (dev only)', async () => {
+    it('should use encryptedKeyPath when available', async () => {
+      process.env.C2PA_KEY_PASSWORD = process.env.C2PA_KEY_PASSWORD || 'c2pa-test-password';
       const signer = await createTestSigner({
         algorithm: 'es256',
-        allowPlaintextForTesting: true
       });
       
       expect(signer).toBeDefined();

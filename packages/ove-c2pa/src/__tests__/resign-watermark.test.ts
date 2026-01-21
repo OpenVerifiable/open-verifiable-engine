@@ -138,8 +138,6 @@ describe('Re-sign TAY06399.jpg with watermark', () => {
         trustmarkSchema: 1, // BCH_5
       } as Record<string, unknown>, // Type assertion to allow watermarkId
       signer: await createTestSigner({
-        algorithm: algorithm,
-        allowPlaintextForTesting: true
       }),
     });
 

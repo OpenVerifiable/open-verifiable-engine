@@ -163,25 +163,25 @@ jobs:
         with:
           repository: contentauth/c2pa-attacks
           ref: ${{ steps.config.outputs.SOURCE_REV }}
-          path: ../c2pa-attacks
+          path: c2pa-attacks
           sparse-checkout: |
             attacks/
             sample/
       
       - name: Run attack tests
         run: |
-          # Update config path for CI (c2pa-attacks is checked out at ../c2pa-attacks)
+          # Update config path for CI (c2pa-attacks is checked out at c2pa-attacks)
           # The run-attacks script will handle this automatically via the config
           pnpm test:attacks
         env:
           C2PA_KEY_PASSWORD: test-password-for-ci
-          C2PA_ATTACKS_PATH: ${{ github.workspace }}/../c2pa-attacks
+          C2PA_ATTACKS_PATH: ${{ github.workspace }}/c2pa-attacks
         continue-on-error: true
       
       - name: Run core fixture tests (Vitest)
         run: |
           cd packages/ove-c2pa
-          pnpm test:attacks:unit
+          pnpm test src/__tests__/attack-validation.test.ts
         env:
           C2PA_KEY_PASSWORD: test-password-for-ci
       

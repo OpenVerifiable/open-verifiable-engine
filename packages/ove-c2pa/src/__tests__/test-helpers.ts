@@ -32,7 +32,7 @@ const EXAMPLE_ENCRYPTED_KEY_PATH = resolve(EXAMPLES_DIR, 'private_key.encrypted.
 const CERT_PATH = process.env.C2PA_TEST_CERT || DEFAULT_CERT_PATH;
 const KEY_PATH = process.env.C2PA_TEST_KEY || DEFAULT_KEY_PATH;
 const ENCRYPTED_KEY_PATH = process.env.C2PA_TEST_ENCRYPTED_KEY || DEFAULT_ENCRYPTED_KEY_PATH;
-const TEST_PASSWORD = process.env.C2PA_KEY_PASSWORD || 'test-password-for-ci';
+const TEST_PASSWORD = process.env.C2PA_KEY_PASSWORD || 'c2pa-test-password';
 
 /**
  * Check if test certificates are available
@@ -57,8 +57,7 @@ export function getTestCertificatePaths() {
  * Create a test signer with proper configuration
  * 
  * This helper automatically handles:
- * - Encrypted keys (preferred, Level 1 compliant)
- * - Plaintext keys with allowPlaintextKeys flag (development only)
+ * - Encrypted keys (Level 1 compliant)
  * - Vault keys (if vaultManager provided)
  * 
  * @param options - Signer configuration options
@@ -76,13 +75,11 @@ export function getTestCertificatePaths() {
  */
 export async function createTestSigner(
   options: Partial<SignerConfig> & {
-    allowPlaintextForTesting?: boolean;
     vaultManager?: VaultConfigManager;
     vaultKeyId?: string;
   } = {}
 ): Promise<Awaited<ReturnType<typeof C2paSigner.create>>> {
   const {
-    allowPlaintextForTesting = false,
     vaultManager,
     vaultKeyId,
     ...signerOptions
@@ -90,76 +87,70 @@ export async function createTestSigner(
 
   // Priority 1: Vault (if provided)
   if (vaultManager && vaultKeyId) {
+    // For Vault, we can't auto-detect from a file, so use provided algorithm or default
+    // Note: Vault keys should have algorithm metadata, but for now we default to es256
+    const algorithm = signerOptions.algorithm || 'es256';
     return await C2paSigner.create({
       vaultManager,
       vaultKeyId,
-      algorithm: signerOptions.algorithm || 'es256',
+      algorithm,
       ...signerOptions
     });
   }
 
   // Priority 2: Encrypted key file (Level 1 compliant)
-  if (existsSync(ENCRYPTED_KEY_PATH) && process.env.C2PA_KEY_PASSWORD) {
+  // ATOMIC PAIRING: Always use cert+key from the same set to avoid mismatches
+  let finalCertPath: string;
+  let finalEncryptedKeyPath: string;
+  
+  // If explicit paths provided, use them (assume they're a matched pair)
+  if (signerOptions.certificatePath && signerOptions.encryptedKeyPath) {
+    finalCertPath = signerOptions.certificatePath;
+    finalEncryptedKeyPath = signerOptions.encryptedKeyPath;
+  }
+  // If only cert provided, try to find matching key in same directory
+  else if (signerOptions.certificatePath) {
+    finalCertPath = signerOptions.certificatePath;
+    const certDir = dirname(finalCertPath);
+    const keyInSameDir = join(certDir, 'private_key.encrypted.json');
+    finalEncryptedKeyPath = existsSync(keyInSameDir) ? keyInSameDir : 
+                           (process.env.C2PA_TEST_ENCRYPTED_KEY || ENCRYPTED_KEY_PATH);
+  }
+  // If only key provided, try to find matching cert in same directory
+  else if (signerOptions.encryptedKeyPath) {
+    finalEncryptedKeyPath = signerOptions.encryptedKeyPath;
+    const keyDir = dirname(finalEncryptedKeyPath);
+    const certInSameDir = join(keyDir, 'certificate.pem');
+    finalCertPath = existsSync(certInSameDir) ? certInSameDir : 
+                   (process.env.C2PA_TEST_CERT || CERT_PATH);
+  }
+  // No explicit paths: prefer example set (atomic pair), fallback to test fixtures (atomic pair)
+  else if (existsSync(EXAMPLE_CERT_PATH) && existsSync(EXAMPLE_ENCRYPTED_KEY_PATH)) {
+    // Use example set (atomic pair)
+    finalCertPath = EXAMPLE_CERT_PATH;
+    finalEncryptedKeyPath = EXAMPLE_ENCRYPTED_KEY_PATH;
+  } else {
+    // Use test fixture set (atomic pair)
+    finalCertPath = process.env.C2PA_TEST_CERT || CERT_PATH;
+    finalEncryptedKeyPath = process.env.C2PA_TEST_ENCRYPTED_KEY || ENCRYPTED_KEY_PATH;
+  }
+  
+  if (existsSync(finalEncryptedKeyPath) && process.env.C2PA_KEY_PASSWORD) {
+    // Always auto-detect algorithm from certificate (fail fast - no fallback)
+    const algorithm = signerOptions.algorithm || await detectAlgorithm(finalCertPath);
+    
     return await C2paSigner.create({
-      certificatePath: CERT_PATH,
-      encryptedKeyPath: ENCRYPTED_KEY_PATH,
-      algorithm: signerOptions.algorithm || 'es256',
+      certificatePath: finalCertPath,
+      encryptedKeyPath: finalEncryptedKeyPath,
+      algorithm,
       ...signerOptions
     });
   }
 
-  // Priority 3: Plaintext keys (development only, requires flag)
-  // If allowPlaintextForTesting is true, use plaintext keys directly
-  if (allowPlaintextForTesting && existsSync(KEY_PATH) && existsSync(CERT_PATH)) {
-    return await C2paSigner.create({
-      certificatePath: CERT_PATH,
-      privateKeyPath: KEY_PATH,
-      algorithm: signerOptions.algorithm || 'es256',
-      allowPlaintextKeys: true,
-      ...signerOptions
-    });
-  }
-
-  // Priority 4: Try to create encrypted key from plaintext (if available and password set)
-  if (existsSync(KEY_PATH) && existsSync(CERT_PATH) && process.env.C2PA_KEY_PASSWORD) {
-    // Try to create encrypted key in temp location
-    const tempDir = join(tmpdir(), `c2pa-test-${Date.now()}`);
-    await mkdir(tempDir, { recursive: true });
-    const tempEncryptedKey = join(tempDir, 'private_key.encrypted.json');
-
-    try {
-      const privateKeyContent = await readFile(KEY_PATH, 'utf-8');
-      const encrypted = await encryptKey(privateKeyContent, TEST_PASSWORD);
-      await saveEncryptedKey(tempEncryptedKey, encrypted);
-
-      return await C2paSigner.create({
-        certificatePath: CERT_PATH,
-        encryptedKeyPath: tempEncryptedKey,
-        algorithm: signerOptions.algorithm || 'es256',
-        ...signerOptions
-      });
-    } catch (error) {
-      // If encryption fails and we're in testing mode, fall back to plaintext
-      if (allowPlaintextForTesting) {
-        return await C2paSigner.create({
-          certificatePath: CERT_PATH,
-          privateKeyPath: KEY_PATH,
-          algorithm: signerOptions.algorithm || 'es256',
-          allowPlaintextKeys: true,
-          ...signerOptions
-        });
-      }
-      throw new Error(
-        `Failed to create encrypted key for testing: ${error instanceof Error ? error.message : String(error)}`
-      );
-    }
-  }
-
-
+  // No valid credentials found
   throw new Error(
-    'No test certificates available. ' +
-    'Set C2PA_TEST_CERT and C2PA_TEST_KEY environment variables, ' +
-    'or provide C2PA_TEST_ENCRYPTED_KEY with C2PA_KEY_PASSWORD.'
+    'Failed to create signer: No valid credentials found. ' +
+    'Required: encryptedKeyPath with C2PA_KEY_PASSWORD, or vaultManager + vaultKeyId.'
   );
 }
 
@@ -268,38 +259,42 @@ export function describeIfCertsAvailable(
  * Detect signing algorithm from certificate (RSA or ECDSA)
  * 
  * This function is TOTAL: it always returns a valid algorithm or throws.
+ * Uses Node's crypto API for deterministic detection (no string parsing).
  * 
  * @param certPath - Path to certificate file
  * @returns 'ps256' for RSA, 'es256' for ECDSA
  * @throws Error if certificate cannot be read or parsed
  */
 export async function detectAlgorithm(certPath: string): Promise<'es256' | 'ps256'> {
-  const { spawn } = await import('node:child_process');
-  return new Promise((resolve, reject) => {
-    if (!existsSync(certPath)) {
-      reject(new Error(`Certificate file not found: ${certPath}`));
-      return;
+  if (!existsSync(certPath)) {
+    throw new Error(`Certificate file not found: ${certPath}`);
+  }
+
+    const { readFileSync } = await import('node:fs');
+    const { X509Certificate } = await import('node:crypto');
+
+  try {
+    const certPem = readFileSync(certPath, 'utf8');
+    const x509 = new X509Certificate(certPem);
+    
+    // x509.publicKey is already a KeyObject - get its type directly
+    // The publicKey property returns a KeyObject with asymmetricKeyType
+    const keyType = x509.publicKey.asymmetricKeyType;
+    
+    if (keyType === 'ec') {
+      return 'es256';
     }
-    const proc = spawn('openssl', ['x509', '-in', certPath, '-noout', '-text']);
-    let stdout = '';
-    let stderr = '';
-    proc.stdout?.on('data', (data) => { stdout += data.toString(); });
-    proc.stderr?.on('data', (data) => { stderr += data.toString(); });
-    proc.on('close', (code) => {
-      if (code !== 0) {
-        reject(new Error(`Failed to parse certificate: ${stderr || stdout || 'openssl returned non-zero exit code'}`));
-        return;
-      }
-      const text = (stdout + stderr).toLowerCase();
-      const isRSA = text.includes('rsa') || 
-                   text.includes('rsassapss') ||
-                   text.includes('rsaencryption');
-      resolve(isRSA ? 'ps256' : 'es256');
-    });
-    proc.on('error', (error) => {
-      reject(new Error(`Failed to execute openssl: ${error.message}`));
-    });
-  });
+    if (keyType === 'rsa' || keyType === 'rsa-pss') {
+      return 'ps256';
+    }
+    
+    throw new Error(`Unsupported public key type: ${keyType}. Expected 'ec', 'rsa', or 'rsa-pss'.`);
+  } catch (error: any) {
+    if (error instanceof Error) {
+      throw new Error(`Failed to detect algorithm from certificate: ${error.message}`);
+    }
+    throw new Error(`Failed to detect algorithm from certificate: ${String(error)}`);
+  }
 }
 
 /**
@@ -314,5 +309,77 @@ export function getCertPaths() {
                            (process.env.C2PA_TEST_ENCRYPTED_KEY || DEFAULT_ENCRYPTED_KEY_PATH);
   const keyPath = process.env.C2PA_TEST_KEY || DEFAULT_KEY_PATH;
   return { certPath, encryptedKeyPath, keyPath };
+}
+
+/**
+ * Get active manifest from reader with comprehensive error logging
+ * 
+ * This helper function provides detailed diagnostics when getActive() returns null,
+ * which helps identify CBOR encoding issues and other manifest parsing problems.
+ * 
+ * @param reader - The C2PA Reader instance
+ * @param context - Optional context string for error messages
+ * @returns The active manifest, or throws with detailed error information
+ * @throws Error if manifest cannot be retrieved, with detailed diagnostics
+ */
+export function getActiveManifestWithDiagnostics(
+  reader: any,
+  context: string = 'reader'
+): any {
+  // Try to get active manifest - it might throw if there's a decoding error
+  let manifest;
+  try {
+    manifest = reader.getActive();
+  } catch (error: any) {
+    // If there's a decoding error (e.g., sequence vs map), log it
+    console.error(`❌ Error getting active manifest from ${context}:`, error.message);
+    if (error.stack) {
+      console.error('❌ Error stack:', error.stack);
+    }
+    throw new Error(`Failed to get active manifest from ${context}: ${error.message}`);
+  }
+  
+  if (!manifest) {
+    // Log the actual reader state to diagnose why manifest is null
+    try {
+      const json = reader.json();
+      const manifests = (json as any)?.manifests || {};
+      const activeLabel = (json as any)?.active_manifest || (json as any)?.activeManifest;
+      const validationStatus = (json as any)?.validation_status || [];
+      
+      console.error(`❌ Reader state (${context}):`);
+      console.error('  Active manifest label:', activeLabel);
+      console.error('  Manifests keys:', Object.keys(manifests));
+      
+      if (validationStatus.length > 0) {
+        console.error('  Validation errors:', validationStatus.map((v: any) => `${v.code}: ${v.explanation || v.message || ''}`).join(', '));
+        console.error('  Full validation status:', JSON.stringify(validationStatus, null, 2));
+      }
+      
+      if (Object.keys(manifests).length === 0) {
+        console.error('  ⚠️  Manifest store is empty - signing may have failed silently');
+        console.error('  This suggests one of the assertions caused a decode failure');
+      } else {
+        // Log decoded assertion labels for comparison
+        const manifestKeys = Object.keys(manifests);
+        if (manifestKeys.length > 0) {
+          const firstManifest = manifests[manifestKeys[0]];
+          if (firstManifest?.assertions) {
+            const decodedLabels = (firstManifest.assertions as Array<any>)?.map((a: any) => a.label).filter(Boolean);
+            console.error('  Decoded assertion labels:', decodedLabels.join(', '));
+          }
+        }
+      }
+      
+      console.error('  Full JSON (first 2000 chars):', JSON.stringify(json, null, 2).substring(0, 2000));
+    } catch (e: any) {
+      console.error(`❌ Error getting reader.json() from ${context}:`, e?.message || e);
+      console.error('❌ Error stack:', e?.stack);
+    }
+    
+    throw new Error(`Failed to get active manifest from ${context} (returned null)`);
+  }
+  
+  return manifest;
 }
 

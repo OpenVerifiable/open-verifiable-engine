@@ -15,7 +15,9 @@ export default [
     rules: {
       ...config.rules,
       // Override no-unused-vars from base configs to allow underscore-prefixed
-      '@typescript-eslint/no-unused-vars': 'off'
+      '@typescript-eslint/no-unused-vars': 'off',
+      // Disable no-explicit-any rule globally
+      '@typescript-eslint/no-explicit-any': 'off'
     }
   })),
   {

@@ -14,6 +14,7 @@
     "build": "tsc",
     "test": "vitest run",
     "test:coverage": "vitest run && vitest run --coverage",
+    "test:ci": "vitest run && vitest run --coverage",
     "test:validate": "vitest run",
     "test:rotation": "vitest run src/security/__tests__/key-rotation.test.ts",
     "test:security": "vitest run src/security/__tests__/",

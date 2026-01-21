@@ -153,13 +153,17 @@ describe('Sign and Verify Integration', () => {
     const claimLabels = claims.map((c: any) => c.label);
     
     expect(claimLabels).toContain('c2pa.hash.data');
-    expect(claimLabels).toContain('c2pa.actions');
+    // Accept either c2pa.actions or c2pa.actions.v2 (library may emit v2)
+    const hasActions = claimLabels.some((l: string) => l === 'c2pa.actions' || l === 'c2pa.actions.v2');
+    expect(hasActions).toBe(true);
     
     console.log('✅ Manifest structure valid');
     console.log(`   Assertions: ${claimLabels.join(', ')}`);
 
-    // Step 7: Extract and verify actions
-    const actionsAssertion = claims.find((c: any) => c.label === 'c2pa.actions');
+    // Step 7: Extract and verify actions (accept both v1 and v2)
+    const actionsAssertion = claims.find((c: any) => 
+      c.label === 'c2pa.actions' || c.label === 'c2pa.actions.v2'
+    );
     if (actionsAssertion) {
       const actions = (actionsAssertion as any).data?.actions || [];
       console.log(`   Actions detected: ${actions.length}`);
@@ -284,35 +288,22 @@ describe('Sign and Verify Integration', () => {
       }
     }
     
-    // Try example plain key (development only)
-    if (!signerCreated && hasExampleCerts && existsSync(examplePlainKeyPath)) {
-      try {
-        signer = await C2paSigner.create({
-          certificatePath: exampleCertPath,
-          privateKeyPath: examplePlainKeyPath,
-          algorithm: 'es256',
-          allowPlaintextKeys: true
-        });
-        signerCreated = true;
-        console.log('⚠️  Using example plain certificates (development mode)');
-      } catch (error) {
-        console.log('⚠️  Example plain certificates not valid');
-      }
-    }
-    
-    // Try test fixtures as fallback
+    // Try test fixtures encrypted key as fallback
     if (!signerCreated && hasTestFixtureCerts) {
-      try {
-        signer = await C2paSigner.create({
-          certificatePath: certPath,
-          privateKeyPath: keyPath,
-          algorithm: 'es256',
-          allowPlaintextKeys: true
-        });
-        signerCreated = true;
-        console.log('⚠️  Using test fixture certificates (development mode)');
-      } catch (error) {
-        console.log('⚠️  Test fixture certificates not valid');
+      const testEncryptedKeyPath = join(testFixturesDir, 'private_key.encrypted.json');
+      if (existsSync(testEncryptedKeyPath)) {
+        try {
+          process.env.C2PA_KEY_PASSWORD = process.env.C2PA_KEY_PASSWORD || 'c2pa-test-password';
+          signer = await C2paSigner.create({
+            certificatePath: certPath,
+            encryptedKeyPath: testEncryptedKeyPath,
+            algorithm: 'es256'
+          });
+          signerCreated = true;
+          console.log('✅ Using test fixture encrypted certificates (Level 1 compliant)');
+        } catch (error) {
+          console.log('⚠️  Test fixture encrypted certificates not valid');
+        }
       }
     }
     
@@ -401,7 +392,11 @@ describe('Sign and Verify Integration', () => {
     const jpgClaims = jpgAfterResult.summary?.claims || [];
     const jpgClaimLabels = jpgClaims.map((c: any) => c.label);
     // Check for actions (v2 or standard format)
-    expect(jpgClaimLabels.some((l: string) => l.includes('c2pa.actions'))).toBe(true);
+    // Accept either c2pa.actions or c2pa.actions.v2
+    const jpgHasActions = jpgClaimLabels.some((l: string) => 
+      l === 'c2pa.actions' || l === 'c2pa.actions.v2' || l.includes('c2pa.actions')
+    );
+    expect(jpgHasActions).toBe(true);
     // Hash data may be embedded in actions or separate - both are valid
     const hasHashData = jpgClaimLabels.some((l: string) => l.includes('hash') || l.includes('data'));
     console.log(`   ✅ JPG manifest structure valid`);
@@ -465,7 +460,11 @@ describe('Sign and Verify Integration', () => {
     const svgClaims = svgAfterResult.summary?.claims || [];
     const svgClaimLabels = svgClaims.map((c: any) => c.label);
     // Check for actions (v2 or standard format)
-    expect(svgClaimLabels.some((l: string) => l.includes('c2pa.actions'))).toBe(true);
+    // Accept either c2pa.actions or c2pa.actions.v2
+    const svgHasActions = svgClaimLabels.some((l: string) => 
+      l === 'c2pa.actions' || l === 'c2pa.actions.v2' || l.includes('c2pa.actions')
+    );
+    expect(svgHasActions).toBe(true);
     // Hash data may be embedded in actions or separate - both are valid
     const svgHasHashData = svgClaimLabels.some((l: string) => l.includes('hash') || l.includes('data'));
     console.log(`   ✅ SVG manifest structure valid`);

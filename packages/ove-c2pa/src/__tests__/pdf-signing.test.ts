@@ -21,9 +21,9 @@ const DEFAULT_CERT_PATH = path.resolve(
   TEST_ROOT,
   '../../tests/fixtures/certs/certificate.pem',
 );
-const DEFAULT_KEY_PATH = path.resolve(
+const DEFAULT_ENCRYPTED_KEY_PATH = path.resolve(
   TEST_ROOT,
-  '../../tests/fixtures/certs/private_key.pk8.pem',
+  '../../tests/fixtures/certs/private_key.encrypted.json',
 );
 const SAMPLE_PDF_PATH = path.resolve(
   TEST_ROOT,
@@ -65,7 +65,7 @@ describe('PDF Signing Tests', () => {
   let testPdfPath: string;
   let testPdfBuffer: Buffer;
   let certificatePath: string;
-  let privateKeyPath: string;
+  let encryptedKeyPath: string;
   let hasTestCerts = false;
   let hasPython = false;
   let hasC2pie = false;
@@ -125,11 +125,13 @@ startxref
     // Check if test certificates are provided via environment
     certificatePath =
       CERT_PATH && existsSync(CERT_PATH) ? CERT_PATH : DEFAULT_CERT_PATH;
-    privateKeyPath =
-      KEY_PATH && existsSync(KEY_PATH) ? DEFAULT_KEY_PATH : DEFAULT_KEY_PATH;
+    encryptedKeyPath =
+      process.env.C2PA_TEST_ENCRYPTED_KEY && existsSync(process.env.C2PA_TEST_ENCRYPTED_KEY) 
+        ? process.env.C2PA_TEST_ENCRYPTED_KEY 
+        : DEFAULT_ENCRYPTED_KEY_PATH;
 
     hasTestCerts =
-      existsSync(certificatePath) && existsSync(privateKeyPath);
+      existsSync(certificatePath) && existsSync(encryptedKeyPath);
 
     // Check Python availability
     hasPython = await checkPythonAvailable();
@@ -160,7 +162,6 @@ startxref
     const { createTestSignerWithFallback } = await import('./test-helpers.js');
     return createTestSignerWithFallback(
       [algorithm, 'ps256', 'rs256', 'es256'],
-      { allowPlaintextForTesting: true }
     );
   }
 
@@ -403,10 +404,9 @@ startxref
         // Create a new signer instance with invalid Python path for this test
         const signerWithInvalidPython = await C2paSigner.create({
           certificatePath,
-          privateKeyPath,
+          encryptedKeyPath,
           algorithm: signer.getAlgorithm(), // Use the algorithm that worked
           pythonPath: '/nonexistent/python3', // Invalid Python path
-          allowPlaintextKeys: true,
         });
 
         await expect(
@@ -472,7 +472,7 @@ startxref
         // Try with explicit python3 path using the working algorithm
         const signer = await C2paSigner.create({
           certificatePath,
-          privateKeyPath,
+          encryptedKeyPath,
           algorithm: workingAlgorithm,
           pythonPath: 'python3', // Explicit path
         });

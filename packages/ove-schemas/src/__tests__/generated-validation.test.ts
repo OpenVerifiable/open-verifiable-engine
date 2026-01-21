@@ -1,11 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import {
   SCHEMAS,
-  validateC2PAManifestStore,
-  assertC2PAManifestStore,
+  validateRiskFlag,
+  assertRiskFlag,
   SchemaName,
 } from '../generated/validation.js';
-import type { C2PAManifestStore } from '../generated/types.js';
+import type { RiskFlag } from '../generated/types.js';
 
 describe('Generated Validation Helpers', () => {
   describe('SCHEMAS registry', () => {
@@ -14,163 +14,100 @@ describe('Generated Validation Helpers', () => {
       expect(typeof SCHEMAS).toBe('object');
     });
 
-    it('should contain C2PAManifestStore schema', () => {
-      expect(SCHEMAS.C2PAManifestStore).toBeDefined();
-      expect(SCHEMAS.C2PAManifestStore).toHaveProperty('$schema');
-      expect(SCHEMAS.C2PAManifestStore).toHaveProperty('title', 'C2PAManifestStore');
-      expect(SCHEMAS.C2PAManifestStore).toHaveProperty('type', 'object');
+    it('should contain RiskFlag schema', () => {
+      expect(SCHEMAS.RiskFlag).toBeDefined();
+      expect(SCHEMAS.RiskFlag).toHaveProperty('$schema');
+      expect(SCHEMAS.RiskFlag).toHaveProperty('title', 'RiskFlag');
+      expect(SCHEMAS.RiskFlag).toHaveProperty('type', 'object');
     });
 
     it('should have required properties in schema', () => {
-      const schema = SCHEMAS.C2PAManifestStore;
-      expect(schema.required).toContain('active_manifest');
-      expect(schema.required).toContain('manifests');
+      const schema = SCHEMAS.RiskFlag;
+      expect(schema.required).toBeDefined();
+      expect(Array.isArray(schema.required)).toBe(true);
     });
   });
 
-  describe('validateC2PAManifestStore', () => {
-    it('should validate a valid C2PA manifest store', () => {
-      const validManifest: C2PAManifestStore = {
-        active_manifest: 'urn:c2pa:test-urn',
-        manifests: {
-          'urn:c2pa:test-urn': {
-            label: 'urn:c2pa:test-urn',
-            title: 'test.jpg',
-          },
-        },
+  describe('validateRiskFlag', () => {
+    it('should validate a valid risk flag', () => {
+      const validFlag: RiskFlag = {
+        flagId: 'test-flag',
+        severity: 'warning',
+        category: 'integrity',
+        scope: 'public',
       };
 
-      expect(validateC2PAManifestStore(validManifest)).toBe(true);
+      expect(validateRiskFlag(validFlag)).toBe(true);
     });
 
-    it('should reject invalid manifest store (missing required fields)', () => {
-      const invalidManifest = {
-        manifests: {}, // missing active_manifest
+    it('should reject invalid risk flag (missing required fields)', () => {
+      const invalidFlag = {
+        severity: 'warning', // missing flagId, category, scope
       };
 
-      expect(validateC2PAManifestStore(invalidManifest)).toBe(false);
+      expect(validateRiskFlag(invalidFlag)).toBe(false);
     });
 
-    it('should reject invalid manifest store (wrong type)', () => {
-      const invalidManifest = {
-        active_manifest: 123, // should be string
-        manifests: {},
+    it('should reject invalid risk flag (wrong type)', () => {
+      const invalidFlag = {
+        flagId: 123, // should be string
+        severity: 'warning',
+        category: 'integrity',
+        scope: 'public',
       };
 
-      expect(validateC2PAManifestStore(invalidManifest)).toBe(false);
+      expect(validateRiskFlag(invalidFlag)).toBe(false);
     });
 
-    it('should validate manifest store with validation_results', () => {
-      const manifest: C2PAManifestStore = {
-        active_manifest: 'urn:c2pa:test-urn',
-        manifests: {
-          'urn:c2pa:test-urn': {
-            label: 'urn:c2pa:test-urn',
-            title: 'test.jpg',
-          },
-        },
-        validation_results: {
-          activeManifest: {
-            success: [
-              {
-                code: 'claimSignature.validated',
-                explanation: 'Signature valid',
-              },
-            ],
-            informational: [],
-            failure: [],
-          },
-        },
-        validation_state: 'Valid',
+    it('should validate risk flag with optional fields', () => {
+      const flag: RiskFlag = {
+        flagId: 'test-flag',
+        severity: 'critical',
+        category: 'provenance',
+        scope: 'private',
+        details: 'Test details',
+        metadata: { test: 'data' },
       };
 
-      expect(validateC2PAManifestStore(manifest)).toBe(true);
-    });
-
-    it('should validate manifest store with ingredients', () => {
-      const manifest: C2PAManifestStore = {
-        active_manifest: 'urn:c2pa:test-urn',
-        manifests: {
-          'urn:c2pa:test-urn': {
-            label: 'urn:c2pa:test-urn',
-            title: 'test.jpg',
-            ingredients: [
-              {
-                title: 'ingredient.jpg',
-                format: 'jpeg',
-                relationship: 'parentOf',
-              },
-            ],
-          },
-        },
-      };
-
-      expect(validateC2PAManifestStore(manifest)).toBe(true);
-    });
-
-    it('should validate manifest store with assertions', () => {
-      const manifest: C2PAManifestStore = {
-        active_manifest: 'urn:c2pa:test-urn',
-        manifests: {
-          'urn:c2pa:test-urn': {
-            label: 'urn:c2pa:test-urn',
-            title: 'test.jpg',
-            assertions: [
-              {
-                label: 'c2pa.actions.v2',
-                data: {
-                  actions: [
-                    {
-                      action: 'c2pa.created',
-                    },
-                  ],
-                },
-              },
-            ],
-          },
-        },
-      };
-
-      expect(validateC2PAManifestStore(manifest)).toBe(true);
+      expect(validateRiskFlag(flag)).toBe(true);
     });
   });
 
-  describe('assertC2PAManifestStore', () => {
-    it('should not throw for valid manifest store', () => {
-      const validManifest: C2PAManifestStore = {
-        active_manifest: 'urn:c2pa:test-urn',
-        manifests: {
-          'urn:c2pa:test-urn': {
-            label: 'urn:c2pa:test-urn',
-            title: 'test.jpg',
-          },
-        },
+  describe('assertRiskFlag', () => {
+    it('should not throw for valid risk flag', () => {
+      const validFlag: RiskFlag = {
+        flagId: 'test-flag',
+        severity: 'info',
+        category: 'identity',
+        scope: 'public',
       };
 
-      expect(() => assertC2PAManifestStore(validManifest)).not.toThrow();
+      expect(() => assertRiskFlag(validFlag)).not.toThrow();
     });
 
-    it('should throw for invalid manifest store', () => {
-      const invalidManifest = {
-        manifests: {}, // missing active_manifest
+    it('should throw for invalid risk flag', () => {
+      const invalidFlag = {
+        severity: 'warning', // missing required fields
       };
 
-      expect(() => assertC2PAManifestStore(invalidManifest)).toThrow();
+      expect(() => assertRiskFlag(invalidFlag)).toThrow();
     });
 
     it('should throw with descriptive error message', () => {
-      const invalidManifest = {
-        active_manifest: 123, // wrong type
-        manifests: {},
+      const invalidFlag = {
+        flagId: 123, // wrong type
+        severity: 'warning',
+        category: 'integrity',
+        scope: 'public',
       };
 
-      expect(() => assertC2PAManifestStore(invalidManifest)).toThrow(/Invalid C2PAManifestStore/);
+      expect(() => assertRiskFlag(invalidFlag)).toThrow(/Invalid RiskFlag/);
     });
   });
 
   describe('SchemaName type', () => {
     it('should allow accessing schema names', () => {
-      const schemaName: SchemaName = 'C2PAManifestStore';
+      const schemaName: SchemaName = 'RiskFlag';
       expect(SCHEMAS[schemaName]).toBeDefined();
     });
   });

@@ -42,7 +42,7 @@ describe('Metadata Assertion Encoding - TDD Unit Tests', () => {
       }
     });
 
-    it('Step 2: should handle context as array', () => {
+    it('Step 2: should handle context as array (converts to object)', () => {
       const input: ManifestBuilderInput = {
         metadataAssertion: {
           context: ['https://schema.org', 'https://example.org'],
@@ -63,12 +63,15 @@ describe('Metadata Assertion Encoding - TDD Unit Tests', () => {
       
       if (metadataAssertion?.data && typeof metadataAssertion.data === 'object') {
         const data = metadataAssertion.data as Record<string, unknown>;
-        expect(Array.isArray(data['@context'])).toBe(true);
-        expect((data['@context'] as unknown[]).length).toBe(2);
+        // @context should be converted to object format for c2pa-rs compatibility
+        expect(typeof data['@context']).toBe('object');
+        expect(Array.isArray(data['@context'])).toBe(false);
+        const context = data['@context'] as Record<string, string>;
+        expect(context.schema).toBe('https://schema.org');
       }
     });
 
-    it('Step 3: should handle context as string (converts to array)', () => {
+    it('Step 3: should handle context as string (converts to object)', () => {
       const input: ManifestBuilderInput = {
         metadataAssertion: {
           context: 'https://schema.org',
@@ -89,9 +92,11 @@ describe('Metadata Assertion Encoding - TDD Unit Tests', () => {
       
       if (metadataAssertion?.data && typeof metadataAssertion.data === 'object') {
         const data = metadataAssertion.data as Record<string, unknown>;
-        expect(Array.isArray(data['@context'])).toBe(true);
-        expect((data['@context'] as unknown[]).length).toBe(1);
-        expect((data['@context'] as unknown[])[0]).toBe('https://schema.org');
+        // @context should be converted to object format for c2pa-rs compatibility
+        expect(typeof data['@context']).toBe('object');
+        expect(Array.isArray(data['@context'])).toBe(false);
+        const context = data['@context'] as Record<string, string>;
+        expect(context.schema).toBe('https://schema.org');
       }
     });
 

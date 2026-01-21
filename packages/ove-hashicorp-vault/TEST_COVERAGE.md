@@ -1,4 +1,4 @@
-# Test Coverage for @ove/vault-config
+# Test Coverage for @ove/hashicorp-vault
 
 ## Overview
 
@@ -35,7 +35,7 @@ Comprehensive test suite for the Vault Configuration Manager package.
 ### Unit Tests (No Vault Required)
 
 ```bash
-cd packages/ove-vault-config
+cd packages/ove-hashicorp-vault
 pnpm test
 ```
 
@@ -53,7 +53,7 @@ cd tools/dev-cluster
 docker-compose up vault vault-init
 
 # Then run integration tests
-cd ../../packages/ove-vault-config
+cd ../../packages/ove-hashicorp-vault
 RUN_VAULT_TESTS=true pnpm test
 ```
 
@@ -100,7 +100,7 @@ RUN_VAULT_TESTS=true pnpm test
 
 ## Server Cloud Config Tests
 
-The `server-cloud/src/__tests__/config.test.ts` file tests the wrapper module that uses `@ove/vault-config`:
+The `server-cloud/src/__tests__/config.test.ts` file tests the wrapper module that uses `@ove/hashicorp-vault`:
 
 - ✅ Configuration initialization
 - ✅ Single value retrieval

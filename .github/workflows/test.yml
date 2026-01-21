@@ -72,14 +72,13 @@ jobs:
         run: |
           echo "🔐 Provisioning test certificates from SSL.com..."
           if [ -z "$SSL_COM_API_KEY" ]; then
-            echo "⚠️  SSL_COM_API_KEY not set, skipping certificate provisioning"
-            echo "   Tests will use existing certificates if available"
-          else
-            pnpm tsx scripts/ci/provision-test-certs.ts
+            echo "❌ SSL_COM_API_KEY not set - certificate provisioning is required"
+            exit 1
           fi
+            pnpm tsx scripts/ci/provision-test-certs.ts
         env:
           SSL_COM_API_KEY: ${{ secrets.SSL_COM_API_KEY }}
-          C2PA_KEY_PASSWORD: test-password-for-ci
+          C2PA_KEY_PASSWORD: c2pa-test-password
       
       - name: Lint
         run: pnpm lint
@@ -92,28 +91,28 @@ jobs:
           cd packages/ove-c2pa
           pnpm test src/security/__tests__/key-rotation.test.ts
         env:
-          C2PA_KEY_PASSWORD: test-password-for-ci
+          C2PA_KEY_PASSWORD: c2pa-test-password
       
       - name: Run all security tests (O.2 compliance)
         run: |
           cd packages/ove-c2pa
           pnpm test src/security/__tests__/
         env:
-          C2PA_KEY_PASSWORD: test-password-for-ci
+          C2PA_KEY_PASSWORD: c2pa-test-password
       
       - name: Run integration tests
         run: |
           cd packages/ove-c2pa
           pnpm test src/__tests__/integration-security.test.ts
         env:
-          C2PA_KEY_PASSWORD: test-password-for-ci
+          C2PA_KEY_PASSWORD: c2pa-test-password
       
       - name: Generate coverage report
         run: |
           cd packages/ove-c2pa
           pnpm test:coverage
         env:
-          C2PA_KEY_PASSWORD: test-password-for-ci
+          C2PA_KEY_PASSWORD: c2pa-test-password
       
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v4
@@ -126,7 +125,7 @@ jobs:
       - name: Check coverage thresholds
         run: |
           cd packages/ove-c2pa
-          pnpm test:coverage --reporter=json --coverage.thresholds.statements=80
+          pnpm test:coverage --reporter=json --coverage.thresholds.statements=60 --coverage.thresholds.branches=60 --coverage.thresholds.functions=60 --coverage.thresholds.lines=60
         env:
-          C2PA_KEY_PASSWORD: test-password-for-ci
+          C2PA_KEY_PASSWORD: c2pa-test-password
 

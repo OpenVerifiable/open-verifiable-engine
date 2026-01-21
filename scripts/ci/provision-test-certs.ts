@@ -10,7 +10,7 @@
  * 
  * Requires:
  *   - SSL_COM_API_KEY environment variable (from GitHub secrets)
- *   - C2PA_KEY_PASSWORD environment variable (optional, defaults to 'test-password-for-ci')
+ *   - C2PA_KEY_PASSWORD environment variable (optional, defaults to 'c2pa-test-password')
  */
 
 import { writeFile, mkdir } from 'node:fs/promises';
@@ -41,7 +41,7 @@ async function provisionCICertificates() {
     throw new Error('SSL_COM_API_KEY environment variable is required');
   }
 
-  const password = process.env.C2PA_KEY_PASSWORD || 'test-password-for-ci';
+  const password = process.env.C2PA_KEY_PASSWORD || 'c2pa-test-password';
 
   // Create certs directory if it doesn't exist
   await mkdir(TEST_CERTS_DIR, { recursive: true });

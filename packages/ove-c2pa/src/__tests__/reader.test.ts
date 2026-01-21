@@ -29,7 +29,10 @@ describe('C2paReader', () => {
 
   it('should handle files without manifest', async () => {
     const { Reader: C2paReader } = await import('@contentauth/c2pa-node');
-    vi.mocked(C2paReader.fromAsset).mockResolvedValue(null as unknown as Awaited<ReturnType<typeof C2paReader.fromAsset>>); // Cast for compatibility with mock
+    // Mock fromAsset to accept path (not buffer) - matches actual implementation
+    vi.mocked(C2paReader.fromAsset).mockImplementation(async (options: { path?: string; buffer?: Buffer; mimeType?: string }) => {
+      return null as unknown as Awaited<ReturnType<typeof C2paReader.fromAsset>>;
+    });
 
     const result = await reader.read(testBuffer, 'image/jpeg');
     expect(result.hasManifest).toBe(false);
@@ -51,14 +54,17 @@ describe('C2paReader', () => {
       }
     };
 
-    vi.mocked(C2paReader.fromAsset).mockResolvedValue({
+    // Mock fromAsset to accept path (not buffer) - matches actual implementation
+    vi.mocked(C2paReader.fromAsset).mockImplementation(async (options: { path?: string; buffer?: Buffer; mimeType?: string }) => {
+      return {
       json: () => ({ active_manifest: 'manifest-id' }),
       getActive: () => mockActiveManifest,
       remoteUrl: () => '',
       isEmbedded: () => true,
       resourceToAsset: async () => 0,
       activeLabel: () => 'manifest-id',
-    } as unknown as Awaited<ReturnType<typeof C2paReader.fromAsset>>);
+      } as unknown as Awaited<ReturnType<typeof C2paReader.fromAsset>>;
+    });
 
     const result = await reader.read(testBuffer, 'image/png');
     
@@ -75,14 +81,18 @@ describe('C2paReader', () => {
       signature_info: { issuer: 'Test' }
     };
 
-    vi.mocked(C2paReader.fromAsset).mockResolvedValue({
+    // Mock fromAsset to accept path (not buffer) - matches actual implementation
+    vi.mocked(C2paReader.fromAsset).mockImplementation(async (options: { path?: string; buffer?: Buffer; mimeType?: string }) => {
+      // Return a reader that has getActive() method
+      return {
       json: () => ({ active_manifest: 'id' }),
       getActive: () => mockActiveManifest,
       remoteUrl: () => '',
       isEmbedded: () => true,
       resourceToAsset: async () => 0,
       activeLabel: () => 'id',
-    } as unknown as Awaited<ReturnType<typeof C2paReader.fromAsset>>);
+      } as unknown as Awaited<ReturnType<typeof C2paReader.fromAsset>>;
+    });
 
     const result = await reader.read(testBuffer, 'image/jpeg');
     
@@ -92,7 +102,10 @@ describe('C2paReader', () => {
 
   it('should handle read errors gracefully', async () => {
     const { Reader: C2paReader } = await import('@contentauth/c2pa-node');
-    vi.mocked(C2paReader.fromAsset).mockRejectedValue(new Error('Read failed'));
+    // Mock fromAsset to accept path (not buffer) - matches actual implementation
+    vi.mocked(C2paReader.fromAsset).mockImplementation(async (options: { path?: string; buffer?: Buffer; mimeType?: string }) => {
+      throw new Error('Read failed');
+    });
 
     const result = await reader.read(testBuffer, 'image/jpeg');
     

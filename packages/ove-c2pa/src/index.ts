@@ -242,6 +242,40 @@ export class C2paReader {
 
         if (!activeManifest) {
           console.log('❌ C2PA: No active manifest found');
+          
+          // Log validation errors to help diagnose the issue
+          try {
+            const json = reader.json();
+            const manifests = (json as any)?.manifests || {};
+            const activeLabel = (json as any)?.active_manifest || (json as any)?.activeManifest;
+            const validationStatus = (json as any)?.validation_status || [];
+            
+            console.error('  Active manifest label:', activeLabel);
+            console.error('  Manifests keys:', Object.keys(manifests));
+            
+            if (validationStatus.length > 0) {
+              console.error('  Validation errors:', validationStatus.map((v: any) => `${v.code}: ${v.explanation || v.message || ''}`).join(', '));
+              console.error('  Full validation status:', JSON.stringify(validationStatus, null, 2));
+            }
+            
+            if (Object.keys(manifests).length === 0) {
+              console.error('  ⚠️  Manifest store is empty - signing may have failed silently');
+              console.error('  This suggests one of the assertions caused a decode failure');
+            } else {
+              // Try to see what assertions are in the first manifest
+              const manifestKeys = Object.keys(manifests);
+              if (manifestKeys.length > 0) {
+                const firstManifest = manifests[manifestKeys[0]];
+                if (firstManifest?.assertions) {
+                  const labels = (firstManifest.assertions as Array<any>)?.map((a: any) => a.label).filter(Boolean);
+                  console.error('  First manifest assertion labels (decoded):', labels.join(', '));
+                }
+              }
+            }
+          } catch (e: any) {
+            console.error('  Error accessing reader.json():', e?.message || e);
+          }
+          
           unlinkSync(tempFile);
           return { 
             hasManifest: false,
@@ -277,9 +311,11 @@ export class C2paReader {
             return null;
           }
 
-          const hashAssertion = manifest.assertions.find((a: Record<string, unknown>) => 
-            a.label === 'c2pa.hash.data'
-          ) as { data?: unknown; hash?: unknown } | undefined;
+          // Search for hash assertion - accept exact match or versioned forms (c2pa.hash.data.v2, etc.)
+          const hashAssertion = manifest.assertions.find((a: Record<string, unknown>) => {
+            const label = a.label as string;
+            return label === 'c2pa.hash.data' || label?.startsWith('c2pa.hash.data');
+          }) as { data?: unknown; hash?: unknown } | undefined;
 
           if (!hashAssertion) {
             return null;
@@ -300,7 +336,7 @@ export class C2paReader {
             if (hashData.hash) {
               const hash = hashToHex(hashData.hash);
               if (hash) return hash;
-            }
+          }
             
             // Path 2b: data.metadata.hash (from useC2paUpload pattern)
             if (hashData.metadata && typeof hashData.metadata === 'object') {

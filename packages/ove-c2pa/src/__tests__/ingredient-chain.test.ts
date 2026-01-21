@@ -17,13 +17,14 @@ import { existsSync } from 'fs';
 import { AssetProcessor } from '../processor.js';
 import { fileURLToPath } from 'url';
 import { dirname } from 'path';
+import { encryptKey, saveEncryptedKey } from '../security/key-storage.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
 // Test certificate paths
 const DEFAULT_CERT_PATH = resolve(__dirname, '../../tests/fixtures/certs/certificate.pem');
-const DEFAULT_KEY_PATH = resolve(__dirname, '../../tests/fixtures/certs/private_key.pk8.pem');
+const DEFAULT_ENCRYPTED_KEY_PATH = resolve(__dirname, '../../tests/fixtures/certs/private_key.encrypted.json');
 
 function checkC2patoolAvailable(): boolean {
   try {
@@ -90,7 +91,7 @@ describe('C2PA Ingredient Chain Validation', () => {
     tempDir = join(tmpdir(), `c2pa-ingredient-chain-test-${Date.now()}`);
     await mkdir(tempDir, { recursive: true });
 
-    hasTestCerts = existsSync(DEFAULT_CERT_PATH) && existsSync(DEFAULT_KEY_PATH);
+    hasTestCerts = existsSync(DEFAULT_CERT_PATH) && existsSync(DEFAULT_ENCRYPTED_KEY_PATH);
     
     // Detect algorithm from certificate
     if (hasTestCerts) {
@@ -144,9 +145,8 @@ describe('C2PA Ingredient Chain Validation', () => {
       },
       signerConfig: {
         certificatePath: DEFAULT_CERT_PATH,
-        privateKeyPath: DEFAULT_KEY_PATH,
+        encryptedKeyPath: DEFAULT_ENCRYPTED_KEY_PATH,
         algorithm: detectedAlgorithm,
-        allowPlaintextKeys: true,
       },
     });
     expect(resultB.signedAsset).toBeDefined();
@@ -173,9 +173,8 @@ describe('C2PA Ingredient Chain Validation', () => {
       },
       signerConfig: {
         certificatePath: DEFAULT_CERT_PATH,
-        privateKeyPath: DEFAULT_KEY_PATH,
+        encryptedKeyPath: DEFAULT_ENCRYPTED_KEY_PATH,
         algorithm: detectedAlgorithm,
-        allowPlaintextKeys: true,
       },
     });
     expect(resultC.signedAsset).toBeDefined();
@@ -202,9 +201,8 @@ describe('C2PA Ingredient Chain Validation', () => {
       },
       signerConfig: {
         certificatePath: DEFAULT_CERT_PATH,
-        privateKeyPath: DEFAULT_KEY_PATH,
+        encryptedKeyPath: DEFAULT_ENCRYPTED_KEY_PATH,
         algorithm: detectedAlgorithm,
-        allowPlaintextKeys: true,
       },
     });
     expect(resultD.signedAsset).toBeDefined();

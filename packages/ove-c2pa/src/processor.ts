@@ -15,6 +15,7 @@ import {
   buildMetadataAssertion,
   buildProofOfUploadAssertion,
   buildTrainingMiningAssertion,
+  buildCreativeWorkAssertion,
 } from './builder.js';
 import { C2paSigner, type SignerConfig } from './signer.js';
 
@@ -127,74 +128,62 @@ export class AssetProcessor {
     // This ensures we have the original data structure before any serialization
     const customAssertions: Array<{ label: string; data: unknown; kind: 'Json' | 'Cbor' }> = [];
     
+    // Add CreativeWork assertion if present
+    if (manifestOptions.creativeWork) {
+      const creativeWorkPayload = buildCreativeWorkAssertion(
+        manifestOptions.creativeWork,
+        manifestOptions.title || 'OpenVerifiable Manifest'
+      );
+      // c2pa-rs decodes stds.schema-org.CreativeWork as CBOR SchemaDotOrg struct
+      // Pass as object for CBOR encoding, not as JSON string
+      customAssertions.push({
+        label: 'stds.schema-org.CreativeWork',
+        data: creativeWorkPayload, // Pass as object for CBOR encoding
+        kind: 'Cbor', // c2pa-rs decodes CreativeWork as CBOR SchemaDotOrg struct
+      });
+    }
+    
     // Add identity assertion if present
+    // TEMPORARY: Identity assertions require proper hashlink references with correct hashes
+    // CAWG spec requires referenced_assertions to have correct hash values for each assertion
+    // Until we can compute these hashes correctly, skip identity assertions to avoid manifest decode failures
+    // TODO: Implement proper IdentityAssertionBuilder API with hashlink computation
+    // See: https://cawg.io/identity/1.2/ and CAWG_IDENTITY_INVESTIGATION.md
     if (manifestOptions.identityAssertion) {
-      const identityPayload = buildIdentityAssertion(manifestOptions.identityAssertion);
-      // Ensure it's an object (map), not an array
-      if (identityPayload && typeof identityPayload === 'object' && !Array.isArray(identityPayload)) {
-        // GUARDRAIL: Hard check that CBOR assertion is an object, not an array
-        if (Array.isArray(identityPayload) || identityPayload == null || typeof identityPayload !== 'object') {
-          throw new Error(
-            `CBOR assertion payload must be an object/map. Got: ${Array.isArray(identityPayload) ? 'array' : typeof identityPayload}. ` +
-            `Value: ${JSON.stringify(identityPayload).substring(0, 200)}`
-          );
-        }
-        customAssertions.push({
-          label: 'cawg.identity',
-          data: identityPayload,
-          kind: 'Cbor',
-        });
-      }
+      console.warn('⚠️  Identity assertions are temporarily disabled. They require proper hashlink references with correct assertion hashes.');
+      console.warn('    See CAWG_IDENTITY_INVESTIGATION.md for implementation details.');
+      // Skip identity assertion for now - it causes manifest decode failures
+      // when referenced_assertions don't have correct hashes
     }
     
     // Add metadata assertion if present
     if (manifestOptions.metadataAssertion) {
+      // buildMetadataAssertion() already returns a proper map (object)
       const metadataPayload = buildMetadataAssertion(manifestOptions.metadataAssertion);
-      // Ensure it's an object (map), not an array
-      if (metadataPayload && typeof metadataPayload === 'object' && !Array.isArray(metadataPayload)) {
-        // CRITICAL: Create a fresh plain object to avoid any prototype or serialization issues
-        // This ensures the object is a true map when passed through the Neon boundary
-        const plainMetadata: Record<string, unknown> = {};
-        for (const key in metadataPayload) {
-          if (Object.prototype.hasOwnProperty.call(metadataPayload, key)) {
-            plainMetadata[key] = metadataPayload[key];
-          }
-        }
-        
-        // Final validation: ensure we have multiple properties to guarantee map encoding
-        const keys = Object.keys(plainMetadata);
-        if (keys.length < 2) {
-          // Force at least 2 properties to ensure map encoding
-          if (!plainMetadata['@type']) {
-            plainMetadata['@type'] = 'CreativeWork';
-          }
-          if (!plainMetadata['@context']) {
-            plainMetadata['@context'] = ['https://schema.org'];
-          }
-        }
-        
-        // GUARDRAIL: Hard check that CBOR assertion is an object, not an array
-        // This will immediately catch if something upstream converted it to an array
-        if (Array.isArray(plainMetadata) || plainMetadata == null || typeof plainMetadata !== 'object') {
-          throw new Error(
-            `CBOR assertion payload must be an object/map. Got: ${Array.isArray(plainMetadata) ? 'array' : typeof plainMetadata}. ` +
-            `Value: ${JSON.stringify(plainMetadata).substring(0, 200)}`
-          );
-        }
-        
-        // Debug logging
-        if (process.env.DEBUG_METADATA) {
-          console.log('🔍 Processor: Metadata payload structure:', JSON.stringify(plainMetadata, null, 2));
-          console.log('🔍 Processor: Is array?', Array.isArray(plainMetadata));
-          console.log('🔍 Processor: Keys:', Object.keys(plainMetadata));
-        }
-        
-        customAssertions.push({
-          label: 'cawg.metadata',
-          data: plainMetadata,
-          kind: 'Cbor',
-        });
+      
+      // GUARDRAIL: Final check that it's an object, not an array
+      if (Array.isArray(metadataPayload) || metadataPayload == null || typeof metadataPayload !== 'object') {
+        throw new Error(
+          `CBOR assertion payload must be an object/map. Got: ${Array.isArray(metadataPayload) ? 'array' : typeof metadataPayload}. ` +
+          `Value: ${JSON.stringify(metadataPayload).substring(0, 200)}`
+        );
       }
+      
+      // CRITICAL: Ensure it's a completely plain object (no prototype chains, getters, etc.)
+      // This ensures proper CBOR encoding through the Neon boundary
+      // Use JSON round-trip to create a plain object
+      const plainPayload = JSON.parse(JSON.stringify(metadataPayload));
+      
+      // INVARIANT: Must be a plain object at root (will be checked again in signer.ts)
+      // CAWG Metadata Assertion: c2pa-rs expects CBOR-encoded Metadata struct
+      // Even though CAWG spec says JSON-LD, c2pa-rs decodes it as CBOR with Metadata struct
+      // The Metadata struct expects: { "@context": HashMap<String, String>, ...flattened fields }
+      // We pass as CBOR but ensure structure matches Metadata struct expectations
+      customAssertions.push({
+        label: 'cawg.metadata',
+        data: plainPayload, // Pass as object for CBOR encoding - c2pa-rs will decode as Metadata struct
+        kind: 'Cbor', // c2pa-rs decodes cawg.metadata as CBOR Metadata struct
+      });
     }
     
     // Add proof of upload assertion if present
@@ -230,6 +219,13 @@ export class AssetProcessor {
         vendor: manifestOptions.vendor,
         instanceId: manifestOptions.instanceId,
         assertions: customAssertions,
+        // Pass watermark/TrustMark options to signer
+        watermarkId: manifestOptions.watermarkId,
+        hasWatermark: manifestOptions.hasWatermark,
+        trustmarkVariant: manifestOptions.trustmarkVariant,
+        trustmarkSchema: manifestOptions.trustmarkSchema,
+        trustmarkInstance: manifestOptions.trustmarkInstance,
+        watermarkStrength: manifestOptions.watermarkStrength,
       }
     );
 

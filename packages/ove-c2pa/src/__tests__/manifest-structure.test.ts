@@ -20,7 +20,7 @@ const __dirname = dirname(__filename);
 
 // Test certificate paths
 const DEFAULT_CERT_PATH = resolve(__dirname, '../../tests/fixtures/certs/certificate.pem');
-const DEFAULT_KEY_PATH = resolve(__dirname, '../../tests/fixtures/certs/private_key.pk8.pem');
+const DEFAULT_ENCRYPTED_KEY_PATH = resolve(__dirname, '../../tests/fixtures/certs/private_key.encrypted.json');
 
 // Minimal 1x1 pixel JPEG
 const MINIMAL_JPEG = Buffer.from(
@@ -99,7 +99,7 @@ describe('C2PA Manifest Structure Validation', () => {
     tempDir = join(tmpdir(), `c2pa-manifest-test-${Date.now()}`);
     await mkdir(tempDir, { recursive: true });
 
-    hasTestCerts = existsSync(DEFAULT_CERT_PATH) && existsSync(DEFAULT_KEY_PATH);
+    hasTestCerts = existsSync(DEFAULT_CERT_PATH) && existsSync(DEFAULT_ENCRYPTED_KEY_PATH);
     
     // Detect algorithm from certificate
     if (hasTestCerts) {
@@ -153,9 +153,8 @@ describe('C2PA Manifest Structure Validation', () => {
       },
       signerConfig: {
         certificatePath: DEFAULT_CERT_PATH,
-        privateKeyPath: DEFAULT_KEY_PATH,
+        encryptedKeyPath: DEFAULT_ENCRYPTED_KEY_PATH,
         algorithm: detectedAlgorithm,
-        allowPlaintextKeys: true,
       },
     });
 
@@ -242,9 +241,8 @@ describe('C2PA Manifest Structure Validation', () => {
       },
       signerConfig: {
         certificatePath: DEFAULT_CERT_PATH,
-        privateKeyPath: DEFAULT_KEY_PATH,
+        encryptedKeyPath: DEFAULT_ENCRYPTED_KEY_PATH,
         algorithm: detectedAlgorithm,
-        allowPlaintextKeys: true,
       },
     });
 
