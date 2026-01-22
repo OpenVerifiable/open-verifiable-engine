@@ -1,0 +1,131 @@
+name: Tests
+
+on:
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  test:
+    name: Test Suite
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v2
+        with:
+          version: 10.23.0
+      
+      - name: Get pnpm store directory
+        id: pnpm-cache
+        shell: bash
+        run: |
+          echo "STORE_PATH=$(pnpm store path)" >> $GITHUB_OUTPUT
+      
+      - name: Setup pnpm cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ steps.pnpm-cache.outputs.STORE_PATH }}
+          key: ${{ runner.os }}-pnpm-store-${{ hashFiles('**/pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-pnpm-store-
+      
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      
+      - name: Build dependency first
+        run: |
+          # Explicitly build hashicorp-vault first to ensure dist files exist
+          # before c2pa tries to resolve the module during compilation
+          echo "Building @ove/hashicorp-vault..."
+          pnpm --filter @ove/hashicorp-vault build
+          
+          # Verify the build output exists (check from workspace root)
+          echo "Verifying build output..."
+          if [ ! -f "packages/ove-hashicorp-vault/dist/index.js" ]; then
+            echo "❌ hashicorp-vault build failed - dist/index.js not found"
+            echo "Current directory: $(pwd)"
+            echo "Checking for dist directory:"
+            ls -la packages/ove-hashicorp-vault/ || true
+            echo "Checking if dist exists:"
+            ls -la packages/ove-hashicorp-vault/dist/ || true
+            exit 1
+          fi
+          echo "✅ hashicorp-vault build successful"
+      
+      - name: Build all packages
+        run: pnpm build
+      
+      - name: Install OpenSSL (for certificate provisioning)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y openssl
+      
+      - name: Provision test certificates
+        run: |
+          echo "🔐 Provisioning test certificates from SSL.com..."
+          if [ -z "$SSL_COM_API_KEY" ]; then
+            echo "❌ SSL_COM_API_KEY not set - certificate provisioning is required"
+            exit 1
+          fi
+            pnpm tsx scripts/ci/provision-test-certs.ts
+        env:
+          SSL_COM_API_KEY: ${{ secrets.SSL_COM_API_KEY }}
+          C2PA_KEY_PASSWORD: c2pa-test-password
+      
+      - name: Lint
+        run: pnpm lint
+      
+      - name: Typecheck
+        run: pnpm typecheck
+      
+      - name: Run key rotation tests
+        run: |
+          cd packages/ove-c2pa
+          pnpm test src/security/__tests__/key-rotation.test.ts
+        env:
+          C2PA_KEY_PASSWORD: c2pa-test-password
+      
+      - name: Run all security tests (O.2 compliance)
+        run: |
+          cd packages/ove-c2pa
+          pnpm test src/security/__tests__/
+        env:
+          C2PA_KEY_PASSWORD: c2pa-test-password
+      
+      - name: Run integration tests
+        run: |
+          cd packages/ove-c2pa
+          pnpm test src/__tests__/integration-security.test.ts
+        env:
+          C2PA_KEY_PASSWORD: c2pa-test-password
+      
+      - name: Generate coverage report
+        run: |
+          cd packages/ove-c2pa
+          pnpm test:coverage
+        env:
+          C2PA_KEY_PASSWORD: c2pa-test-password
+      
+      - name: Upload coverage to Codecov
+        uses: codecov/codecov-action@v4
+        with:
+          files: ./packages/ove-c2pa/coverage/coverage-final.json
+          flags: security-tests
+          name: security-coverage
+          fail_ci_if_error: false
+      
+      - name: Check coverage thresholds
+        run: |
+          cd packages/ove-c2pa
+          pnpm test:coverage --reporter=json --coverage.thresholds.statements=60 --coverage.thresholds.branches=60 --coverage.thresholds.functions=60 --coverage.thresholds.lines=60
+        env:
+          C2PA_KEY_PASSWORD: c2pa-test-password
+

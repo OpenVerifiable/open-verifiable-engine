@@ -1,0 +1,317 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://openverifiable.org/schemas/conformance/c2pa-conformance-config.schema.json",
+  "title": "C2PA Conformance Configuration",
+  "description": "Machine-readable configuration for C2PA Generator Product conformance automation. References official C2PA schemas from https://github.com/c2pa-org/conformance-public",
+  "type": "object",
+  "required": ["product", "implementation", "security"],
+  "definitions": {
+    "c2paOIDs": {
+      "description": "Official C2PA OID namespace from MIB (1.3.6.1.4.1.62558)",
+      "type": "object",
+      "properties": {
+        "certificatePolicy": {
+          "const": "1.3.6.1.4.1.62558.1.1",
+          "description": "c2pa-certificate-policy"
+        },
+        "claimSigning": {
+          "const": "1.3.6.1.4.1.62558.2.1",
+          "description": "c2pa-kp-claimSigning"
+        },
+        "assuranceLevel1": {
+          "const": "1.3.6.1.4.1.62558.3.10",
+          "description": "c2pa-assuranceLevel-1"
+        },
+        "assuranceLevel2": {
+          "const": "1.3.6.1.4.1.62558.3.20",
+          "description": "c2pa-assuranceLevel-2"
+        },
+        "cplRecord": {
+          "const": "1.3.6.1.4.1.62558.4",
+          "description": "c2pa-cpl-record (UUID in UTF8String)"
+        }
+      }
+    }
+  },
+  "properties": {
+    "product": {
+      "type": "object",
+      "required": ["name", "organization", "distinguishedName"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Product name (user-facing)",
+          "minLength": 1,
+          "examples": ["Open Verifiable Engine", "OriginVault Content Manager"]
+        },
+        "version": {
+          "type": "string",
+          "description": "Product version (semver recommended)",
+          "default": "1.0.0",
+          "examples": ["1.0.0", "2.1.0-beta"]
+        },
+        "organization": {
+          "type": "string",
+          "description": "Legal organization name",
+          "minLength": 1,
+          "examples": ["Open Verifiable", "OriginVault Inc"]
+        },
+        "distinguishedName": {
+          "type": "object",
+          "description": "X.509 Distinguished Name fields for C2PA claim signing certificate. See C2PA Certificate Policy and claimSigningLeaf.al1.cert.schema.json",
+          "required": ["cn", "o", "c"],
+          "properties": {
+            "cn": {
+              "type": "string",
+              "description": "Common Name (OID 2.5.4.3) - product name and/or model",
+              "minLength": 1
+            },
+            "o": {
+              "type": "string",
+              "description": "Organization (OID 2.5.4.10) - legal name of applicant",
+              "minLength": 1
+            },
+            "ou": {
+              "type": "string",
+              "description": "Organizational Unit (OID 2.5.4.11) - optional",
+              "minLength": 1
+            },
+            "c": {
+              "type": "string",
+              "description": "Country (OID 2.5.4.6) - two-letter ISO 3166-1 alpha-2 code",
+              "pattern": "^[A-Z]{2}$",
+              "examples": ["US", "CA", "GB", "FR"]
+            }
+          },
+          "$comment": "These DN fields are validated by C2PA certificate schemas at https://github.com/c2pa-org/conformance-public/tree/main/docs/current/schemas/cert-profiles"
+        },
+        "description": {
+          "type": "string",
+          "description": "High-level product description for submission"
+        }
+      }
+    },
+    "implementation": {
+      "type": "object",
+      "required": ["class", "targetLevel", "capabilities"],
+      "properties": {
+        "class": {
+          "type": "string",
+          "enum": ["edge", "backend", "distributed"],
+          "description": "C2PA Implementation Class"
+        },
+        "targetLevel": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2,
+          "description": "Target Max Assurance Level"
+        },
+        "capabilities": {
+          "type": "object",
+          "required": ["generator"],
+          "properties": {
+            "generator": {
+              "type": "array",
+              "description": "MIME types supported for manifest generation",
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z]+/[a-z0-9+.-]+$"
+              },
+              "minItems": 1,
+              "examples": [
+                ["image/jpeg", "image/png", "video/mp4"]
+              ]
+            },
+            "validator": {
+              "type": "array",
+              "description": "MIME types supported for manifest validation",
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z]+/[a-z0-9+.-]+$"
+              },
+              "minItems": 1
+            }
+          }
+        }
+      }
+    },
+    "security": {
+      "type": "object",
+      "required": ["keyStorage", "certificates", "hosting"],
+      "properties": {
+        "keyStorage": {
+          "type": "object",
+          "required": ["method"],
+          "properties": {
+            "method": {
+              "type": "string",
+              "enum": ["vault-kv", "vault-transit", "file-encrypted", "aws-kms", "azure-kv", "gcp-kms"],
+              "description": "Key storage method (Level 1: vault-kv or file-encrypted)"
+            },
+            "encryption": {
+              "type": "string",
+              "enum": ["aes-256-gcm", "hardware-backed"],
+              "default": "aes-256-gcm"
+            },
+            "accessControl": {
+              "type": "string",
+              "enum": ["vault-policy", "iam-role", "rbac", "process-isolation"],
+              "default": "process-isolation"
+            },
+            "rotation": {
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "type": "boolean",
+                  "default": true
+                },
+                "warningDays": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "default": 30,
+                  "description": "Days before expiry to warn"
+                },
+                "automatic": {
+                  "type": "boolean",
+                  "default": false,
+                  "description": "Automatic rotation (Level 2 feature)"
+                }
+              }
+            }
+          }
+        },
+        "certificates": {
+          "type": "object",
+          "required": ["provider"],
+          "properties": {
+            "provider": {
+              "type": "string",
+              "enum": ["ssl.com", "digicert", "globalsign", "manual"],
+              "description": "Certificate Authority from C2PA Trust List"
+            },
+            "enrollmentMethod": {
+              "type": "string",
+              "enum": ["api", "acme", "manual"],
+              "default": "manual"
+            },
+            "apiConfig": {
+              "type": "object",
+              "properties": {
+                "endpoint": { "type": "string", "format": "uri" },
+                "profileId": { "type": "string" },
+                "productId": { "type": "string" }
+              }
+            }
+          }
+        },
+        "hosting": {
+          "type": "object",
+          "required": ["provider", "region"],
+          "properties": {
+            "provider": {
+              "type": "string",
+              "enum": ["ovhcloud", "aws", "gcp", "azure", "docker", "self-hosted"],
+              "description": "Hosting provider"
+            },
+            "region": {
+              "type": "string",
+              "description": "Cloud region or location",
+              "examples": ["GRA11", "us-east-1", "europe-west1"]
+            },
+            "deployment": {
+              "type": "string",
+              "enum": ["docker", "kubernetes", "vm", "serverless"],
+              "default": "docker"
+            },
+            "iam": {
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "type": "boolean",
+                  "default": true
+                },
+                "policies": {
+                  "type": "array",
+                  "items": { "type": "string" },
+                  "description": "IAM policy identifiers or paths"
+                }
+              }
+            },
+            "tls": {
+              "type": "object",
+              "properties": {
+                "version": {
+                  "type": "string",
+                  "enum": ["1.2", "1.3"],
+                  "default": "1.3"
+                },
+                "provider": {
+                  "type": "string",
+                  "enum": ["caddy", "nginx", "cloud-lb", "manual"],
+                  "default": "caddy"
+                }
+              }
+            }
+          }
+        },
+        "vulnerabilityManagement": {
+          "type": "object",
+          "properties": {
+            "scanFrequency": {
+              "type": "string",
+              "enum": ["daily", "weekly", "on-push", "on-pr"],
+              "default": "weekly"
+            },
+            "remediationSLA": {
+              "type": "object",
+              "properties": {
+                "critical": {
+                  "type": "integer",
+                  "default": 30,
+                  "description": "Days to remediate CRITICAL vulnerabilities"
+                },
+                "high": {
+                  "type": "integer",
+                  "default": 90,
+                  "description": "Days to remediate HIGH vulnerabilities"
+                },
+                "medium": {
+                  "type": "integer",
+                  "default": 180,
+                  "description": "Days to remediate MEDIUM vulnerabilities"
+                }
+              }
+            },
+            "tools": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": ["trivy", "osv-scanner", "grype", "snyk", "npm-audit"]
+              },
+              "default": ["trivy", "npm-audit"],
+              "description": "Security scanning tools to use"
+            }
+          }
+        }
+      }
+    },
+    "automation": {
+      "type": "object",
+      "description": "Optional automation configuration",
+      "properties": {
+        "documentGeneration": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable automatic document generation"
+        },
+        "evidenceCollection": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable automatic evidence collection"
+        }
+      }
+    }
+  },
+  "$comment": "Official C2PA References: Certificate schemas: https://github.com/c2pa-org/conformance-public/tree/main/docs/current/schemas/cert-profiles, OID registry (MIB): https://github.com/c2pa-org/conformance-public/blob/main/docs/current/schemas/mib/oid.txt, Trust List: https://github.com/c2pa-org/conformance-public/tree/main/trust-list, Conformance Program Docs: https://github.com/c2pa-org/conformance-public/tree/main/docs/current"
+}
+

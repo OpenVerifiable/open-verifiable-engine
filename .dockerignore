@@ -1,0 +1,49 @@
+# Development files
+node_modules
+.git
+.gitignore
+*.log
+npm-debug.log*
+
+# Environment files
+.env
+.env.local
+.env.*.local
+
+# IDE
+.vscode
+.idea
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Test files
+coverage
+*.test.ts
+__tests__
+test
+tests
+*.spec.ts
+
+# Documentation (except needed ones)
+*.md
+!README.md
+
+# Build artifacts
+dist
+build
+.turbo
+
+# Examples that are large (keep certificates and config)
+examples/*.jpg
+examples/*.png
+examples/*.pdf
+examples/*.webp
+!examples/certificate.pem
+!examples/private_key.pk8.pem
+!examples/private_key.encrypted.json
+!examples/c2pa-conformance.schema.json
+!examples/customer-conformance-config.json

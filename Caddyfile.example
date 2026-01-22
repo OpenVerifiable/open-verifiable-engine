@@ -1,0 +1,43 @@
+# Caddyfile for C2PA Server
+# Copy this to Caddyfile and update your domain
+# cp Caddyfile.example Caddyfile
+
+# Replace with your actual domain
+c2pa.yourdomain.com {
+    # Automatic HTTPS via Let's Encrypt
+    tls admin@yourdomain.com
+    
+    # Reverse proxy to C2PA server
+    reverse_proxy c2pa-server:3000
+    
+    # Logging
+    log {
+        output stdout
+        format console
+    }
+    
+    # CORS headers
+    header {
+        Access-Control-Allow-Origin *
+        Access-Control-Allow-Methods "GET, POST, OPTIONS"
+        Access-Control-Allow-Headers "Content-Type, Authorization"
+    }
+    
+    # Increase max body size for file uploads
+    request_body {
+        max_size 100MB
+    }
+}
+
+# HTTP health check endpoint
+:80/health {
+    respond "OK" 200
+}
+
+
+
+
+
+
+
+
