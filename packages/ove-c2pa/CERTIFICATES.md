@@ -49,7 +49,7 @@ curl --location 'https://api.c2patool.io/v1/certificate-requests' \
     "certificate_signing_request": "-----BEGIN CERTIFICATE REQUEST-----\nYOUR_CSR_CONTENT_HERE\n-----END CERTIFICATE REQUEST-----",
     "conforming_product_id": "YOUR_PRODUCT_UUID",
     "experimental": {
-      "CN": "OpenVerifiable",
+      "CN": "YourCompany",
       "O": "YourOrganization",
       "C": "US"
     }
