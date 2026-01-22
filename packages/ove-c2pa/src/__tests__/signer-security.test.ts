@@ -131,7 +131,8 @@ describe('C2paSigner security features', () => {
       const mockVault = {
         get: vi.fn()
           .mockResolvedValueOnce(testKeyPem)  // private key
-          .mockResolvedValueOnce(testCertPem), // certificate
+          .mockResolvedValueOnce(testCertPem) // certificate
+          .mockResolvedValueOnce(undefined),  // certificate chain (optional, returns undefined)
         set: vi.fn(),
         initialize: vi.fn(),
         isVaultAvailable: vi.fn(() => true)
@@ -145,7 +146,8 @@ describe('C2paSigner security features', () => {
       
       expect(signer).toBeDefined();
       expect(mockVault.get).toHaveBeenCalledWith('C2PA_PRIVATE_KEY_primary', undefined, true);
-      expect(mockVault.get).toHaveBeenCalledWith('C2PA_CERTIFICATE_primary');
+      expect(mockVault.get).toHaveBeenCalledWith('C2PA_CERTIFICATE_primary', undefined, true);
+      // Chain is optional, so it may or may not be called depending on implementation
     });
 
     it('should prefer Vault over file paths', async () => {
