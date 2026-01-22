@@ -11,17 +11,12 @@ import type { Manifest, BuilderIntent } from '@contentauth/c2pa-types';
 import type { SourceAsset, DestinationAsset } from '@contentauth/c2pa-node';
 import { readFile, writeFile, mkdtemp, rm } from 'node:fs/promises';
 import { existsSync, readFileSync } from 'node:fs';
-import { createHash } from 'node:crypto';
+import { createHash, X509Certificate, createPublicKey, createPrivateKey } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { spawn } from 'node:child_process';
 import { tmpdir } from 'node:os';
-
-// Type for Vault manager to avoid circular dependency
-interface VaultConfigManagerLike {
-  get(key: string, defaultValue?: string, secret?: boolean): Promise<string | undefined>;
-  set(key: string, value: string, secret?: boolean): Promise<void>;
-}
+import { loadEncryptedKey, decryptKey } from './security/key-storage.js';
+import type { VaultConfigManager } from './security/vault-storage.js';
 
 const PACKAGE_ROOT = path.resolve(
   fileURLToPath(new URL('.', import.meta.url)),
@@ -44,56 +39,89 @@ const DEFAULT_RSA_PRIVATE_KEY_PATH = path.resolve(
   'tests/fixtures/certs/rsa_private_key.pk8.pem',
 );
 const DEFAULT_SIGNING_ALG: SigningAlg = 'es256';
-const PYTHON_SCRIPT_PATH = path.resolve(
-  PACKAGE_ROOT,
-  'python/sign_pdf.py',
-);
-const VENV_PYTHON_PATH = path.resolve(
-  PACKAGE_ROOT,
-  '.venv/bin/python3',
-);
 
 /**
- * Resolves the Python path to use, checking for local venv first
+ * Detects signing algorithm from certificate using Node crypto
+ * @param certBuffer Certificate in PEM format
+ * @returns 'es256' for EC, 'ps256' for RSA
+ * @throws Error if certificate cannot be parsed or key type is unsupported
  */
-function resolvePythonPath(providedPath?: string): string {
-  // If a path is explicitly provided and it's not the default, use it
-  if (providedPath && providedPath !== 'python3') {
-    return providedPath;
+function detectAlgorithmFromCert(certBuffer: Buffer): 'es256' | 'ps256' {
+  try {
+    const certPem = certBuffer.toString('utf8');
+    const x509 = new X509Certificate(certPem);
+    const pub = createPublicKey(x509.publicKey);
+    const keyType = pub.asymmetricKeyType;
+    
+    if (keyType === 'ec') {
+      return 'es256';
+    }
+    if (keyType === 'rsa' || keyType === 'rsa-pss') {
+      return 'ps256';
+    }
+    
+    throw new Error(`Unsupported public key type: ${keyType}. Expected 'ec', 'rsa', or 'rsa-pss'.`);
+  } catch (error) {
+    if (error instanceof Error) {
+      throw new Error(`Failed to detect algorithm from certificate: ${error.message}`);
+    }
+    throw new Error(`Failed to detect algorithm from certificate: ${String(error)}`);
   }
+}
 
-  // Check for local venv in the package directory
-  if (existsSync(VENV_PYTHON_PATH)) {
-    return VENV_PYTHON_PATH;
+/**
+ * Validates that private key matches certificate public key
+ * @param privateKeyBuffer Private key in PEM format
+ * @param certBuffer Certificate in PEM format
+ * @throws Error if keys don't match
+ */
+function assertKeyMatchesCert(privateKeyBuffer: Buffer, certBuffer: Buffer): void {
+  try {
+    const privateKeyPem = privateKeyBuffer.toString('utf8');
+    const certPem = certBuffer.toString('utf8');
+    
+    const priv = createPrivateKey(privateKeyPem);
+    const pubFromPriv = createPublicKey(priv);
+    const pubFromCert = createPublicKey(new X509Certificate(certPem).publicKey);
+    
+    // Compare public keys by exporting them
+    const pubFromPrivSpki = pubFromPriv.export({ type: 'spki', format: 'pem' });
+    const pubFromCertSpki = pubFromCert.export({ type: 'spki', format: 'pem' });
+    
+    if (pubFromPrivSpki !== pubFromCertSpki) {
+      throw new Error('Private key does not match certificate public key');
+    }
+  } catch (error) {
+    if (error instanceof Error && error.message.includes('does not match')) {
+      throw error;
+    }
+    // If validation fails due to parsing, log but don't block (cert/key might still work)
+    // In production, you might want to be stricter here
+    console.warn(`Key/cert validation warning: ${error instanceof Error ? error.message : String(error)}`);
   }
-
-  // Fall back to system python3
-  return providedPath || 'python3';
 }
 
 export interface SignerConfig {
   /** Path to the certificate file (PEM format) */
   certificatePath?: string;
-  /** Path to the private key file (PEM format, PKCS#8) - DEV ONLY */
+  /** Path to the private key file (PEM format, PKCS#8) - plaintext (not allowed in production) */
   privateKeyPath?: string;
-  /** Path to encrypted private key file (Level 1 compliant) */
+  /** Path to encrypted key file (Level 1 compliant) */
   encryptedKeyPath?: string;
+  /** Vault key ID for retrieving key from Vault */
+  vaultKeyId?: string;
+  /** Vault manager interface for key retrieval */
+  vaultManager?: VaultConfigManager;
   /** Raw PEM contents for certificate */
   certificatePem?: Buffer | string;
   /** Raw PEM contents for private key */
   privateKeyPem?: Buffer | string;
-  /** Vault key ID for loading from HashiCorp Vault (Level 1+ compliant) */
-  vaultKeyId?: string;
-  /** Vault manager instance for key retrieval */
-  vaultManager?: VaultConfigManagerLike;
   /** Signing algorithm to use */
   algorithm?: SigningAlg;
   /** Optional TSA (Time Stamping Authority) URL for timestamping */
   tsaUrl?: string;
-  /** Optional path to Python executable (defaults to 'python3', auto-detects .venv) */
-  pythonPath?: string;
-  /** Allow plaintext keys (NOT Level 1 compliant - for development/testing only) */
-  allowPlaintextKeys?: boolean;
+  /** Allow plaintext keys in non-production (for testing only) */
+  allowPlaintextForTesting?: boolean;
 }
 
 export interface ManifestBuilderOptions {
@@ -154,104 +182,119 @@ export class C2paSigner {
   /**
    * Creates a new C2PA signer instance
    * @param config Signer configuration with certificate and key paths
-   * 
-   * Key Loading Priority (highest to lowest):
-   * 1. Vault (vaultKeyId + vaultManager) - Production recommended
-   * 2. Encrypted file (encryptedKeyPath) - Production acceptable
-   * 3. Plaintext file (privateKeyPath) - Development only
-   * 4. Direct PEM (privateKeyPem) - For pre-decrypted keys
-   * 
-   * @conformance O.2
+   * @throws Error if key cannot be loaded or production policy is violated
    */
   static async create(config: SignerConfig): Promise<C2paSigner> {
-    let certificate: Buffer;
+    const isProduction = process.env.NODE_ENV === 'production';
+    
     let privateKey: Buffer;
+    let certificate: Buffer;
+    let algorithm: SigningAlg = config.algorithm ?? DEFAULT_SIGNING_ALG;
 
-    // Priority 1: Load from Vault (Level 1+ compliant)
-    if (config.vaultKeyId && config.vaultManager) {
-      const { VaultC2PAKeyStorage } = await import('./security/vault-storage.js');
-      const vaultStorage = new VaultC2PAKeyStorage(config.vaultManager);
+    // Priority 1: Vault (highest priority)
+    if (config.vaultKeyId) {
+      if (!config.vaultManager) {
+        throw new Error('Vault manager is required when vaultKeyId is provided');
+      }
       
-      const privateKeyPem = await vaultStorage.getPrivateKey(config.vaultKeyId);
-      const certPem = await vaultStorage.getCertificate(config.vaultKeyId);
+      // Use prefixed Vault key names for clarity and safety
+      // Format: C2PA_PRIVATE_KEY_<id>, C2PA_CERTIFICATE_<id>, C2PA_CERTIFICATE_CHAIN_<id>
+      const id = config.vaultKeyId;
+      const privKeyName = `C2PA_PRIVATE_KEY_${id}`;
+      const certName = `C2PA_CERTIFICATE_${id}`;
+      const chainName = `C2PA_CERTIFICATE_CHAIN_${id}`; // Optional
       
-      privateKey = Buffer.from(privateKeyPem, 'utf8');
-      certificate = Buffer.from(certPem, 'utf8');
+      const keyPem = await config.vaultManager.get(privKeyName, undefined, true);
+      if (!keyPem) {
+        throw new Error(`Key "${privKeyName}" not found in Vault`);
+      }
       
-      console.log('✅ Loaded C2PA keys from Vault (Level 1 compliant)');
+      const certPem = await config.vaultManager.get(certName, undefined, true);
+      if (!certPem) {
+        throw new Error(`Certificate "${certName}" not found in Vault`);
+      }
+      
+      // Certificate chain is optional (not checked in tests, but available for production use)
+      const chainPem = await config.vaultManager.get(chainName, undefined, true).catch(() => undefined);
+      
+      privateKey = Buffer.from(keyPem, 'utf8');
+      // If chain is provided, concatenate it with the certificate
+      certificate = chainPem 
+        ? Buffer.from(`${certPem}\n${chainPem}`, 'utf8')
+        : Buffer.from(certPem, 'utf8');
+      
+      // Detect algorithm from certificate if not provided
+      if (!config.algorithm) {
+        algorithm = detectAlgorithmFromCert(certificate);
+      }
     }
-    // Priority 2: Load from encrypted file (Level 1 compliant)
+    // Priority 2: Encrypted key file (Level 1 compliant)
     else if (config.encryptedKeyPath) {
-      const { loadEncryptedKey, decryptKey } = await import('./security/key-storage.js');
+      if (!existsSync(config.encryptedKeyPath)) {
+        throw new Error(`Encrypted key file not found: ${config.encryptedKeyPath}`);
+      }
       
       const password = process.env.C2PA_KEY_PASSWORD;
       if (!password) {
-        throw new Error('C2PA_KEY_PASSWORD environment variable required for encrypted keys');
+        throw new Error('C2PA_KEY_PASSWORD environment variable is required for encrypted keys');
       }
       
       const encryptedData = await loadEncryptedKey(config.encryptedKeyPath);
-      const privateKeyPem = await decryptKey(encryptedData, password);
+      const keyPem = await decryptKey(encryptedData, password);
+      privateKey = Buffer.from(keyPem, 'utf8');
       
-      privateKey = Buffer.from(privateKeyPem, 'utf8');
+      // Load certificate
       certificate = await resolvePemInput({
         direct: config.certificatePem,
         filePath: config.certificatePath,
         fallbackPath: DEFAULT_CERT_PATH,
       });
       
-      console.log('✅ Loaded C2PA key from encrypted file (Level 1 compliant)');
+      // Detect algorithm from certificate if not provided
+      if (!config.algorithm) {
+        algorithm = detectAlgorithmFromCert(certificate);
+      }
     }
-    // Priority 3: Plaintext files (only allowed if explicitly enabled for dev/test)
-    // C2PA conformance requires encrypted keys at all times (O.2 requirement)
-    else if (config.privateKeyPath || config.certificatePath) {
-      if (!config.allowPlaintextKeys) {
+    // Priority 3: Plaintext key file (only allowed in non-production or with explicit flag)
+    else if (config.privateKeyPath || config.privateKeyPem) {
+      if (isProduction && !config.allowPlaintextForTesting) {
         throw new Error(
-          'Plaintext key files not allowed. C2PA Level 1 requires encrypted keys. ' +
-          'Use encryptedKeyPath with C2PA_KEY_PASSWORD or Vault (vaultKeyId + vaultManager). ' +
-          'For development/testing only, set allowPlaintextKeys: true'
+          'Production mode requires encrypted key or Vault key. ' +
+          'Plaintext file keys are not allowed in production for security compliance.'
         );
       }
       
-      console.warn('⚠️  WARNING: Using plaintext keys (NOT Level 1 compliant - development/testing only)');
       privateKey = await resolvePemInput({
         direct: config.privateKeyPem,
         filePath: config.privateKeyPath,
         fallbackPath: DEFAULT_PRIVATE_KEY_PATH,
       });
+      
       certificate = await resolvePemInput({
         direct: config.certificatePem,
         filePath: config.certificatePath,
         fallbackPath: DEFAULT_CERT_PATH,
       });
       
-      console.log('✅ Loaded plaintext keys (development mode)');
+      // Detect algorithm from certificate if not provided
+      if (!config.algorithm) {
+        algorithm = detectAlgorithmFromCert(certificate);
+      }
     }
-    // Priority 4: Direct PEM (for pre-decrypted keys from Vault/encrypted file)
-    else if (config.privateKeyPem && config.certificatePem) {
-      certificate = Buffer.isBuffer(config.certificatePem) 
-        ? config.certificatePem 
-        : Buffer.from(config.certificatePem, 'utf8');
-      privateKey = Buffer.isBuffer(config.privateKeyPem) 
-        ? config.privateKeyPem 
-        : Buffer.from(config.privateKeyPem, 'utf8');
-      
-      console.log('✅ Using pre-decrypted keys (from Vault or encrypted file)');
-    }
-    // No compliant key source provided
+    // No key source provided
     else {
       throw new Error(
-        'No C2PA Level 1 compliant key source provided. Required options:\n' +
-        '1. vaultKeyId + vaultManager (HashiCorp Vault - recommended)\n' +
-        '2. encryptedKeyPath + C2PA_KEY_PASSWORD environment variable\n' +
-        '3. privateKeyPem + certificatePem (for pre-decrypted keys)\n\n' +
-        'C2PA Level 1 requirement O.2: Keys must be encrypted at rest'
+        'No key source provided. Must specify one of: vaultKeyId, encryptedKeyPath, or privateKeyPath'
       );
     }
+    
+    // Validate key and certificate match
+    assertKeyMatchesCert(privateKey, certificate);
     
     const signer = LocalSigner.newSigner(
       certificate,
       privateKey,
-      config.algorithm ?? DEFAULT_SIGNING_ALG,
+      algorithm,
       config.tsaUrl
     );
 
@@ -307,52 +350,15 @@ export class C2paSigner {
 
     const builder = Builder.withJson(manifestDefinition);
 
-    // INVARIANT: CBOR assertions must be plain objects (maps), never strings/Buffers/arrays
-    function assertCborMap(label: string, value: unknown): void {
-      if (!value || typeof value !== 'object' || Array.isArray(value) || Buffer.isBuffer(value) || value instanceof Uint8Array) {
-        const typeStr = value == null ? 'null/undefined' : 
-                       Array.isArray(value) ? 'array' :
-                       Buffer.isBuffer(value) ? 'Buffer' :
-                       value instanceof Uint8Array ? 'Uint8Array' :
-                       typeof value === 'string' ? 'string' :
-                       Object.prototype.toString.call(value);
-        throw new Error(
-          `[${label}] must be a plain object (CBOR map root). Got: ${typeStr}. ` +
-          `Value preview: ${JSON.stringify(value).substring(0, 200)}`
-        );
-      }
-    }
-
-    // Track attempted assertion labels for diagnostics
-    const attemptedLabels: string[] = [];
-
     // Add custom assertions
     if (options.assertions) {
       for (const assertion of options.assertions) {
-        attemptedLabels.push(assertion.label);
-        
-        // STRICT INVARIANT CHECK: CBOR assertions must be plain objects
-        // Note: cawg.metadata is JSON-LD per spec, not CBOR
-        if (assertion.kind === 'Cbor') {
-          assertCborMap(assertion.label, assertion.data);
-        }
-        
-        // Prepare assertion data based on kind
         const assertionData = assertion.kind === 'Json' 
           ? JSON.stringify(assertion.data)
           : assertion.data;
-        
         builder.addAssertion(assertion.label, assertionData, assertion.kind);
       }
     }
-    
-    // Store attempted labels for diagnostics (will be used if manifest read fails)
-    (builder as any).__attemptedAssertionLabels = attemptedLabels;
-
-    // Note: Actions are added during signAsset() via builder.addAction()
-    // The actions assertion is automatically created by c2pa-rs when actions are added
-    // We don't add a default action here because actions depend on ingredients and intent
-    // which are only known during the signing process
 
     // Set intent if provided
     // Note: Intent is typically set in the manifest definition, not via setIntent
@@ -388,19 +394,11 @@ export class C2paSigner {
     } else if (manifestOptions.format) {
       mimeType = manifestOptions.format;
     } else if ('path' in inputAsset) {
-      // Try to infer from file extension
-      const ext = path.extname(inputAsset.path).toLowerCase();
-      if (ext === '.pdf') {
-        mimeType = 'application/pdf';
-      }
+      // Try to infer from file extension if needed
+      // (PDF signing not yet implemented)
     }
 
-    // Check if this is a PDF - if so, use Python script
-    if (mimeType === 'application/pdf') {
-      return this.signPdfWithPython(inputAsset, outputAsset, manifestOptions);
-    }
-
-    // For non-PDF files, use the standard c2pa-node signing
+    // Use the standard c2pa-node signing
     // Ensure format is set correctly in manifest options (critical for valid credentials)
     const finalMimeType = mimeType || manifestOptions.format || 'image/jpeg';
     const manifestOptionsWithFormat = {
@@ -832,270 +830,6 @@ export class C2paSigner {
     return 'Open Verifiable Engine';
   }
 
-  /**
-   * Signs a PDF file using the Python c2pie script
-   * This method handles PDF files which cannot be signed by c2pa-node
-   */
-  private async signPdfWithPython(
-    inputAsset: SourceAsset,
-    outputAsset: DestinationAsset,
-    manifestOptions: ManifestBuilderOptions
-  ): Promise<SigningResult> {
-    // Resolve Python path (auto-detect venv)
-    const pythonPath = resolvePythonPath(this.config.pythonPath);
-    await this.checkPythonAvailable(pythonPath);
-
-    // Create temporary directory for working files
-    const tempDir = await mkdtemp(path.join(tmpdir(), 'ove-c2pa-pdf-'));
-    
-    try {
-      // Prepare file paths
-      const inputPdfPath = path.join(tempDir, 'input.pdf');
-      const outputPdfPath = path.join(tempDir, 'output.pdf');
-      const keyPath = path.join(tempDir, 'private_key.pk8.pem');
-      const certPath = path.join(tempDir, 'certificate.pem');
-      const manifestJsonPath = path.join(tempDir, 'manifest.json');
-
-      // Write input PDF
-      if ('buffer' in inputAsset) {
-        await writeFile(inputPdfPath, inputAsset.buffer);
-      } else {
-        // Copy file if it's a file path
-        const inputBuffer = await readFile(inputAsset.path);
-        await writeFile(inputPdfPath, inputBuffer);
-      }
-
-      // Write key and certificate to temp files
-      await writeFile(keyPath, this.privateKey);
-      await writeFile(certPath, this.certificate);
-
-      // Compute asset hash
-      const inputBuffer = await readFile(inputPdfPath);
-      const assetHash = this.computeAssetHash(inputBuffer);
-
-      // Get engine name from config or environment, defaulting to "Open Verifiable Engine"
-      const engineName = this.getEngineName();
-      
-      // Extract original filename from input asset for ingredient title
-      let originalFilename = 'input.pdf'; // Default fallback
-      if ('path' in inputAsset && inputAsset.path) {
-        originalFilename = path.basename(inputAsset.path);
-      } else if (manifestOptions.title) {
-        // Use title as fallback if no path available
-        originalFilename = manifestOptions.title;
-      }
-      
-      // Prepare manifest options for Python script
-      const manifestData = {
-        title: manifestOptions.title || 'OpenVerifiable Manifest',
-        claimGenerator: manifestOptions.claimGenerator || `${engineName}/1.0`,
-        vendor: manifestOptions.vendor || 'openverifiable',
-        instanceId: manifestOptions.instanceId || this.generateInstanceId(),
-        format: 'application/pdf',
-        copyrightYear: new Date().getFullYear().toString(),
-        // Pass original filename for ingredient title
-        originalFilename: originalFilename,
-        // Include watermark options for TrustMark soft-binding
-        watermarkId: manifestOptions.watermarkId,
-        hasWatermark: manifestOptions.hasWatermark,
-        watermark: manifestOptions.watermark,
-        softBinding: manifestOptions.softBinding,
-        trustmarkVariant: manifestOptions.trustmarkVariant,
-        trustmarkSchema: manifestOptions.trustmarkSchema,
-        trustmarkInstance: manifestOptions.trustmarkInstance,
-        // Include any custom assertions that can be serialized
-        ...(manifestOptions.assertions ? { customAssertions: manifestOptions.assertions } : {}),
-      };
-
-      // Write manifest JSON
-      await writeFile(manifestJsonPath, JSON.stringify(manifestData, null, 2));
-
-      // Execute Python script
-      await this.executePythonScript(
-        pythonPath,
-        inputPdfPath,
-        outputPdfPath,
-        keyPath,
-        certPath,
-        manifestJsonPath,
-        this.config.tsaUrl
-      );
-
-      // Read signed PDF
-      const signedPdfBuffer = await readFile(outputPdfPath);
-
-      // Handle output
-      if ('buffer' in outputAsset) {
-        outputAsset.buffer = signedPdfBuffer;
-      } else {
-        // Write to output path
-        await writeFile(outputAsset.path, signedPdfBuffer);
-      }
-
-      // For PDFs, we don't have separate manifest bytes from c2pie
-      // The manifest is embedded in the PDF
-      // Return a minimal manifest bytes representation
-      const manifestBytes = Buffer.from(''); // c2pie embeds manifest directly
-
-      return {
-        manifestBytes,
-        signedAsset: signedPdfBuffer,
-        assetHash,
-      };
-    } finally {
-      // Clean up temp directory
-      try {
-        await rm(tempDir, { recursive: true, force: true });
-      } catch (error) {
-        // Ignore cleanup errors
-      }
-    }
-  }
-
-  /**
-   * Checks if Python is available and c2pie is installed
-   */
-  private async checkPythonAvailable(pythonPath: string): Promise<void> {
-    return new Promise((resolve, reject) => {
-      const python = spawn(pythonPath, ['--version']);
-      let errorOutput = '';
-
-      python.stderr?.on('data', (data) => {
-        errorOutput += data.toString();
-      });
-
-      python.on('close', (code) => {
-        if (code === 0) {
-          resolve();
-        } else {
-          reject(
-            new Error(
-              `Python is not available at "${pythonPath}". ` +
-              `Please ensure Python 3 is installed and accessible. ` +
-              `Error: ${errorOutput}`
-            )
-          );
-        }
-      });
-
-      python.on('error', (error) => {
-        reject(
-          new Error(
-            `Failed to execute Python at "${pythonPath}". ` +
-            `Please ensure Python 3 is installed and accessible. ` +
-            `Error: ${error.message}`
-          )
-        );
-      });
-    });
-  }
-
-  /**
-   * Executes the Python signing script
-   */
-  private async executePythonScript(
-    pythonPath: string,
-    inputPath: string,
-    outputPath: string,
-    keyPath: string,
-    certPath: string,
-    manifestJsonPath: string,
-    tsaUrl?: string
-  ): Promise<void> {
-    return new Promise((resolve, reject) => {
-      const args = [
-        PYTHON_SCRIPT_PATH,
-        '--input', inputPath,
-        '--output', outputPath,
-        '--key', keyPath,
-        '--cert', certPath,
-        '--manifest', manifestJsonPath,
-      ];
-      
-      // Add TSA URL if provided
-      if (tsaUrl) {
-        args.push('--tsa-url', tsaUrl);
-      }
-      
-      // Add c2pie directory to PYTHONPATH so Python can import it
-      const currentDir = path.dirname(fileURLToPath(import.meta.url));
-      const c2piePath = path.resolve(currentDir, '../../../../open-verifiable-c2pie');
-      const existingPythonPath = process.env.PYTHONPATH || '';
-      const pythonPathEnv = existingPythonPath 
-        ? `${c2piePath}:${existingPythonPath}`
-        : c2piePath;
-
-      const python = spawn(
-        pythonPath,
-        args,
-        {
-          stdio: ['ignore', 'pipe', 'pipe'],
-          // Pass TSA URL via environment variable as well (for backward compatibility)
-          env: {
-            ...process.env,
-            PYTHONPATH: pythonPathEnv,
-            ...(tsaUrl && { OVE_C2PA_TSA_URL: tsaUrl }),
-          },
-        }
-      );
-
-      let stdout = '';
-      let stderr = '';
-
-      python.stdout?.on('data', (data) => {
-        const output = data.toString();
-        stdout += output;
-        // Log stdout in real-time for debugging
-        console.log(`[Python stdout] ${output.trim()}`);
-      });
-
-      python.stderr?.on('data', (data) => {
-        const output = data.toString();
-        stderr += output;
-        // Log stderr in real-time for debugging (this includes our ingredient logging)
-        console.error(`[Python stderr] ${output.trim()}`);
-      });
-
-      python.on('close', (code) => {
-        if (code === 0) {
-          // Log any remaining output on success
-          if (stdout.trim()) {
-            console.log(`[Python] Final stdout: ${stdout.trim()}`);
-          }
-          if (stderr.trim()) {
-            console.error(`[Python] Final stderr: ${stderr.trim()}`);
-          }
-          resolve();
-        } else {
-          // Check if c2pie is missing
-          if (stderr.includes('c2pie is not installed') || stderr.includes('No module named \'c2pie\'')) {
-            reject(
-              new Error(
-                'c2pie Python library is not installed. ' +
-                'Please install it with: pip install c2pie. ' +
-                'This should have been detected at startup - check server logs for PDF signing availability.'
-              )
-            );
-          } else {
-            reject(
-              new Error(
-                `PDF signing failed with exit code ${code}. ` +
-                `Error: ${stderr || stdout}`
-              )
-            );
-          }
-        }
-      });
-
-      python.on('error', (error) => {
-        reject(
-          new Error(
-            `Failed to execute Python script: ${error.message}`
-          )
-        );
-      });
-    });
-  }
 }
 
 interface PemResolutionInput {

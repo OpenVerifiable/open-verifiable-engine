@@ -5,6 +5,7 @@
 
 import { describe, it } from 'vitest';
 import { readFile, writeFile } from 'fs/promises';
+import { existsSync } from 'fs';
 import { resolve, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { execSync } from 'child_process';
@@ -105,8 +106,28 @@ describe('Re-sign TAY06399.jpg with watermark', () => {
       return;
     }
 
-    // Load original image
-    const originalImagePath = resolve(__dirname, '../../tests/TAY06399.jpg');
+    // Load original image - try multiple possible locations
+    const possiblePaths = [
+      resolve(__dirname, '../../tests/TAY06399.jpg'),
+      resolve(__dirname, '../../../examples/TAY06399.jpg'),
+    ];
+    
+    let originalImagePath: string | null = null;
+    for (const testPath of possiblePaths) {
+      try {
+        await readFile(testPath);
+        originalImagePath = testPath;
+        break;
+      } catch {
+        // Try next path
+      }
+    }
+    
+    if (!originalImagePath) {
+      console.warn(`⚠️  Skipping test - TAY06399.jpg not found in any of: ${possiblePaths.join(', ')}`);
+      return;
+    }
+    
     let originalImageBuffer: Buffer;
     try {
       originalImageBuffer = await readFile(originalImagePath);
