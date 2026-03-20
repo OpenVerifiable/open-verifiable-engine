@@ -18,7 +18,10 @@
     "typecheck": "turbo run typecheck",
     "prepare": "husky",
     "start": "tsx server.ts",
-    "ove": "tsx packages/ove-cli/bin/ove.ts"
+    "ove": "tsx packages/ove-cli/bin/ove.ts",
+    "dev:plugin": "pnpm --filter @open-verifiable/wordpress-plugin dev",
+    "build:plugin": "pnpm --filter @open-verifiable/wordpress-plugin build",
+    "dev:engine": "tsx server.ts"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.1",

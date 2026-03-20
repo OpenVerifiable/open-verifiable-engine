@@ -11,7 +11,7 @@
     }
   },
   "scripts": {
-    "build": "rm -f tsconfig.tsbuildinfo && tsc",
+    "build": "node -e \"const fs=require('fs'); try { fs.rmSync('tsconfig.tsbuildinfo', { force: true }); } catch (error) {}\" && tsc",
     "test": "vitest run",
     "test:watch": "vitest watch",
     "test:coverage": "vitest run && vitest run --coverage",

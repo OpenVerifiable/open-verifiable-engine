@@ -1,0 +1,25 @@
+{
+  "name": "@open-verifiable/wordpress-plugin",
+  "version": "0.1.0",
+  "private": true,
+  "description": "OriginVault WordPress plugin for Newspack — Content provenance and trust evaluation",
+  "scripts": {
+    "dev": "wp-scripts start",
+    "build": "wp-scripts build",
+    "format": "wp-scripts format"
+  },
+  "dependencies": {
+    "@wordpress/blocks": "^12.0.0",
+    "@wordpress/components": "^25.0.0",
+    "@wordpress/data": "^9.0.0",
+    "@wordpress/editor": "^13.0.0",
+    "@wordpress/element": "^5.0.0",
+    "@wordpress/hooks": "^3.0.0",
+    "@wordpress/i18n": "^4.0.0",
+    "@wordpress/api-fetch": "^6.0.0"
+  },
+  "devDependencies": {
+    "@wordpress/scripts": "^26.0.0"
+  },
+  "keywords": ["wordpress", "plugin", "gutenberg", "trust", "evaluation", "c2pa"]
+}

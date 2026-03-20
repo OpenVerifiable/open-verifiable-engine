@@ -1,95 +1,80 @@
-# Docker Compose for C2PA Minimal Server
-# Production deployment with optional Vault and Caddy
-
-# Docker Compose version is now implicit (no longer needed)
-# 
-# Usage:
-#   Development (plaintext keys): docker compose up -d
-#   With encrypted keys: C2PA_KEY_PASSWORD='password' docker compose up -d
-#   With Vault: VAULT_TOKEN='token' docker compose up -d
-#   Custom port: PORT=3010 docker compose up -d
+version: '3.8'
 
 services:
-  # C2PA API Server
-  c2pa-server:
+  # OriginVault Engine (Coordinator)
+  engine:
     build: .
-    container_name: ove-c2pa-server
+    container_name: ove-engine
     restart: unless-stopped
     environment:
       - NODE_ENV=${NODE_ENV:-development}
       - PORT=${PORT:-3000}
       - HOST=0.0.0.0
-      # Key storage (auto-selects based on what's available):
-      # 1. Vault (if VAULT_TOKEN is set) - Level 1 compliant
-      # 2. Encrypted key (if C2PA_KEY_PASSWORD is set) - Level 1 compliant
-      # 3. Plaintext keys (fallback for development) - NOT Level 1 compliant
+      - MOCK_MODE=${MOCK_MODE:-true}
+      - CREDENTIAL_SCHEMAS_PATH=/app/schemas
+      - INDICATOR_EXTRACTOR_URL=http://indicator-extractor:3001
+      - PROFILE_EVALUATOR_URL=http://profile-evaluator:3002
+      - LOG_LEVEL=${LOG_LEVEL:-info}
+      # C2PA
       - C2PA_KEY_PASSWORD=${C2PA_KEY_PASSWORD:-}
-      - VAULT_ADDR=${VAULT_ADDR:-http://vault:8200}
+      - VAULT_ADDR=${VAULT_ADDR:-}
       - VAULT_TOKEN=${VAULT_TOKEN:-}
-      - VAULT_KEY_ID=${VAULT_KEY_ID:-example-cert}
-    volumes:
-      - ./examples:/app/examples:ro
     ports:
       - "${PORT:-3000}:${PORT:-3000}"
+    volumes:
+      - ../credential-schemas:/app/schemas:ro
     healthcheck:
-      test: ["CMD", "sh", "-c", "curl -f http://localhost:$$PORT/health"]
+      test: ["CMD", "sh", "-c", "curl -f http://localhost:$$PORT/health || exit 1"]
       interval: 30s
-      timeout: 3s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    depends_on:
+      - indicator-extractor
+      - profile-evaluator
+
+  # Indicator Extractor Sidecar (Trust Indicators Extraction)
+  indicator-extractor:
+    build:
+      context: ../indicator-extractor
+    container_name: ove-indicator-extractor
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=${NODE_ENV:-development}
+      - PORT=3001
+      - LOG_LEVEL=${LOG_LEVEL:-info}
+    ports:
+      - "3001:3001"
+    healthcheck:
+      test: ["CMD", "sh", "-c", "curl -f http://localhost:3001/health || exit 1"]
+      interval: 30s
+      timeout: 5s
       retries: 3
       start_period: 10s
 
-  # HashiCorp Vault (optional, for production key storage)
-  vault:
-    image: hashicorp/vault:latest
-    container_name: ove-vault
+  # Profile Evaluator Sidecar (Trust Evaluation against Profile)
+  profile-evaluator:
+    build:
+      context: ../profile-evaluator
+    container_name: ove-profile-evaluator
     restart: unless-stopped
-    ports:
-      - "8200:8200"
     environment:
-      - VAULT_DEV_ROOT_TOKEN_ID=${VAULT_TOKEN:-dev-token}
-      - VAULT_DEV_LISTEN_ADDRESS=0.0.0.0:8200
-    cap_add:
-      - IPC_LOCK
-    volumes:
-      - vault_data:/vault/data
-    command: server -dev
-    profiles:
-      - vault
-
-  # Caddy (automatic HTTPS with Let's Encrypt)
-  # To enable: docker compose --profile caddy up -d
-  # Set DOMAIN environment variable for your domain
-  caddy:
-    image: caddy:latest
-    container_name: ove-caddy
-    restart: unless-stopped
+      - NODE_ENV=${NODE_ENV:-development}
+      - PORT=4000
+      - LOG_LEVEL=${LOG_LEVEL:-info}
     ports:
-      - "80:80"
-      - "443:443"
-      - "443:443/udp"  # HTTP/3
-    environment:
-      - DOMAIN=${DOMAIN:-localhost}
+      - "3002:4000"
     volumes:
-      - caddy_data:/data
-      - caddy_config:/config
-    command: |
-      sh -c "echo '$${DOMAIN} {
-        reverse_proxy c2pa-server:3000
-        log {
-          output stdout
-        }
-      }' > /etc/caddy/Caddyfile && caddy run --config /etc/caddy/Caddyfile --adapter caddyfile"
-    depends_on:
-      - c2pa-server
-    profiles:
-      - caddy
-
-volumes:
-  vault_data:
-  caddy_data:
-  caddy_config:
+      - ../credential-schemas:/app/schemas:ro
+    healthcheck:
+      test: ["CMD", "sh", "-c", "curl -f http://localhost:4000/health || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
 
 networks:
   default:
-    name: ove-c2pa-network
+    name: ove-demo-network
+
 
