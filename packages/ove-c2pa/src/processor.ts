@@ -226,6 +226,8 @@ export class AssetProcessor {
         trustmarkSchema: manifestOptions.trustmarkSchema,
         trustmarkInstance: manifestOptions.trustmarkInstance,
         watermarkStrength: manifestOptions.watermarkStrength,
+        trustReport: manifestOptions.trustReport,
+        trustReportAssertionLabel: manifestOptions.trustReportAssertionLabel,
       }
     );
 

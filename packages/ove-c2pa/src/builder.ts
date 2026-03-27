@@ -1,6 +1,11 @@
 import { Builder } from '@contentauth/c2pa-node';
 import type { Manifest } from '@contentauth/c2pa-types';
 
+import type {
+  TrustReportInput,
+  TrustReportAssertionLabel,
+} from './trust-report.js';
+
 export interface CreativeWorkOptions {
   title?: string;
   description?: string;
@@ -104,6 +109,9 @@ export interface ManifestBuilderInput {
   trustmarkInstance?: number;
   /** Watermark encoding strength (0-1) */
   watermarkStrength?: number;
+  /** Optional Trust Report for `jpt.report` assertion */
+  trustReport?: TrustReportInput;
+  trustReportAssertionLabel?: TrustReportAssertionLabel;
 }
 
 export class ManifestBuilderFactory {

@@ -14,7 +14,7 @@
 |-------------|--------|----------|
 | **Generator Function** | ✅ WORKING | Signs no-cred.png with SSL.com cert |
 | **Validation Properties** | ✅ WORKING | Validates 6 real credentials |
-| **Supported Formats** | ✅ VERIFIED | image/jpeg, image/png |
+| **Supported Formats** | ✅ VERIFIED | image/jpeg, image/png, video/mp4, video/quicktime (+ other image types in `format-support.ts`) |
 | **@contentauth/c2pa-node** | ✅ v0.5.0 | Latest version |
 
 **Ready to deploy**: YES ✅
@@ -113,9 +113,10 @@
 C2PA_KEY_PASSWORD=your-password npm run ove server
 ```
 
-✅ **Sign images**:
+✅ **Sign images / BMFF video**:
 ```bash
 curl -F "file=@image.png" http://localhost:3000/v1/sign -o signed.png
+curl -F "file=@clip.mp4" http://localhost:3000/v1/sign -o signed.mp4
 ```
 
 ✅ **Validate credentials**:

@@ -86,6 +86,11 @@ jobs:
       - name: Typecheck
         run: pnpm typecheck
       
+      - name: Engine HTTP E2E (Fastify inject)
+        run: pnpm run test:engine-http
+        env:
+          C2PA_KEY_PASSWORD: c2pa-test-password
+      
       - name: Run key rotation tests
         run: |
           cd packages/ove-c2pa

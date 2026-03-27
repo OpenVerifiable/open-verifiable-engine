@@ -20,6 +20,7 @@
     "test:security": "vitest run src/security/__tests__/",
     "test:integration": "vitest run src/__tests__/integration-security.test.ts",
     "test:e2e": "vitest run src/__tests__/end-to-end-signing.test.ts",
+    "test:spikes": "vitest run src/__tests__/spike-*.test.ts",
     "typecheck": "tsc --noEmit",
     "lint": "cross-env ESLINT_USE_FLAT_CONFIG=true eslint --config ../../eslint.config.js \"src/**/*.{ts,tsx}\"",
     "setup-python": "node scripts/setup-python-deps.js",

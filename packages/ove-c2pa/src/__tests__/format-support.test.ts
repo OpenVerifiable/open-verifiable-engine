@@ -1,11 +1,11 @@
 /**
- * Format Support Tests - Minimal C2PA Conformance (Images Only)
+ * Format support — still images + BMFF video (MP4 / QuickTime)
  */
 
 import { describe, it, expect } from 'vitest';
 import { getFormatSupport, isLibrarySupported, isSpecSupported, getSupportedFormats } from '../format-support.js';
 
-describe('format-support (minimal - images only)', () => {
+describe('format-support (images + BMFF video)', () => {
   describe('getFormatSupport', () => {
     describe('supported image formats', () => {
       it('should identify JPEG as fully supported', () => {
@@ -61,12 +61,28 @@ describe('format-support (minimal - images only)', () => {
       });
     });
 
-    describe('unsupported formats (non-images)', () => {
-      it('should reject video formats', () => {
+    describe('supported BMFF video formats', () => {
+      it('should identify video/mp4 as fully supported', () => {
         const result = getFormatSupport('video/mp4');
+        expect(result.status).toBe('fully_supported');
+        expect(result.librarySupported).toBe(true);
+        expect(result.mimeType).toBe('video/mp4');
+      });
+
+      it('should identify video/quicktime as fully supported', () => {
+        const result = getFormatSupport('video/quicktime');
+        expect(result.status).toBe('fully_supported');
+        expect(result.librarySupported).toBe(true);
+        expect(result.mimeType).toBe('video/quicktime');
+      });
+    });
+
+    describe('unsupported formats', () => {
+      it('should reject other video formats not in the supported set', () => {
+        const result = getFormatSupport('video/webm');
         expect(result.status).toBe('unsupported');
         expect(result.librarySupported).toBe(false);
-        expect(result.message).toContain('images only');
+        expect(result.message).toContain('Supported MIME types:');
       });
 
       it('should reject audio formats', () => {
@@ -137,8 +153,13 @@ describe('format-support (minimal - images only)', () => {
       expect(isLibrarySupported('image/svg+xml')).toBe(true);
     });
 
-    it('should return false for non-image formats', () => {
-      expect(isLibrarySupported('video/mp4')).toBe(false);
+    it('should return true for supported BMFF video formats', () => {
+      expect(isLibrarySupported('video/mp4')).toBe(true);
+      expect(isLibrarySupported('video/quicktime')).toBe(true);
+    });
+
+    it('should return false for unsupported formats', () => {
+      expect(isLibrarySupported('video/webm')).toBe(false);
       expect(isLibrarySupported('audio/mpeg')).toBe(false);
       expect(isLibrarySupported('application/pdf')).toBe(false);
       expect(isLibrarySupported('application/zip')).toBe(false);
@@ -147,6 +168,7 @@ describe('format-support (minimal - images only)', () => {
     it('should be case-insensitive', () => {
       expect(isLibrarySupported('IMAGE/JPEG')).toBe(true);
       expect(isLibrarySupported('image/jpeg')).toBe(true);
+      expect(isLibrarySupported('VIDEO/MP4')).toBe(true);
     });
   });
 
@@ -158,8 +180,13 @@ describe('format-support (minimal - images only)', () => {
       expect(isSpecSupported('image/svg+xml')).toBe(true);
     });
 
-    it('should return false for non-image formats', () => {
-      expect(isSpecSupported('video/mp4')).toBe(false);
+    it('should return true for supported BMFF video formats', () => {
+      expect(isSpecSupported('video/mp4')).toBe(true);
+      expect(isSpecSupported('video/quicktime')).toBe(true);
+    });
+
+    it('should return false for unsupported formats', () => {
+      expect(isSpecSupported('video/webm')).toBe(false);
       expect(isSpecSupported('application/zip')).toBe(false);
       expect(isSpecSupported('unknown/format')).toBe(false);
     });
@@ -177,13 +204,16 @@ describe('format-support (minimal - images only)', () => {
       expect(formats.length).toBeGreaterThan(0);
       expect(formats).toContain('image/jpeg');
       expect(formats).toContain('image/png');
+      expect(formats).toContain('video/mp4');
+      expect(formats).toContain('video/quicktime');
     });
 
-    it('should only include image formats', () => {
+    it('should include both image/* and video/mp4, video/quicktime', () => {
       const formats = getSupportedFormats();
-      formats.forEach(format => {
-        expect(format).toMatch(/^image\//);
-      });
+      const images = formats.filter((f) => f.startsWith('image/'));
+      const videos = formats.filter((f) => f.startsWith('video/'));
+      expect(images.length).toBeGreaterThan(0);
+      expect(videos).toEqual(expect.arrayContaining(['video/mp4', 'video/quicktime']));
     });
   });
 
@@ -201,9 +231,9 @@ describe('format-support (minimal - images only)', () => {
     });
 
     it('should include helpful message for unsupported formats', () => {
-      const result = getFormatSupport('video/mp4');
+      const result = getFormatSupport('audio/mpeg');
       expect(result.message).toBeDefined();
-      expect(result.message).toContain('images only');
+      expect(result.message).toContain('Supported MIME types:');
     });
   });
 });

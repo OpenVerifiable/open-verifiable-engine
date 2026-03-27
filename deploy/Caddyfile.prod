@@ -1,0 +1,17 @@
+# Example Caddy 2 config — TLS 1.3, reverse proxy to OVE engine
+# Replace {$DOMAIN} and use with `caddy run --config Caddyfile.prod`
+
+{$DOMAIN:localhost} {
+	encode gzip zstd
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+	}
+	reverse_proxy 127.0.0.1:3000
+	log {
+		output stdout
+		format json
+	}
+}

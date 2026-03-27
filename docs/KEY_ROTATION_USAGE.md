@@ -18,12 +18,51 @@ export C2PA_KEY_PASSWORD=your-password
 
 ## Check if Rotation is Needed
 
+### Local PEM file (development)
+
+Uses `C2PA_CERT_PATH` or defaults to `examples/certificate.pem`.
+
 ```bash
-# Check certificate expiry
-npm run ove rotate-keys -- --check
+pnpm run ove rotate-keys -- --check
 ```
 
-**Output:**
+### Vault (production)
+
+Checks the PEM at `C2PA_CERTIFICATE_{VAULT_KEY_ID}` (same Vault names as the engine signer and conformance provisioning).
+
+```bash
+export VAULT_TOKEN=...
+export VAULT_KEY_ID=c2pa-cert-v1
+pnpm run ove rotate-keys -- --check --vault-cert
+```
+
+Optional: `--days-before 45` (lead time in days, default 30), `--current-key-id` to override `VAULT_KEY_ID`.
+
+### Certificate enrollment API (rotation vs conformance)
+
+By default, rotation requests a new cert via the **C2PA test signer** (`https://api.c2patool.io/v1/certificate-requests`), matching `packages/ove-cli` conformance provisioning. To use the legacy **api.ssl.com** code-signing endpoint instead:
+
+```bash
+export C2PA_CERT_REQUEST_API=ssl_com
+```
+
+Optional overrides: `C2PA_C2PATOOL_API_ENDPOINT`, `C2PA_CERTIFICATE_PROFILE_ID`, `C2PA_CONFORMING_PRODUCT_ID`.
+
+### Scheduled job (external)
+
+The engine does not renew signing certs in-process. Use a cron job, Kubernetes `CronJob`, or CI that can reach Vault and SSL.com:
+
+```bash
+# Check only (exit 2 if rotation is required)
+pnpm exec tsx scripts/c2pa-scheduled-rotation.ts
+
+# Check and rotate when needed (non-interactive)
+pnpm exec tsx scripts/c2pa-scheduled-rotation.ts --apply --yes
+```
+
+After a successful rotation, set `VAULT_KEY_ID` to the printed `newKeyId` and restart the API. See `.github/workflows/c2pa-cert-rotation-scheduled.yml.example` for a GitHub Actions template.
+
+**Output (file check):**
 ```
 📅 Certificate Status
 ═══════════════════════════════════════

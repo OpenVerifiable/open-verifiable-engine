@@ -193,9 +193,10 @@ npm run ove package
 # Start server
 C2PA_KEY_PASSWORD=your-password npm run ove server
 
-# Sign test images
+# Sign test images / video (BMFF)
 curl -F "file=@examples/no-cred.png" http://localhost:3000/v1/sign -o demo-signed-png.png
 curl -F "file=@test-image.jpg" http://localhost:3000/v1/sign -o demo-signed-jpeg.jpg
+curl -F "file=@test-video.mp4" http://localhost:3000/v1/sign -o demo-signed-video.mp4
 
 # Copy to submission
 cp demo-*.* c2pa-submission/demonstration-assets/
@@ -232,7 +233,7 @@ cp demo-*.* c2pa-submission/demonstration-assets/
 - Organization: [From your config]
 - Implementation class: Backend
 - Target level: 1
-- Supported formats: image/jpeg, image/png, etc.
+- Supported formats: image/jpeg, image/png, video/mp4, video/quicktime, etc. (see `getSupportedFormats()`)
 
 ### 12. Legal Agreement
 

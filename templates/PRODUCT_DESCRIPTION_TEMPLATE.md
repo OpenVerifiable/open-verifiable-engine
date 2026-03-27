@@ -114,7 +114,7 @@ Returns: Validation result with manifest data
 
 ### Supported Formats
 
-**Images** (Still Media):
+**Still images & BMFF video** (images + `video/mp4`, `video/quicktime`):
 {{CAPABILITIES_GENERATOR}}
 
 All formats support both claim generation and validation.

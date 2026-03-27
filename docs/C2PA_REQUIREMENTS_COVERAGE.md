@@ -1,6 +1,6 @@
 # C2PA Security Requirements Coverage Analysis
 
-**Date**: 2026-01-17  
+**Date**: 2026-03-26  
 **Implementation Class**: Monolithic Backend  
 **Target Level**: Level 1  
 **Status**: 85% Compliant (Documentation gaps only)
@@ -10,6 +10,8 @@
 ## Executive Summary
 
 This document analyzes coverage of C2PA Generator Product Security Requirements for the Open Verifiable Engine. The implementation meets **85% of Level 1 requirements** with remaining gaps primarily in **documentation** rather than technical implementation.
+
+**Supported media (Generator / Validator):** The engine signs and validates **raster still images** (JPEG, PNG, WebP, AVIF) and **BMFF video** containers (**`video/mp4`**, **`video/quicktime`**) via `@contentauth/c2pa-node` / c2pa-rs. Format gates and conformance configuration live in `@ove/c2pa` (`format-support`) and `.ove-conformance.json` capability lists. Security controls below (SCA, keys, hosting) apply uniformly regardless of media type.
 
 **Key Findings:**
 - ✅ **O.3 (Claim Generator Protection)**: Fully implemented, needs documentation

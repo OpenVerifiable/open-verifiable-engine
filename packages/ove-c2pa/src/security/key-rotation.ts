@@ -6,11 +6,21 @@
  * file-based rotation with encrypted keys.
  */
 
-import { writeFile, readFile, mkdir } from 'fs/promises';
+import { writeFile, readFile, mkdir, unlink } from 'fs/promises';
 import { existsSync } from 'fs';
 import { join } from 'path';
 import { encryptKey, saveEncryptedKey } from './key-storage.js';
 import type { VaultConfigManager } from '@ove/hashicorp-vault';
+import { requestCertificateForRotation } from './ssl-cert-request.js';
+
+/** Logical Vault config keys — must match `C2paSigner` and `storeInVault` in provision-test-cert. */
+export function vaultPrivateKeyName(keyId: string): string {
+  return `C2PA_PRIVATE_KEY_${keyId}`;
+}
+
+export function vaultCertificateName(keyId: string): string {
+  return `C2PA_CERTIFICATE_${keyId}`;
+}
 
 export interface KeyRotationOptions {
   /** Current key ID (for Vault) */
@@ -40,6 +50,13 @@ export interface KeyRotationResult {
   backupPath?: string;
   certificate?: string;
   error?: string;
+}
+
+/** Result of {@link checkRotationNeeded} / {@link checkRotationNeededFromPem} / {@link checkRotationNeededFromVault} */
+export interface RotationCheckResult {
+  needed: boolean;
+  daysRemaining: number;
+  reason: string;
 }
 
 /**
@@ -121,41 +138,6 @@ async function generateCSR(
 }
 
 /**
- * Requests a certificate from SSL.com API
- */
-async function requestCertificate(
-  apiKey: string,
-  csr: string,
-  dn: { cn: string; o: string; c: string }
-): Promise<string> {
-  const response = await fetch('https://api.ssl.com/v1/certificates', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${apiKey}`
-    },
-    body: JSON.stringify({
-      certificate_signing_request: csr,
-      certificate_type: 'code_signing',
-      validity_period: 365,
-      distinguished_name: {
-        common_name: dn.cn,
-        organization: dn.o,
-        country: dn.c
-      }
-    })
-  });
-  
-  if (!response.ok) {
-    const error = await response.text();
-    throw new Error(`SSL.com API failed: ${response.status} - ${error}`);
-  }
-  
-  const data = await response.json() as { certificate?: string; signed_certificate?: string };
-  return data.certificate || data.signed_certificate || '';
-}
-
-/**
  * Backs up the current key
  */
 async function backupKey(
@@ -165,8 +147,8 @@ async function backupKey(
 ): Promise<void> {
   await mkdir(backupPath, { recursive: true });
   
-  const privateKey = await vaultManager.get(`${keyId}-private-key`, undefined, true);
-  const certificate = await vaultManager.get(`${keyId}-certificate`);
+  const privateKey = await vaultManager.get(vaultPrivateKeyName(keyId), undefined, true);
+  const certificate = await vaultManager.get(vaultCertificateName(keyId), undefined, true);
   
   if (privateKey && certificate) {
     const backupData = {
@@ -230,13 +212,13 @@ export async function rotateVaultKeys(
     
     // Step 4: Request certificate from SSL.com
     console.log('\n4️⃣  Requesting certificate from SSL.com...');
-    const certificate = await requestCertificate(options.sslComApiKey, csr, dn);
+    const certificate = await requestCertificateForRotation(options.sslComApiKey, csr, dn);
     console.log('   ✅ Certificate obtained');
     
     // Step 5: Store new key in Vault
     console.log('\n5️⃣  Storing new key in Vault...');
-    await options.vaultManager.set(`${newKeyId}-private-key`, privateKey, true);
-    await options.vaultManager.set(`${newKeyId}-certificate`, certificate, false);
+    await options.vaultManager.set(vaultPrivateKeyName(newKeyId), privateKey, true);
+    await options.vaultManager.set(vaultCertificateName(newKeyId), certificate, false);
     console.log('   ✅ Stored in Vault');
     
     console.log('\n🎉 Key rotation complete!');
@@ -320,7 +302,7 @@ export async function rotateFileBasedKeys(
     
     // Step 4: Request certificate
     console.log('\n4️⃣  Requesting certificate from SSL.com...');
-    const certificate = await requestCertificate(options.sslComApiKey, csr, dn);
+    const certificate = await requestCertificateForRotation(options.sslComApiKey, csr, dn);
     console.log('   ✅ Certificate obtained');
     
     // Step 5: Encrypt private key
@@ -374,7 +356,7 @@ function generateNextKeyId(currentKeyId: string): string {
 export async function checkRotationNeeded(
   certificatePath: string,
   daysBeforeExpiry: number = 30
-): Promise<{ needed: boolean; daysRemaining: number; reason: string }> {
+): Promise<RotationCheckResult> {
   try {
     const { spawn } = await import('child_process');
     
@@ -430,6 +412,45 @@ export async function checkRotationNeeded(
   } catch (error) {
     throw new Error(`Failed to check certificate expiry: ${error instanceof Error ? error.message : 'Unknown error'}`);
   }
+}
+
+/**
+ * Check expiry using PEM bytes (e.g. cert read from Vault) without a persistent file.
+ */
+export async function checkRotationNeededFromPem(
+  certificatePem: string,
+  daysBeforeExpiry: number = 30
+): Promise<RotationCheckResult> {
+  const { tmpdir } = await import('os');
+  const tmpPath = join(tmpdir(), `c2pa-rotation-check-${Date.now()}.pem`);
+  await writeFile(tmpPath, certificatePem, 'utf-8');
+  try {
+    return await checkRotationNeeded(tmpPath, daysBeforeExpiry);
+  } finally {
+    try {
+      await unlink(tmpPath);
+    } catch {
+      // ignore
+    }
+  }
+}
+
+/**
+ * Load the active signing certificate from Vault and check expiry.
+ */
+export async function checkRotationNeededFromVault(
+  vaultManager: VaultConfigManager,
+  keyId: string,
+  daysBeforeExpiry: number = 30
+): Promise<RotationCheckResult> {
+  const name = vaultCertificateName(keyId);
+  const pem = await vaultManager.get(name, undefined, true);
+  if (!pem || !String(pem).trim()) {
+    throw new Error(
+      `No certificate in Vault at "${name}". Set VAULT_KEY_ID to the active key id (same id the engine uses).`
+    );
+  }
+  return checkRotationNeededFromPem(String(pem), daysBeforeExpiry);
 }
 
 /**

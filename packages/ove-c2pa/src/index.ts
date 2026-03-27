@@ -37,6 +37,13 @@ export {
   checkPythonAndC2pie,
   type PythonCheckResult,
 } from './python-check.js';
+export {
+  formatTrustReportForManifest,
+  type TrustReportInput,
+  type TrustReportProfileMetadata,
+  type TrustReportStatement,
+  type TrustReportAssertionLabel,
+} from './trust-report.js';
 
 // Re-export security features
 export {
@@ -52,9 +59,17 @@ export {
   rotateFileBasedKeys,
   emergencyRotation,
   checkRotationNeeded,
+  checkRotationNeededFromPem,
+  checkRotationNeededFromVault,
+  vaultPrivateKeyName,
+  vaultCertificateName,
   logRotation,
   type KeyRotationOptions,
-  type KeyRotationResult
+  type KeyRotationResult,
+  type RotationCheckResult,
+  getCertRequestApiMode,
+  requestCertificateForRotation,
+  type CertRequestApiMode
 } from './security/index.js';
 
 export interface C2paSummary {
@@ -200,6 +215,9 @@ export class C2paReader {
       'image/dng': '.dng',
       'image/heic': '.heic',
       'image/heif': '.heif',
+      // BMFF video (ISO base media file format)
+      'video/mp4': '.mp4',
+      'video/quicktime': '.mov',
     };
     return mimeMap[mimeType.toLowerCase()] || '.bin';
   }
@@ -213,24 +231,34 @@ export class C2paReader {
       
       // If format is not library-supported, return early with support info
       if (!formatSupport.librarySupported) {
-        console.log(`⚠️ C2PA: Format ${mimeType} is not supported (images only in minimal build)`);
+        console.log(`⚠️ C2PA: Format ${mimeType} is not in the supported MIME list for this build`);
         return { 
           hasManifest: false,
           c2paHash: null,
           formatSupport
         };
       }
-      
-      const ext = this.getExtensionFromMimeType(mimeType);
-      const tempFile = join(tmpdir(), `c2pa-read-${Date.now()}${ext}`);
-      writeFileSync(tempFile, fileBuffer);
 
+      const normalizedMime = mimeType.toLowerCase().trim();
+      /** BMFF video: read from memory to avoid large temp files */
+      const useVideoBuffer =
+        normalizedMime === 'video/mp4' || normalizedMime === 'video/quicktime';
+
+      let tempFile: string | undefined;
       try {
-        const reader = await Reader.fromAsset({ path: tempFile });
+        const reader = useVideoBuffer
+          ? await Reader.fromAsset({ buffer: fileBuffer, mimeType: normalizedMime })
+          : await (async () => {
+              const ext = this.getExtensionFromMimeType(mimeType);
+              const path = join(tmpdir(), `c2pa-read-${Date.now()}${ext}`);
+              tempFile = path;
+              writeFileSync(path, fileBuffer);
+              return Reader.fromAsset({ path });
+            })();
         
         if (!reader) {
           console.log('❌ C2PA: No reader created');
-          unlinkSync(tempFile);
+          if (tempFile) unlinkSync(tempFile);
           return { 
             hasManifest: false,
             c2paHash: null,
@@ -276,7 +304,7 @@ export class C2paReader {
             console.error('  Error accessing reader.json():', e?.message || e);
           }
           
-          unlinkSync(tempFile);
+          if (tempFile) unlinkSync(tempFile);
           return { 
             hasManifest: false,
             c2paHash: null,
@@ -373,7 +401,7 @@ export class C2paReader {
           signerInfo.commonName = activeManifest.signature_info.cert_serial_number as string | undefined;
         }
 
-        unlinkSync(tempFile);
+        if (tempFile) unlinkSync(tempFile);
 
         const hashPrefix = c2paHash ? c2paHash.substring(0, 16) : 'none';
         console.log(`✅ C2PA: Hash=${hashPrefix}..., Signer=${signerInfo.organization || 'None'}`);
@@ -424,8 +452,10 @@ export class C2paReader {
             error?.message?.includes('unsupported') ||
             error?.name === 'UnsupportedType') {
           console.log(`⚠️ C2PA: Format ${mimeType} may not be supported by the library yet (C2PA spec supports it)`);
-          try { unlinkSync(tempFile); } catch {
-            // Ignore cleanup errors
+          if (tempFile) {
+            try { unlinkSync(tempFile); } catch {
+              // Ignore cleanup errors
+            }
           }
           return { 
             hasManifest: false,
@@ -434,8 +464,10 @@ export class C2paReader {
           };
         }
         console.log('❌ C2PA: Inner error:', innerError);
-        try { unlinkSync(tempFile); } catch {
-          // Ignore cleanup errors
+        if (tempFile) {
+          try { unlinkSync(tempFile); } catch {
+            // Ignore cleanup errors
+          }
         }
         // Don't throw - return gracefully so upload can continue
         return { 

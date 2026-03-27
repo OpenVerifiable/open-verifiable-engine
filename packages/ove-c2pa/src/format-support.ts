@@ -1,35 +1,34 @@
 /**
  * Format Support Utility
- * 
- * Simplified for images only (C2PA Generator Product minimum viable scope).
- * Focuses on core image formats supported by @contentauth/c2pa-node.
- * 
- * @conformance C2PA Generator Product - Still Image Media Types
+ *
+ * Declares MIME types supported for C2PA signing/validation in this build:
+ * still images (C2PA Generator baseline) plus BMFF video (MP4 / QuickTime)
+ * via `@contentauth/c2pa-node`.
+ *
+ * @conformance C2PA Generator Product — Still Image + BMFF Video
  */
 
-export type FormatSupportStatus = 
-  | 'fully_supported'  
-  | 'spec_only'        // In spec but not library-supported in minimal build
-  | 'unsupported'; 
+export type FormatSupportStatus =
+  | 'fully_supported'
+  | 'spec_only' // In spec but not library-supported in minimal build
+  | 'unsupported';
 
 export interface FormatSupportInfo {
   status: FormatSupportStatus;
   mimeType: string;
-  specSection?: string;  // C2PA spec section reference
+  specSection?: string; // C2PA spec section reference
   librarySupported: boolean;
   message?: string;
 }
 
 /**
- * Image formats supported for C2PA conformance submission
- * 
- * C2PA Spec Section C.1.7 - Still Image Media Types:
- * - image/jpeg (required for most implementations)
- * - image/png (common web format)
- * - image/webp (modern web format)
- * - image/avif (modern efficient format)
+ * Formats supported for C2PA operations in this package.
+ *
+ * Still image types (C2PA Spec C.1.7) plus ISO BMFF video containers:
+ * - video/mp4
+ * - video/quicktime
  */
-const SUPPORTED_IMAGE_FORMATS = new Set([
+const SUPPORTED_FORMATS = new Set([
   'image/jpeg',
   'image/jpg',
   'image/png',
@@ -40,25 +39,28 @@ const SUPPORTED_IMAGE_FORMATS = new Set([
   'image/heic',
   'image/heif',
   'image/svg+xml',
+  'video/mp4',
+  'video/quicktime',
 ]);
+
+function supportedFormatsListForMessage(): string {
+  return Array.from(SUPPORTED_FORMATS).sort().join(', ');
+}
 
 /**
  * Get format support information for a given MIME type
- * 
- * Simplified for minimal C2PA conformance - images only
  */
 export function getFormatSupport(mimeType: string): FormatSupportInfo {
   const normalizedMime = mimeType.toLowerCase().trim();
-  
-  // Check if it's a supported image format
-  if (SUPPORTED_IMAGE_FORMATS.has(normalizedMime)) {
+
+  if (SUPPORTED_FORMATS.has(normalizedMime)) {
     return {
       status: 'fully_supported',
       mimeType: normalizedMime,
       librarySupported: true,
     };
   }
-  
+
   // Spec-only formats (in C2PA spec but not library-supported in minimal build)
   // C2PA Spec Appendix A.6 - ZIP-based formats
   const specOnlyFormats: Record<string, string> = {
@@ -66,7 +68,7 @@ export function getFormatSupport(mimeType: string): FormatSupportInfo {
     'application/epub+zip': 'A.6',
     'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'A.6',
   };
-  
+
   if (specOnlyFormats[normalizedMime]) {
     return {
       status: 'spec_only',
@@ -76,13 +78,12 @@ export function getFormatSupport(mimeType: string): FormatSupportInfo {
       message: `Format ${normalizedMime} is in C2PA spec (${specOnlyFormats[normalizedMime]}) but not supported in minimal build`,
     };
   }
-  
-  // Unsupported format
+
   return {
     status: 'unsupported',
     mimeType: normalizedMime,
     librarySupported: false,
-    message: `Format ${normalizedMime} is not supported. Minimal build supports images only: ${Array.from(SUPPORTED_IMAGE_FORMATS).join(', ')}`,
+    message: `Format ${normalizedMime} is not supported. Supported MIME types: ${supportedFormatsListForMessage()}`,
   };
 }
 
@@ -94,17 +95,15 @@ export function isLibrarySupported(mimeType: string): boolean {
 }
 
 /**
- * Check if a format is defined in the C2PA specification
- * 
- * For minimal build, same as library support (images only)
+ * Check if a format is fully supported in this build (library + signing path)
  */
 export function isSpecSupported(mimeType: string): boolean {
   return getFormatSupport(mimeType).status === 'fully_supported';
 }
 
 /**
- * Get list of all supported formats
+ * Get list of all supported MIME types (images + BMFF video in this build)
  */
 export function getSupportedFormats(): string[] {
-  return Array.from(SUPPORTED_IMAGE_FORMATS);
+  return Array.from(SUPPORTED_FORMATS).sort();
 }

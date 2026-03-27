@@ -23,6 +23,7 @@ async function getRotationFunctions() {
   return {
     rotateKeys: module.rotateKeys,
     checkRotationNeeded: module.checkRotationNeeded,
+    checkRotationNeededFromVault: module.checkRotationNeededFromVault,
     emergencyRotation: module.emergencyRotation
   };
 }
@@ -43,12 +44,26 @@ export function createRotateKeysCommand(): Command {
     .option('--country <code>', 'Country code', 'US')
     .option('--backup-path <path>', 'Backup directory path')
     .option('--yes', 'Skip confirmation prompts')
+    .option(
+      '--vault-cert',
+      'With --check, load the PEM from Vault at C2PA_CERTIFICATE_{VAULT_KEY_ID} (requires VAULT_TOKEN)'
+    )
+    .option(
+      '--days-before <days>',
+      'With --check, treat expiry within this many days as needing rotation',
+      '30'
+    )
     .action(async (cmdOptions) => {
       try {
         // Check mode
         if (cmdOptions.check) {
-          await checkRotation();
+          await checkRotation(cmdOptions);
           return;
+        }
+
+        if (cmdOptions.vaultCert) {
+          console.error(chalk.red('❌ --vault-cert is only valid with --check'));
+          process.exit(1);
         }
         
         // Get environment variables
@@ -166,43 +181,82 @@ export function createRotateKeysCommand(): Command {
   return command;
 }
 
+type CheckOpts = {
+  vaultCert?: boolean;
+  daysBefore?: string;
+  currentKeyId?: string;
+};
+
 /**
- * Check if rotation is needed
+ * Check if rotation is needed (local PEM via C2PA_CERT_PATH, or Vault with --vault-cert)
  */
-async function checkRotation(): Promise<void> {
+async function checkRotation(cmdOptions: CheckOpts): Promise<void> {
   const spinner = ora('Checking certificate expiry...').start();
-  
+  const daysBefore = Math.max(0, parseInt(cmdOptions.daysBefore ?? '30', 10) || 30);
+
   try {
-    const certPath = process.env.C2PA_CERT_PATH || 'examples/certificate.pem';
-    
-    if (!existsSync(certPath)) {
-      spinner.fail(chalk.red('Certificate not found'));
-      console.error(`❌ Certificate not found at: ${certPath}`);
-      return;
+    const { checkRotationNeeded: doCheck, checkRotationNeededFromVault: doCheckVault } =
+      await getRotationFunctions();
+
+    let result: Awaited<ReturnType<typeof doCheck>>;
+
+    if (cmdOptions.vaultCert) {
+      const vaultToken = process.env.VAULT_TOKEN;
+      if (!vaultToken) {
+        spinner.fail(chalk.red('VAULT_TOKEN required for --vault-cert'));
+        console.error(chalk.red('❌ Set VAULT_TOKEN (and VAULT_ADDR if not localhost).'));
+        process.exit(1);
+      }
+      const vaultAddr = process.env.VAULT_ADDR || 'http://localhost:8200';
+      const keyId =
+        cmdOptions.currentKeyId || process.env.VAULT_KEY_ID || 'c2pa-cert-v1';
+      const vault = new VaultConfigManager({ vaultAddr, vaultToken });
+      await vault.initialize();
+      result = await doCheckVault(vault, keyId, daysBefore);
+    } else {
+      const certPath = process.env.C2PA_CERT_PATH || 'examples/certificate.pem';
+
+      if (!existsSync(certPath)) {
+        spinner.fail(chalk.red('Certificate not found'));
+        console.error(`❌ Certificate not found at: ${certPath}`);
+        console.error(
+          chalk.dim('   For Vault-only deploys use: ove rotate-keys --check --vault-cert')
+        );
+        process.exit(1);
+      }
+
+      result = await doCheck(certPath, daysBefore);
     }
-    
-    const { checkRotationNeeded: doCheck } = await getRotationFunctions();
-    const result = await doCheck(certPath);
-    
+
     spinner.stop();
-    
+
     console.log(chalk.blue('\n📅 Certificate Status'));
     console.log(chalk.blue('='.repeat(60)));
+    if (cmdOptions.vaultCert) {
+      const keyId =
+        cmdOptions.currentKeyId || process.env.VAULT_KEY_ID || 'c2pa-cert-v1';
+      console.log(`Source: Vault key id ${keyId} (${keyId}-certificate)`);
+    }
     console.log(`Days remaining: ${result.daysRemaining}`);
     console.log(`Rotation needed: ${result.needed ? chalk.yellow('YES') : chalk.green('NO')}`);
     console.log(`Reason: ${result.reason}`);
-    
+
     if (result.needed) {
       console.log(chalk.yellow('\n⚠️  Rotation recommended'));
-      console.log('   Run: ove rotate-keys --vault');
+      console.log('   Run: ove rotate-keys --vault --yes');
     } else {
       console.log(chalk.green('\n✅ Certificate is valid'));
-      console.log(`   Next rotation recommended: ${result.daysRemaining - 30} days`);
+      const nextHint = result.daysRemaining - daysBefore;
+      if (nextHint > 0) {
+        console.log(
+          chalk.dim(`   Re-check recommended in about ${nextHint} day(s) (before ${daysBefore}-day window)`)
+        );
+      }
     }
-    
   } catch (error) {
     spinner.fail(chalk.red('Failed to check certificate'));
     console.error(error);
+    process.exit(1);
   }
 }
 

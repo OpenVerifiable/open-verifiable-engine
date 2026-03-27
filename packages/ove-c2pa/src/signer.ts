@@ -17,6 +17,11 @@ import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { loadEncryptedKey, decryptKey } from './security/key-storage.js';
 import type { VaultConfigManager } from './security/vault-storage.js';
+import {
+  formatTrustReportForManifest,
+  type TrustReportInput,
+  type TrustReportAssertionLabel,
+} from './trust-report.js';
 
 const PACKAGE_ROOT = path.resolve(
   fileURLToPath(new URL('.', import.meta.url)),
@@ -159,6 +164,10 @@ export interface ManifestBuilderOptions {
   trustmarkInstance?: number;
   /** Watermark encoding strength (0-1) */
   watermarkStrength?: number;
+  /** Optional ISO 21617 Trust Report embedded as `jpt.report` (default label) */
+  trustReport?: TrustReportInput;
+  /** Assertion label for Trust Report (default: jpt.report) */
+  trustReportAssertionLabel?: TrustReportAssertionLabel;
 }
 
 export interface SigningResult {
@@ -616,6 +625,13 @@ export class C2paSigner {
         action: 'c2pa.opened',
       }));
     }
+
+    if (manifestOptions.trustReport) {
+      const payload = formatTrustReportForManifest(manifestOptions.trustReport);
+      const label = manifestOptions.trustReportAssertionLabel ?? 'jpt.report';
+      builder.addAssertion(label, JSON.stringify(payload), 'Json');
+      console.log(`✅ Added ${label} assertion (Trust Report)`);
+    }
     
     // Add TrustMark soft-binding assertion if watermarkId is present
     // Try to use addTrustmarkSoftBinding if available, otherwise create manually
@@ -673,17 +689,18 @@ export class C2paSigner {
       }
     }
 
-    // Add c2pa.watermarked action by default for all uploads
-    // This indicates that an invisible watermark has been applied to improve the Content Credential's durability
-    // Note: We don't need to manually add c2pa.opened - c2pa-rs does it automatically with Edit intent
-    // Include description to match Adobe's disclosure: "Applied an invisible watermark to improve this Content Credential's durability"
-    // IMPORTANT: Always add the watermarked action for all signed assets (default behavior)
-    const watermarkedAction = {
-      action: 'c2pa.watermarked',
-      description: 'Applied an invisible watermark to improve this Content Credential\'s durability',
-    };
-    builder.addAction(JSON.stringify(watermarkedAction));
-    console.log(`✅ Added c2pa.watermarked action (default for all uploads)`);
+    // c2pa.watermarked documents optional invisible watermarking for durability (raster images only in this build)
+    const isRasterImage =
+      finalMimeType === 'image/jpeg' || finalMimeType === 'image/png';
+    if (isRasterImage) {
+      const watermarkedAction = {
+        action: 'c2pa.watermarked',
+        description:
+          'Applied an invisible watermark to improve this Content Credential\'s durability',
+      };
+      builder.addAction(JSON.stringify(watermarkedAction));
+      console.log(`✅ Added c2pa.watermarked action (raster image)`);
+    }
 
     // Compute asset hash for hard binding (Story 5.2)
     // Note: We compute this for our own reference, but c2pa-node will compute

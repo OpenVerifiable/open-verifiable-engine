@@ -35,27 +35,40 @@ export function createMockVault(initialData: Map<string, string> = new Map()): V
  * Mock SSL.com API response
  */
 export function mockSSLComAPI(shouldSucceed: boolean = true) {
-  const mockFetch = vi.fn(async (url: string, options?: RequestInit): Promise<Response> => {
+  const mockFetch = vi.fn(async (url: string, _options?: RequestInit): Promise<Response> => {
+    const isRotationEndpoint =
+      url.includes('api.ssl.com') ||
+      url.includes('certificate-requests') ||
+      url.includes('c2patool.io');
+    if (!isRotationEndpoint) {
+      return {
+        ok: false,
+        status: 404,
+        json: async (): Promise<{ error?: string }> => ({ error: 'Not mocked' }),
+        text: async (): Promise<string> => 'Not Found'
+      } as Response;
+    }
     if (shouldSucceed) {
+      const pem = mockCertificate();
+      const body =
+        url.includes('certificate-requests') || url.includes('c2patool.io')
+          ? { certificates: [{ pem, serial: 'deadbeef' }] }
+          : { certificate: pem, signed_certificate: pem };
       return {
         ok: true,
         status: 200,
-        json: async (): Promise<{ certificate?: string; signed_certificate?: string }> => ({
-          certificate: mockCertificate(),
-          signed_certificate: mockCertificate()
-        }),
+        json: async (): Promise<Record<string, unknown>> => body,
         text: async (): Promise<string> => 'Success'
       } as Response;
-    } else {
-      return {
-        ok: false,
-        status: 400,
-        json: async (): Promise<{ error?: string }> => ({ error: 'Invalid request' }),
-        text: async (): Promise<string> => 'API Error'
-      } as Response;
     }
+    return {
+      ok: false,
+      status: 400,
+      json: async (): Promise<{ error?: string }> => ({ error: 'Invalid request' }),
+      text: async (): Promise<string> => 'API Error'
+    } as Response;
   });
-  
+
   global.fetch = mockFetch as unknown as typeof fetch;
   return mockFetch;
 }

@@ -27,7 +27,23 @@ export {
   rotateFileBasedKeys,
   emergencyRotation,
   checkRotationNeeded,
+  checkRotationNeededFromPem,
+  checkRotationNeededFromVault,
+  vaultPrivateKeyName,
+  vaultCertificateName,
   logRotation,
   type KeyRotationOptions,
-  type KeyRotationResult
+  type KeyRotationResult,
+  type RotationCheckResult
 } from './key-rotation.js';
+
+export {
+  getCertRequestApiMode,
+  requestCertificateForRotation,
+  requestCertificateC2patool,
+  requestCertificateSslComLegacy,
+  type CertRequestApiMode,
+  C2PA_DEFAULT_C2PATOOL_ENDPOINT,
+  C2PA_DEFAULT_CERTIFICATE_PROFILE_ID,
+  C2PA_DEFAULT_CONFORMING_PRODUCT_ID
+} from './ssl-cert-request.js';

@@ -274,14 +274,12 @@ Monitor:
 
 ### Certificate Rotation
 
+C2PA **signing** certificates are not renewed automatically by the Fastify process (unlike HTTPS/TLS at the edge). Use scheduled rotation: check expiry against Vault (`pnpm run ove rotate-keys -- --check --vault-cert`), then `ove rotate-keys --vault` or `pnpm exec tsx scripts/c2pa-scheduled-rotation.ts --apply --yes`, then update `VAULT_KEY_ID` and restart. See [KEY_ROTATION_USAGE.md](./KEY_ROTATION_USAGE.md) and `.github/workflows/c2pa-cert-rotation-scheduled.yml.example`.
+
 ```bash
-# Provision new certificate
-npm run ove provision-cert --api-key=$SSL_COM_API_KEY
-
-# Store in Vault with new version
-vault kv put kv/ove/config/C2PA_PRIVATE_KEY_prod-v2 value="..."
-
-# Update VAULT_KEY_ID and restart
+# Example: manual rotation flow (after backup)
+# npm run ove rotate-keys -- --vault --yes
+# echo VAULT_KEY_ID=c2pa-cert-v2 >> .env
 docker compose restart c2pa-server
 ```
 

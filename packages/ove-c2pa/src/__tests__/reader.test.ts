@@ -265,11 +265,11 @@ describe('C2paReader', () => {
 
       const result = await reader.read(testBuffer, 'video/mp4');
       
-      // Video formats are not supported in minimal build (images only)
-      expect(result.hasManifest).toBe(false);
+      // BMFF video is supported; mock returns an active manifest
+      expect(result.hasManifest).toBe(true);
       expect(result.formatSupport).toBeDefined();
-      expect(result.formatSupport?.status).toBe('unsupported');
-      expect(result.formatSupport?.librarySupported).toBe(false);
+      expect(result.formatSupport?.status).toBe('fully_supported');
+      expect(result.formatSupport?.librarySupported).toBe(true);
       expect(result.formatSupport?.mimeType).toBe('video/mp4');
     });
 

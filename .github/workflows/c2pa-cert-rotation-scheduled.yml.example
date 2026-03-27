@@ -1,0 +1,49 @@
+# Template: scheduled C2PA signing certificate check / rotation
+#
+# Copy to c2pa-cert-rotation-scheduled.yml and configure repository secrets:
+#   SSL_COM_API_KEY, VAULT_TOKEN, VAULT_ADDR (optional), VAULT_KEY_ID (optional)
+#
+# The Open Verifiable Engine does not rotate certs inside the API process; this job
+# runs `scripts/c2pa-scheduled-rotation.ts` from a trusted runner that can reach
+# Vault and the enrollment API (c2patool or api.ssl.com per C2PA_CERT_REQUEST_API).
+#
+# After success when a new key was created: set deployment VAULT_KEY_ID to the printed
+# newKeyId and restart the API.
+
+name: C2PA signing cert (scheduled)
+
+on:
+  workflow_dispatch: {}
+  # Uncomment after secrets are configured:
+  # schedule:
+  #   - cron: '0 6 * * 1'  # Weekly Monday 06:00 UTC
+
+jobs:
+  check-and-rotate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - uses: pnpm/action-setup@v2
+        with:
+          version: 10.23.0
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build packages
+        run: |
+          pnpm --filter @ove/hashicorp-vault build
+          pnpm --filter @ove/c2pa build
+
+      - name: Check Vault cert and rotate if within expiry window
+        run: pnpm exec tsx scripts/c2pa-scheduled-rotation.ts --apply --yes
+        env:
+          VAULT_TOKEN: ${{ secrets.VAULT_TOKEN }}
+          VAULT_ADDR: ${{ secrets.VAULT_ADDR }}
+          VAULT_KEY_ID: ${{ secrets.VAULT_KEY_ID }}
+          SSL_COM_API_KEY: ${{ secrets.SSL_COM_API_KEY }}

@@ -47,6 +47,7 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY --from=builder /app/packages ./packages
 COPY package.json pnpm-workspace.yaml ./
 COPY server.ts ./
+COPY src/ ./src/
 
 # Bundle example certificates into the image (for out-of-the-box functionality)
 COPY examples/certificate.pem ./examples/certificate.pem

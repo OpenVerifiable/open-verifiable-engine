@@ -34,7 +34,11 @@
 - `cawg.metadata` - Additional metadata
 - `cawg.training-mining` - AI training/usage policies
 
-### 1.2 Signing Algorithms
+### 1.2 Video (BMFF)
+
+**Supported container MIME types** (ISO Base Media File Format): `video/mp4`, `video/quicktime`. Same `/v1/sign` and `/v1/validate` endpoints as still images. Optional multipart field `trustReport` embeds a `jpt.report` assertion (Trust Report).
+
+### 1.3 Signing Algorithms
 
 **Supported**:
 - ES256 (ECDSA with P-256 curve and SHA-256)
@@ -44,7 +48,7 @@
 
 **Default**: ES256 (ECDSA P-256)
 
-### 1.3 Manifest Structure
+### 1.4 Manifest Structure
 
 **Claim Generator Identifier**: {{PRODUCT_NAME}}/{{VERSION}}  
 **Vendor**: open-verifiable  
@@ -188,9 +192,9 @@
 - image/webp: ✅ Supported by library
 - image/avif: ✅ Supported by library
 
-**Unsupported Formats**:
-- video/*: Properly rejected with error message
-- audio/*: Properly rejected with error message
+**Additional unsupported formats**:
+- Other `video/*` types (e.g. `video/webm`): Rejected with format list from `getSupportedFormats()`
+- audio/*: Rejected
 - application/pdf: Not in minimal build
 
 ---
@@ -201,8 +205,9 @@
 
 **Typical Performance** (indicative):
 - Signing (image): ~100-500ms
+- Signing (BMFF video): depends on file size (larger assets take longer)
 - Validation (image): ~50-200ms
-- API response time: <1 second
+- API response time: <1 second (excluding very large uploads)
 
 **Factors**:
 - Asset size
@@ -218,9 +223,7 @@
 **Unsupported Format**:
 ```json
 {
-  "error": "Unsupported format",
-  "message": "Format video/mp4 is not supported",
-  "supported": ["image/jpeg", "image/png", ...]
+  "error": { "code": "FORMAT_001", "message": "Format video/webm is not supported by this engine", "supported": ["image/jpeg", "image/png", "video/mp4", "video/quicktime", "..."] }
 }
 ```
 

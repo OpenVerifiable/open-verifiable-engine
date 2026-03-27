@@ -59,3 +59,10 @@ __pycache__/
 # Attack test fixtures
 tests/fixtures/attacks/generated/
 test-results/attacks-*.zip
+
+# Local Vault dev credentials (keep examples out of git)
+packages/ove-hashicorp-vault/vault-keys/credentials.json
+
+# Cypress artifacts
+cypress/screenshots/
+cypress/videos/

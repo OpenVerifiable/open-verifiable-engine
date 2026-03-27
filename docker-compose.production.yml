@@ -9,6 +9,13 @@ services:
     image: originvault/open-verifiable-engine:latest
     container_name: ove-c2pa-server
     restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 2G
+        reservations:
+          memory: 512M
     environment:
       - NODE_ENV=production
       - PORT=3000
@@ -33,8 +40,8 @@ services:
     logging:
       driver: "json-file"
       options:
-        max-size: "10m"
-        max-file: "3"
+        max-size: "50m"
+        max-file: "5"
     networks:
       - c2pa-network
 

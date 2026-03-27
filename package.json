@@ -13,6 +13,8 @@
     "test:coverage": "turbo run test -- --coverage",
     "test:security": "vitest run packages/ove-c2pa/src/security/__tests__/",
     "test:integration": "vitest run packages/ove-c2pa/src/__tests__/integration-security.test.ts packages/ove-c2pa/src/__tests__/end-to-end-signing.test.ts",
+    "test:engine-http": "vitest run e2e/server-http-e2e.test.ts src/lib/__tests__/engine-error-handler.test.ts --config e2e/vitest.config.ts",
+    "c2pa:rotation-job": "tsx scripts/c2pa-scheduled-rotation.ts",
     "test:attacks": "tsx scripts/attacks/run-attacks.ts",
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",

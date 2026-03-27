@@ -10,7 +10,7 @@
       "o": "Open Verifiable",
       "c": "US"
     },
-    "description": "Open source C2PA Level 1 conforming generator product for still image media types. Provides signing and validation capabilities with encrypted key storage and HashiCorp Vault integration."
+    "description": "Open source C2PA Level 1 conforming generator product for still images and BMFF video (MP4 / QuickTime). Provides signing and validation capabilities with encrypted key storage and HashiCorp Vault integration."
   },
   "implementation": {
     "class": "backend",
@@ -20,13 +20,17 @@
         "image/jpeg",
         "image/png",
         "image/webp",
-        "image/avif"
+        "image/avif",
+        "video/mp4",
+        "video/quicktime"
       ],
       "validator": [
         "image/jpeg",
         "image/png",
         "image/webp",
-        "image/avif"
+        "image/avif",
+        "video/mp4",
+        "video/quicktime"
       ]
     }
   },
