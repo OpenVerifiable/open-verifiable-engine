@@ -1,32 +1,30 @@
 # Docker Compose for C2PA Minimal Server
-# Production deployment with optional Vault and Caddy
-
-# Docker Compose version is now implicit (no longer needed)
-# 
+# Development: build from repo. Vault uses persistent file storage (not dev mode).
+#
 # Usage:
-#   Development (plaintext keys): docker compose up -d
-#   With encrypted keys: C2PA_KEY_PASSWORD='password' docker compose up -d
-#   With Vault: VAULT_TOKEN='token' docker compose up -d
-#   Custom port: PORT=3010 docker compose up -d
+#   docker compose up -d
+#   bash deploy/vault-init.sh   # first time: init Vault + seed test keys
+#   Set VAULT_TOKEN + VAULT_KEY_ID in .env, then: docker compose up -d --force-recreate c2pa-server
+#
+# Custom port: PORT=3010 docker compose up -d
 
 services:
-  # C2PA API Server
   c2pa-server:
     build: .
     container_name: ove-c2pa-server
     restart: unless-stopped
+    depends_on:
+      vault:
+        condition: service_healthy
     environment:
       - NODE_ENV=${NODE_ENV:-development}
       - PORT=${PORT:-3000}
       - HOST=0.0.0.0
-      # Key storage (auto-selects based on what's available):
-      # 1. Vault (if VAULT_TOKEN is set) - Level 1 compliant
-      # 2. Encrypted key (if C2PA_KEY_PASSWORD is set) - Level 1 compliant
-      # 3. Plaintext keys (fallback for development) - NOT Level 1 compliant
+      # Key selection: 1) Vault 2) encrypted file + C2PA_KEY_PASSWORD 3) dev plaintext PEM
       - C2PA_KEY_PASSWORD=${C2PA_KEY_PASSWORD:-}
       - VAULT_ADDR=${VAULT_ADDR:-http://vault:8200}
       - VAULT_TOKEN=${VAULT_TOKEN:-}
-      - VAULT_KEY_ID=${VAULT_KEY_ID:-example-cert}
+      - VAULT_KEY_ID=${VAULT_KEY_ID:-test-cert}
     volumes:
       - ./examples:/app/examples:ro
     ports:
@@ -42,28 +40,34 @@ services:
       options:
         max-size: "50m"
         max-file: "5"
+    networks:
+      - c2pa-network
 
-  # HashiCorp Vault (optional, for production key storage)
   vault:
     image: hashicorp/vault:latest
     container_name: ove-vault
     restart: unless-stopped
     ports:
       - "8200:8200"
-    environment:
-      - VAULT_DEV_ROOT_TOKEN_ID=${VAULT_TOKEN:-dev-token}
-      - VAULT_DEV_LISTEN_ADDRESS=0.0.0.0:8200
     cap_add:
       - IPC_LOCK
     volumes:
       - vault_data:/vault/data
-    command: server -dev
-    profiles:
-      - vault
+      - ./deploy/vault-config.hcl:/vault/config/vault.hcl:ro
+    command: server -config=/vault/config/vault.hcl
+    networks:
+      - c2pa-network
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          'wget -q -O- "http://127.0.0.1:8200/v1/sys/health?standbyok=true&uninitcode=200&sealedcode=200&standbycode=200&drsecondarycode=200&performancestandbycode=200&replicationsecondarycode=200&performancestandbycode=200" >/dev/null',
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
 
-  # Caddy (automatic HTTPS with Let's Encrypt)
-  # To enable: docker compose --profile caddy up -d
-  # Set DOMAIN environment variable for your domain
   caddy:
     image: caddy:latest
     container_name: ove-caddy
@@ -71,7 +75,7 @@ services:
     ports:
       - "80:80"
       - "443:443"
-      - "443:443/udp"  # HTTP/3
+      - "443:443/udp"
     environment:
       - DOMAIN=${DOMAIN:-localhost}
     volumes:
@@ -88,6 +92,8 @@ services:
       - c2pa-server
     profiles:
       - caddy
+    networks:
+      - c2pa-network
 
 volumes:
   vault_data:
@@ -95,6 +101,5 @@ volumes:
   caddy_config:
 
 networks:
-  default:
+  c2pa-network:
     name: ove-c2pa-network
-

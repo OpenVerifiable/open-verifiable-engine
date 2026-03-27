@@ -62,7 +62,7 @@ curl -X POST http://localhost:3010/v1/validate \
 | `C2PA_KEY_PASSWORD` | Password for encrypted keys | - |
 | `VAULT_ADDR` | HashiCorp Vault address | `http://vault:8200` |
 | `VAULT_TOKEN` | Vault authentication token | - |
-| `VAULT_KEY_ID` | Vault key identifier | `example-cert` |
+| `VAULT_KEY_ID` | Vault key identifier | `test-cert` (after `deploy/vault-init.sh`) |
 
 ## Key Storage Options
 

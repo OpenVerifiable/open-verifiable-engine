@@ -49,9 +49,9 @@ COPY package.json pnpm-workspace.yaml ./
 COPY server.ts ./
 COPY src/ ./src/
 
-# Bundle example certificates into the image (for out-of-the-box functionality)
+# Public cert + encrypted private key only (no plaintext PEM in the image — C2PA Level 1 alignment).
+# Plaintext examples/private_key.pk8.pem is for local dev only (mount ./examples in docker-compose.yml).
 COPY examples/certificate.pem ./examples/certificate.pem
-COPY examples/private_key.pk8.pem ./examples/private_key.pk8.pem
 COPY examples/private_key.encrypted.json ./examples/private_key.encrypted.json
 
 # Create non-root user

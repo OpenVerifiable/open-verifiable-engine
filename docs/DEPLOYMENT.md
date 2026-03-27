@@ -22,25 +22,39 @@ cp env.example .env
 nano .env
 ```
 
-Set:
-- `C2PA_KEY_PASSWORD` - For encrypted key file
-- `VAULT_ADDR` & `VAULT_TOKEN` - For Vault (optional)
-- `SSL_COM_API_KEY` - For certificate provisioning
+Set (see `env.example`):
+- **Recommended:** `VAULT_ADDR`, `VAULT_TOKEN`, `VAULT_KEY_ID` (signing keys in Vault — no plaintext private key in the image)
+- **Alternative:** `C2PA_KEY_PASSWORD` (encrypted key file mode)
+- `SSL_COM_API_KEY` — For certificate provisioning / rotation (c2patool or SSL.com API)
 
 ### 3. Deploy
 
+Vault starts **automatically** with the stack (persistent file storage — not `server -dev`).
+
+**First-time production (avoid engine crash-loop before Vault has a token):**
+
 ```bash
-# Basic deployment (no Vault, no TLS)
-docker compose up -d
+docker compose -f docker-compose.production.yml up -d vault
+bash deploy/vault-init.sh   # needs jq + repo examples/*.pem on host
+# Add VAULT_TOKEN (and VAULT_KEY_ID=test-cert) from vault-keys/credentials.json to .env
+docker compose -f docker-compose.production.yml up -d
+```
 
-# With Vault
-docker compose --profile vault up -d
+**Development (from repo; builds engine, starts Vault + engine):**
 
-# With TLS (Caddy)
-docker compose --profile tls up -d
+```bash
+docker compose up -d vault
+bash deploy/vault-init.sh
+# Add VAULT_TOKEN + VAULT_KEY_ID to .env, then:
+docker compose up -d --force-recreate c2pa-server
+```
 
-# Full production (Vault + TLS)
-docker compose --profile vault --profile tls up -d
+**Local dev without Vault** (plaintext PEM): leave `VAULT_TOKEN` empty, keep `NODE_ENV=development`, and ensure `./examples` includes `private_key.pk8.pem` (not shipped in the engine image — mount only in dev compose).
+
+**TLS (Caddy)** — optional profile on the dev compose file:
+
+```bash
+docker compose --profile caddy up -d
 ```
 
 ### 4. Verify
@@ -60,59 +74,57 @@ curl -F "file=@signed.png" http://localhost:3000/v1/validate
 
 ## Deployment Options
 
-### Option 1: Minimal (Encrypted File)
+### Option 1: HashiCorp Vault (recommended)
 
-**Best for**: Single server, development, testing
+**Best for**: Production and conformance-aligned deployments (signing keys not stored as plaintext in the engine image).
+
+1. Start the stack (`docker compose up -d` or `docker compose -f docker-compose.production.yml up -d`).
+2. Run **`bash deploy/vault-init.sh`** once (requires `jq`, `examples/certificate.pem`, `examples/private_key.pk8.pem` on the host for the **test** seed).
+3. Set **`VAULT_TOKEN`** (root token from `vault-keys/credentials.json`) and **`VAULT_KEY_ID=test-cert`** (or your chosen id) in `.env`, then recreate the engine container.
+
+Secrets are stored at KV v2 paths:
+
+- `kv/data/ove/config/C2PA_PRIVATE_KEY_<VAULT_KEY_ID>` — `value` = PEM private key  
+- `kv/data/ove/config/C2PA_CERTIFICATE_<VAULT_KEY_ID>` — `value` = PEM certificate  
+
+Example manual put (production cert from SSL.com):
 
 ```bash
-# Use encrypted key file
+docker exec -e VAULT_TOKEN="$VAULT_TOKEN" ove-vault vault kv put \
+  kv/ove/config/C2PA_PRIVATE_KEY_ssl-prod-v1 value=@private.pem
+docker exec -e VAULT_TOKEN="$VAULT_TOKEN" ove-vault vault kv put \
+  kv/ove/config/C2PA_CERTIFICATE_ssl-prod-v1 value=@certificate.pem
+# Then set VAULT_KEY_ID=ssl-prod-v1 and restart c2pa-server
+```
+
+**After host reboot**, Vault may be **sealed**. Unseal with the key in `vault-keys/credentials.json` (or your offline backup):
+
+```bash
+docker exec ove-vault vault operator unseal "<unseal-key-from-credentials-json>"
+```
+
+For long-term production, plan **auto-unseal** or runbook unseal; do not commit unseal keys to git.
+
+**Security**:
+- Keys at rest in Vault; optional AppRole / limited tokens (see `packages/ove-hashicorp-vault`)
+
+### Option 2: Encrypted key file (no Vault)
+
+**Best for**: Single host, no Vault operator
+
+```bash
 C2PA_KEY_PASSWORD=your-password docker compose up -d
 ```
 
-**Security**:
-- ✅ Keys encrypted at rest (AES-256-GCM)
-- ✅ Meets Level 1 O.2 requirement
-- ⚠️ Password in environment
+Uses `examples/private_key.encrypted.json` + `examples/certificate.pem` (bundled public cert; encrypted blob matches password).
 
-### Option 2: Production (Vault)
+### Option 3: HTTPS edge (Caddy + Let’s Encrypt)
 
-**Best for**: Multi-server, high security, production
-
-```bash
-# Start with Vault
-docker compose --profile vault up -d
-
-# Store keys in Vault
-vault kv put kv/ove/config/C2PA_PRIVATE_KEY_prod value="$(cat private_key.pem)"
-vault kv put kv/ove/config/C2PA_CERTIFICATE_prod value="$(cat certificate.pem)"
-
-# Start server
-VAULT_TOKEN=your-token VAULT_KEY_ID=prod docker compose up -d
-```
+Use **`docker-compose.production.yml`** (inline Caddy + ACME) or **`docker compose --profile caddy`** with the dev compose file. Set `DOMAIN` / email env vars as documented in the compose files.
 
 **Security**:
-- ✅ Keys in Vault (encrypted + access controlled)
-- ✅ Audit logging
-- ✅ Key versioning
-- ✅ Exceeds Level 1 requirements
-
-### Option 3: Production + TLS
-
-**Best for**: Public-facing, production deployment
-
-```bash
-# Update Caddyfile with your domain
-nano Caddyfile
-
-# Start with TLS
-docker compose --profile vault --profile tls up -d
-```
-
-**Security**:
-- ✅ TLS 1.3 (O.5 requirement)
-- ✅ Automatic certificate management (Let's Encrypt)
-- ✅ Security headers
-- ✅ HTTPS enforcement
+- TLS at the edge (Let’s Encrypt)
+- Vault remains HTTP on the internal Docker network only
 
 ---
 
@@ -160,8 +172,8 @@ nano .env
 ### 4. Deploy
 
 ```bash
-# Build and start
-docker compose --profile tls up -d --build
+# Build and start (add --profile caddy for Caddy in dev compose)
+docker compose up -d --build
 
 # Check logs
 docker compose logs -f c2pa-server
@@ -215,8 +227,8 @@ docker compose logs
 # Follow C2PA server logs
 docker compose logs -f c2pa-server
 
-# View Caddy logs (if using TLS profile)
-docker compose --profile tls logs caddy
+# View Caddy logs (if using Caddy profile)
+docker compose --profile caddy logs caddy
 ```
 
 ### Metrics

@@ -82,17 +82,21 @@ export async function createEngineServer(): Promise<FastifyInstance> {
     });
   });
 
-  if (!existsSync(CERT_PATH) || !existsSync(KEY_PATH)) {
+  const useVault = Boolean(process.env.VAULT_ADDR && process.env.VAULT_TOKEN);
+
+  // Vault mode loads cert + key from KV; no local PEM files required.
+  if (!useVault && !existsSync(CERT_PATH)) {
     throw new Error(
-      'Example certificates not found — expected examples/certificate.pem and examples/private_key.pk8.pem',
+      'examples/certificate.pem not found — required for encrypted or plaintext key modes',
     );
   }
 
   fastify.log.info('Initializing C2PA signer...');
 
+  const isProduction = process.env.NODE_ENV === 'production';
   let signer: C2paSigner;
 
-  if (process.env.VAULT_ADDR && process.env.VAULT_TOKEN) {
+  if (useVault) {
     const { VaultConfigManager } = await import(
       '../packages/ove-hashicorp-vault/dist/index.js'
     );
@@ -102,7 +106,7 @@ export async function createEngineServer(): Promise<FastifyInstance> {
     });
     await vault.initialize();
     signer = await C2paSigner.create({
-      vaultKeyId: process.env.VAULT_KEY_ID || 'example-cert',
+      vaultKeyId: process.env.VAULT_KEY_ID || 'test-cert',
       vaultManager: vault,
       algorithm: 'es256',
     });
@@ -117,17 +121,22 @@ export async function createEngineServer(): Promise<FastifyInstance> {
       algorithm: 'es256',
     });
     fastify.log.info('Using encrypted key file');
-  } else if (existsSync(KEY_PATH)) {
+  } else if (!isProduction && existsSync(KEY_PATH)) {
     fastify.log.warn('Using plain PEM key (development only)');
     signer = await C2paSigner.create({
       certificatePath: CERT_PATH,
       privateKeyPath: KEY_PATH,
       algorithm: 'es256',
-      allowPlaintextKeys: true,
     });
+  } else if (isProduction) {
+    throw new Error(
+      'Production signing requires Vault (set VAULT_ADDR and VAULT_TOKEN) or an encrypted key ' +
+        '(set C2PA_KEY_PASSWORD for examples/private_key.encrypted.json, or mount your own encrypted key). ' +
+        'Plaintext PEM keys are not permitted in production (C2PA Generator / Level 1 alignment).',
+    );
   } else {
     throw new Error(
-      'No key source found. Configure Vault, encrypted key, or examples/private_key.pk8.pem',
+      'No key source found. Configure Vault, encrypted key (C2PA_KEY_PASSWORD), or examples/private_key.pk8.pem',
     );
   }
 

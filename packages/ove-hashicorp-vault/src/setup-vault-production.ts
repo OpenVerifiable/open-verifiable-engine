@@ -292,7 +292,7 @@ export async function main(): Promise<void> {
   // Check if Vault is running
   if (!isVaultRunning()) {
     console.error('❌ Vault container is not running');
-    console.error(`   Start it with: docker compose -f docker-compose.production.yml --profile vault up -d vault`);
+    console.error(`   Start it with: docker compose -f docker-compose.production.yml up -d vault`);
     process.exit(1);
   }
 
