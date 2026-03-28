@@ -20,6 +20,27 @@ export {
   type VaultConfigManager
 } from './vault-storage.js';
 
+// SSL.com C2PA enrollment + optional Vault bootstrap
+export {
+  generateKeyPair,
+  createCSR,
+  requestCertificate,
+  type CSRRequest,
+  type SSLConfig,
+  DEFAULT_SSLCOM_API_ENDPOINT,
+  DEFAULT_SSLCOM_CERTIFICATE_PROFILE_ID,
+  DEFAULT_SSLCOM_CONFORMING_PRODUCT_ID,
+  SSLCOM_CONFORMANCE_TEST_API_KEY
+} from './sslcom-certificate-request.js';
+
+export {
+  ensureVaultSigningKeys,
+  vaultBootstrapOptionsFromEnv,
+  type VaultBootstrapLogger,
+  type EnsureVaultSigningKeysOptions,
+  type VaultBootstrapAction
+} from './vault-bootstrap.js';
+
 // Key rotation (O.2 requirement)
 export {
   rotateKeys,

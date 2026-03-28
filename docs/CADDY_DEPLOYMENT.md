@@ -58,7 +58,7 @@ version: '3.8'
 services:
   # C2PA Server
   c2pa-server:
-    image: originvault/open-verifiable-engine:latest
+    image: ${DOCKER_IMAGE:-originvault/open-verifiable-engine:latest}
     container_name: ove-c2pa-server
     restart: unless-stopped
     environment:

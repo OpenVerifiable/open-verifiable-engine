@@ -133,10 +133,10 @@ npm run ove rotate-keys -- --file
 **Then rebuild and deploy:**
 ```bash
 # Rebuild Docker image
-docker build -t originvault/open-verifiable-engine:latest .
+docker build -t ${DOCKER_IMAGE:-originvault/open-verifiable-engine:latest} .
 
 # Push to Docker Hub
-docker push originvault/open-verifiable-engine:latest
+docker push ${DOCKER_IMAGE:-originvault/open-verifiable-engine:latest}
 
 # Deploy
 docker compose pull

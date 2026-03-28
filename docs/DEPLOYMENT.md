@@ -108,6 +108,23 @@ For long-term production, plan **auto-unseal** or runbook unseal; do not commit 
 **Security**:
 - Keys at rest in Vault; optional AppRole / limited tokens (see `packages/ove-hashicorp-vault`)
 
+**First-time keys in Vault:** `VAULT_KEY_ID` selects KV entries `C2PA_PRIVATE_KEY_<id>` and `C2PA_CERTIFICATE_<id>`. If they are missing, the engine fails unless you load them manually (`vault kv put`, CLI) or enable opt-in bootstrap:
+
+| Variable | Effect |
+|----------|--------|
+| `OVE_VAULT_BOOTSTRAP_FROM_EXAMPLES=1` | If the private key is missing, copy `examples/private_key.pk8.pem` and `examples/certificate.pem` into Vault (dev/smoke; cert may be expired). |
+| `OVE_VAULT_AUTO_PROVISION=1` | If the private key is missing, request a cert from `api.c2patool.io` and store it. Uses `SSL_COM_API_KEY` when set; otherwise the shared SSL.com conformance test API key (not for production). Requires outbound HTTPS and a Vault token with write access to `kv/ove/config/*`. |
+
+Bootstrap runs only when the private key is absent; existing keys are never overwritten.
+
+#### C2PA signing certificate renewal (SSL.com)
+
+The API does not renew the C2PA code-signing certificate automatically. Use the CLI on a host that can reach SSL.com (and Vault if applicable).
+
+- **Check only (Vault):** `pnpm exec tsx packages/ove-cli/bin/ove.ts renew-cert --vault --dry-run --days 30`
+- **Renew:** add `--yes` (or `OVE_RENEW_CERT_YES=1`), then set `VAULT_KEY_ID` to the new id printed and restart the service.
+- **File-based keys:** `ove renew-cert --file --yes` with `SSL_COM_API_KEY` and `C2PA_KEY_PASSWORD`.
+
 ### Option 2: Encrypted key file (no Vault)
 
 **Best for**: Single host, no Vault operator
@@ -123,7 +140,7 @@ Uses `examples/private_key.encrypted.json` + `examples/certificate.pem` (bundled
 Use **`docker-compose.production.yml`** (inline Caddy + ACME) or **`docker compose --profile caddy`** with the dev compose file. Set `DOMAIN` / email env vars as documented in the compose files.
 
 **Security**:
-- TLS at the edge (Let’s Encrypt)
+- TLS at the edge (Let's Encrypt)
 - Vault remains HTTP on the internal Docker network only
 
 ---

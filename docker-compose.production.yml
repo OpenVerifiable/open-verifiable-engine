@@ -6,7 +6,7 @@ version: '3.8'
 services:
   # C2PA API Server
   c2pa-server:
-    image: originvault/open-verifiable-engine:latest
+    image: ${DOCKER_IMAGE:-originvault/open-verifiable-engine:latest}
     container_name: ove-c2pa-server
     restart: unless-stopped
     depends_on:
@@ -27,6 +27,16 @@ services:
       - VAULT_ADDR=${VAULT_ADDR:-http://vault:8200}
       - VAULT_TOKEN=${VAULT_TOKEN:-}
       - VAULT_KEY_ID=${VAULT_KEY_ID:-test-cert}
+      # Optional first-start key bootstrap
+      - OVE_VAULT_BOOTSTRAP_FROM_EXAMPLES=${OVE_VAULT_BOOTSTRAP_FROM_EXAMPLES:-}
+      - OVE_VAULT_AUTO_PROVISION=${OVE_VAULT_AUTO_PROVISION:-}
+      - SSL_COM_API_KEY=${SSL_COM_API_KEY:-}
+      - SSL_COM_API_ENDPOINT=${SSL_COM_API_ENDPOINT:-}
+      - SSL_COM_CERTIFICATE_PROFILE_ID=${SSL_COM_CERTIFICATE_PROFILE_ID:-}
+      - SSL_COM_CONFORMING_PRODUCT_ID=${SSL_COM_CONFORMING_PRODUCT_ID:-}
+      - OVE_SSLCOM_CN=${OVE_SSLCOM_CN:-}
+      - OVE_SSLCOM_ORG=${OVE_SSLCOM_ORG:-}
+      - OVE_SSLCOM_COUNTRY=${OVE_SSLCOM_COUNTRY:-}
     volumes:
       - ./logs:/app/logs
     expose:

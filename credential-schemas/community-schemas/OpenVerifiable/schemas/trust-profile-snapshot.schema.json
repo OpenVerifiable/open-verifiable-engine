@@ -1,0 +1,150 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.openverifiable.org/v1/TrustProfileSnapshot",
+  "title": "Trust Profile Snapshot",
+  "description": "Point-in-time snapshot of the two-layer Trust Profile (discovered + configured) per D-21. Anchored as a DID-linked resource on cheqd. Receipts reference this snapshot by version_hash to ensure temporal integrity — a receipt always records which policy produced the evaluation.",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "description": "Semantic version of this snapshot format."
+    },
+    "profile_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Identifier for this Trust Profile (e.g. default-trust-project-v0.1)."
+    },
+    "version_hash": {
+      "type": "string",
+      "minLength": 1,
+      "description": "SHA-256 hash of the canonical JSON serialization of this snapshot. Immutable reference used in receipts."
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "newsroom_did": {
+      "type": ["string", "null"],
+      "format": "uri",
+      "description": "DID of the newsroom this profile belongs to."
+    },
+    "discovered_layer": {
+      "type": "object",
+      "description": "Data crawled from the newsroom's site. Refreshed passively. Versioned independently from the configured layer.",
+      "properties": {
+        "version": {
+          "type": "string",
+          "description": "Version identifier for this discovered layer snapshot."
+        },
+        "discovered_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the crawl that produced this layer ran."
+        },
+        "schema_org_type": {
+          "type": ["string", "null"],
+          "description": "Detected Schema.org type (e.g. Organization, NewsMediaOrganization). If Organization is detected, the product upgrades it to NewsMediaOrganization per PQ-13."
+        },
+        "policy_pages": {
+          "type": "object",
+          "description": "Policy page URLs found via Schema.org markup and known WordPress slug patterns.",
+          "properties": {
+            "ethics_policy_url": { "$ref": "#/$defs/nullableUri" },
+            "editorial_standards_url": { "$ref": "#/$defs/nullableUri" },
+            "corrections_policy_url": { "$ref": "#/$defs/nullableUri" },
+            "mission_url": { "$ref": "#/$defs/nullableUri" },
+            "funding_ownership_url": { "$ref": "#/$defs/nullableUri" },
+            "conflict_of_interest_url": { "$ref": "#/$defs/nullableUri" },
+            "diversity_commitment_url": { "$ref": "#/$defs/nullableUri" },
+            "diversity_report_url": { "$ref": "#/$defs/nullableUri" },
+            "feedback_mechanism_url": { "$ref": "#/$defs/nullableUri" },
+            "feedback_type": {
+              "type": ["string", "null"],
+              "description": "Type of feedback mechanism (form, email, phone)."
+            },
+            "corrections_process_url": { "$ref": "#/$defs/nullableUri" }
+          }
+        }
+      },
+      "required": ["version", "discovered_at"]
+    },
+    "configured_layer": {
+      "type": "object",
+      "description": "Admin-configured settings from the Policy Console. Versioned independently from the discovered layer.",
+      "properties": {
+        "version": {
+          "type": "string",
+          "description": "Version identifier for this configured layer snapshot."
+        },
+        "configured_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When this configuration was last saved."
+        },
+        "flag_severity_overrides": {
+          "type": "array",
+          "description": "Admin overrides to default flag severity levels. Empty array means all defaults apply.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "flag_type_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "severity": { "$ref": "#/$defs/severityLevel" }
+            },
+            "required": ["flag_type_id", "severity"]
+          }
+        },
+        "odrl_defaults": {
+          "type": "object",
+          "description": "Default ODRL rights expression settings embedded in every published manifest via cawg.training-mining assertion.",
+          "properties": {
+            "ai_training": { "$ref": "#/$defs/odrlUse" },
+            "ai_generative_training": { "$ref": "#/$defs/odrlUse" },
+            "ai_inference": { "$ref": "#/$defs/odrlUse" },
+            "republication": { "$ref": "#/$defs/odrlUse" }
+          },
+          "required": ["ai_training", "ai_generative_training", "ai_inference", "republication"]
+        },
+        "anchoring_policy": {
+          "type": "object",
+          "description": "Network anchoring configuration.",
+          "properties": {
+            "default_network": {
+              "type": "string",
+              "enum": ["testnet", "mainnet"]
+            },
+            "editor_override_permitted": {
+              "type": "boolean",
+              "description": "Whether editors can override the default anchoring decision per article."
+            }
+          },
+          "required": ["default_network", "editor_override_permitted"]
+        }
+      },
+      "required": ["version", "configured_at"]
+    },
+    "base_flag_registry_ref": {
+      "type": ["string", "null"],
+      "description": "registry_id of the base flag type registry this profile evaluates against."
+    }
+  },
+  "required": ["schema_version", "profile_id", "version_hash", "created_at", "discovered_layer", "configured_layer"],
+  "$defs": {
+    "nullableUri": {
+      "type": ["string", "null"],
+      "format": "uri"
+    },
+    "severityLevel": {
+      "type": "string",
+      "enum": ["informational", "review-required", "blocker"],
+      "description": "Phase 1A severity levels per D-20."
+    },
+    "odrlUse": {
+      "type": "string",
+      "enum": ["allowed", "notAllowed", "constrained"],
+      "description": "ODRL use value per cawg.training-mining v1.1 spec."
+    }
+  }
+}

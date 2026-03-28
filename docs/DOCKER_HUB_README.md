@@ -5,7 +5,7 @@ A production-ready C2PA (Coalition for Content Provenance and Authenticity) Leve
 ## Quick Start
 
 ```bash
-docker run -d -p 3010:3010 -e PORT=3010 openverifiable/c2pa-server:latest
+docker run -d -p 3010:3010 -e PORT=3010 originvault/open-verifiable-engine:latest
 ```
 
 ## What is C2PA?
@@ -32,7 +32,7 @@ C2PA is an open technical standard that allows publishers, creators, and consume
 # Start server
 docker run -d -p 3010:3010 \
   -e PORT=3010 \
-  openverifiable/c2pa-server:latest
+  originvault/open-verifiable-engine:latest
 
 # Check health
 curl http://localhost:3010/health
@@ -75,7 +75,7 @@ docker run -d -p 3010:3010 \
   -e VAULT_ADDR=http://vault:8200 \
   -e VAULT_TOKEN=your-token \
   -e VAULT_KEY_ID=your-key-id \
-  openverifiable/c2pa-server:latest
+  originvault/open-verifiable-engine:latest
 ```
 
 ### 2. Encrypted Keys (Level 1 Compliant)
@@ -84,14 +84,14 @@ docker run -d -p 3010:3010 \
 docker run -d -p 3010:3010 \
   -e C2PA_KEY_PASSWORD=your-password \
   -v ./certs:/app/examples:ro \
-  openverifiable/c2pa-server:latest
+  originvault/open-verifiable-engine:latest
 ```
 
 ### 3. Development Mode (NOT Level 1 Compliant)
 
 ```bash
 # Uses example certificates (for testing only)
-docker run -d -p 3010:3010 openverifiable/c2pa-server:latest
+docker run -d -p 3010:3010 originvault/open-verifiable-engine:latest
 ```
 
 ## Docker Compose
@@ -100,7 +100,7 @@ docker run -d -p 3010:3010 openverifiable/c2pa-server:latest
 version: '3.8'
 services:
   c2pa-server:
-    image: openverifiable/c2pa-server:latest
+    image: originvault/open-verifiable-engine:latest
     ports:
       - "3010:3010"
     environment:
@@ -187,7 +187,7 @@ Use a reverse proxy like Caddy or nginx:
 ```yaml
 services:
   c2pa-server:
-    image: openverifiable/c2pa-server:latest
+    image: originvault/open-verifiable-engine:latest
     environment:
       - PORT=3000
       - VAULT_TOKEN=${VAULT_TOKEN}

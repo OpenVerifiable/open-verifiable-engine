@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.openverifiable.org/v1/TrustReport",
+  "title": "Trust Report",
+  "description": "Evaluation report produced by evaluating a Trust Indicator Set against a Trust Profile. Per ISO 21617-1, this is the structured output of the profile-evaluator. Contains per-indicator results and aggregate status.",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "type": "string"
+    },
+    "evaluation_timestamp": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "profile_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Identifier of the Trust Profile used for evaluation."
+    },
+    "profile_hash": {
+      "type": "string",
+      "description": "SHA-256 hash of the Trust Profile at evaluation time."
+    },
+    "overall_status": {
+      "type": "string",
+      "enum": ["pass", "flagged", "fail", "clean", "error"],
+      "description": "Aggregate status. pass/clean = no flags. flagged = flags present, none at blocker. fail = blocker-level flags present. error = evaluation could not complete."
+    },
+    "indicator_results": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "indicator_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "type": "string",
+            "enum": ["pass", "flagged", "not_evaluable"],
+            "description": "Per-indicator outcome."
+          },
+          "evaluated_fields": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Which fields from the indicator set were evaluated."
+          },
+          "flags": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "flag_type_id values for open flags on this indicator."
+          }
+        },
+        "required": ["indicator_id", "status"]
+      }
+    },
+    "total_flags": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "total_acknowledged": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "all_flags_resolved": {
+      "type": "boolean"
+    }
+  },
+  "required": ["schema_version", "evaluation_timestamp", "profile_id", "overall_status", "indicator_results"]
+}

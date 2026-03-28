@@ -1,0 +1,79 @@
+{
+  "schema_version": "2.0.0",
+  "registry_id": "ove-trust-project-flags-v1",
+  "description": "Default flag type definitions for the OVE Trust Project evaluation profile. Maps Trust Project indicators to evaluable flag types with severity, editorial-language messages, and remediation guidance. Severity levels: informational, review-required, blocker.",
+  "flag_types": [
+    {
+      "flag_type_id": "missing_ethics_policy",
+      "indicator_id": "best_practices",
+      "severity": "informational",
+      "message": "No ethics or editorial standards policy found.",
+      "remediation_guidance": "Add your newsroom's ethics policy URL or editorial standards URL in the plugin settings.",
+      "remediation_url": ""
+    },
+    {
+      "flag_type_id": "missing_creator_name",
+      "indicator_id": "journalist_expertise",
+      "severity": "review-required",
+      "message": "Photographer or creator name not found.",
+      "remediation_guidance": "Add the photographer's name, or ask the contributor to provide it.",
+      "remediation_url": ""
+    },
+    {
+      "flag_type_id": "no_source_attribution",
+      "indicator_id": "references",
+      "severity": "informational",
+      "message": "No source attribution or provenance chain found.",
+      "remediation_guidance": "Add a source attribution or link to the original source.",
+      "remediation_url": ""
+    },
+    {
+      "flag_type_id": "no_c2pa_manifest",
+      "indicator_id": "references",
+      "severity": "informational",
+      "message": "No provenance chain found in this image.",
+      "remediation_guidance": "This image does not contain a provenance record. Most images in 2026 do not. No action required unless your newsroom's policy treats this differently.",
+      "remediation_url": ""
+    },
+    {
+      "flag_type_id": "invalid_c2pa_manifest",
+      "indicator_id": "references",
+      "severity": "review-required",
+      "message": "Provenance record found but did not pass integrity check.",
+      "remediation_guidance": "The image contains a provenance record, but its integrity could not be confirmed. Review the provenance details and verify the source with the contributor.",
+      "remediation_url": ""
+    },
+    {
+      "flag_type_id": "unknown_capture_method",
+      "indicator_id": "methods",
+      "severity": "review-required",
+      "message": "Capture method could not be determined.",
+      "remediation_guidance": "No information about how this image was captured is available. Ask the contributor about the capture workflow, or add capture method details.",
+      "remediation_url": ""
+    },
+    {
+      "flag_type_id": "no_diversity_commitment",
+      "indicator_id": "diverse_voices",
+      "severity": "informational",
+      "message": "No diversity commitment information found.",
+      "remediation_guidance": "Add your newsroom's diversity commitment URL in the plugin settings.",
+      "remediation_url": ""
+    },
+    {
+      "flag_type_id": "no_feedback_mechanism",
+      "indicator_id": "actionable_feedback",
+      "severity": "informational",
+      "message": "No reader feedback or corrections process found.",
+      "remediation_guidance": "Add your newsroom's feedback mechanism URL or corrections process URL in the plugin settings.",
+      "remediation_url": ""
+    },
+    {
+      "flag_type_id": "unrecognized_certificate_authority",
+      "indicator_id": "provenance",
+      "severity": "review-required",
+      "message": "Provenance record signed by an unrecognized certificate authority.",
+      "remediation_guidance": "The image has a provenance record, but the signing authority is not on the C2PA trust list. This does not mean the record is invalid — the authority may simply not be registered. Acknowledge this finding to proceed.",
+      "remediation_url": ""
+    }
+  ]
+}

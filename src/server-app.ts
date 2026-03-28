@@ -105,8 +105,24 @@ export async function createEngineServer(): Promise<FastifyInstance> {
       vaultToken: process.env.VAULT_TOKEN,
     });
     await vault.initialize();
+
+    const vaultKeyId = process.env.VAULT_KEY_ID || 'test-cert';
+    const { ensureVaultSigningKeys, vaultBootstrapOptionsFromEnv } = await import(
+      '../packages/ove-c2pa/dist/index.js'
+    );
+    const bootstrapOpts = vaultBootstrapOptionsFromEnv(process.cwd());
+    await ensureVaultSigningKeys({
+      vaultManager: vault,
+      vaultKeyId,
+      log: {
+        info: (msg: string) => fastify.log.info(msg),
+        warn: (msg: string) => fastify.log.warn(msg),
+      },
+      ...bootstrapOpts,
+    });
+
     signer = await C2paSigner.create({
-      vaultKeyId: process.env.VAULT_KEY_ID || 'test-cert',
+      vaultKeyId,
       vaultManager: vault,
       algorithm: 'es256',
     });

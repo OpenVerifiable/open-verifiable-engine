@@ -101,6 +101,29 @@ program
     await conformanceCommand();
   });
 
+// Scheduled / automated C2PA signing cert check + renewal (cron, CI)
+program
+  .command('renew-cert')
+  .description(
+    'Check signing certificate expiry; renew via SSL.com when within --days threshold (use with cron)'
+  )
+  .option('--vault', 'Use Vault for cert source and storage (default if VAULT_TOKEN is set)')
+  .option('--file', 'Use PEM file instead of Vault (needs --cert-path or C2PA_CERT_PATH)')
+  .option('--cert-path <path>', 'Path to signing certificate PEM (file mode)')
+  .option('--current-key-id <id>', 'Vault key id (default: VAULT_KEY_ID or c2pa-cert-v1)')
+  .option('--new-key-id <id>', 'Explicit new Vault key id after rotation')
+  .option('--days <n>', 'Renew if notAfter is within this many days', '30')
+  .option('--dry-run', 'Print status only; do not call SSL.com or write Vault')
+  .option('--yes', 'Confirm non-interactive renewal (required unless dry-run)')
+  .option('--cn <name>', 'Certificate Common Name', 'Open Verifiable Engine')
+  .option('--org <name>', 'Organization name', 'Open Verifiable')
+  .option('--country <code>', 'Country code', 'US')
+  .option('--backup-path <path>', 'Backup directory for previous key material')
+  .action(async (cmdOptions) => {
+    const { renewCertCommand } = await import('../src/commands/renew-cert.js');
+    await renewCertCommand(cmdOptions);
+  });
+
 // Key rotation command (O.2 requirement)
 program
   .command('rotate-keys')

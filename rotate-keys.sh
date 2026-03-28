@@ -244,8 +244,8 @@ elif [ "$METHOD" = "file" ]; then
     echo -e "${GREEN}🎉 Rotation Complete!${NC}\n"
     
     echo -e "${BLUE}📝 Next Steps:${NC}"
-    echo "   1. Rebuild Docker image: docker build -t originvault/open-verifiable-engine:latest ."
-    echo "   2. Push to Docker Hub: docker push originvault/open-verifiable-engine:latest"
+    echo "   1. Rebuild Docker image: docker build -t \${DOCKER_IMAGE:-originvault/open-verifiable-engine:latest} ."
+    echo "   2. Push to Docker Hub: docker push \${DOCKER_IMAGE:-originvault/open-verifiable-engine:latest}"
     echo "   3. Deploy to production"
     echo ""
     

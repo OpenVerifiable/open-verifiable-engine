@@ -1,0 +1,249 @@
+# OVE Default Trust Project Profile
+# Evaluates content against the 8 Trust Project indicators using the engine's
+# merged indicator format. Expressions return true when a gap exists (flag fires),
+# false when the indicator is satisfied.
+#
+# Profile format: ISO 21617-1 multi-document YAML for the jpeg-trust-evaluator.
+# Severity is not carried in this profile — it comes from the flag-types.json registry.
+#
+# Data contract: expressions query the engine's merged indicator set, which has
+# top-level c2pa_manifest_present/c2pa_manifest_valid booleans and an indicators
+# object with 8 named branches (best_practices, journalist_expertise, type_of_work,
+# references, methods, locally_sourced, diverse_voices, actionable_feedback).
+---
+profile_metadata:
+  name: OVE Default Trust Project Profile
+  issuer: OpenVerifiable
+  version: 1.0.0
+  date: 2026-03-24T00:00:00.000Z
+  language: en
+
+"ov:profile_info":
+  description: >
+    Default evaluation profile mapping the 8 Trust Project indicators
+    to evaluable flag rules. Ships with Phase 1A and governs all
+    evaluations until the newsroom customizes via the Policy Console.
+  registry: ove-trust-project-flags-v1
+
+expressions:
+  _hasBestPractices: >
+    indicators.best_practices.ethics_policy_url ||
+    indicators.best_practices.editorial_standards_url
+  _hasCreatorName: >
+    indicators.journalist_expertise.creator_name
+  _hasSourceAttribution: >
+    indicators.references.source_attribution ||
+    indicators.references.provenance_chain_depth > 0
+  _hasCaptureInfo: >
+    indicators.methods.capture_method != "unknown" ||
+    indicators.methods.editing_history
+  _hasDiversityCommitment: >
+    indicators.diverse_voices.diversity_commitment_url
+  _hasFeedbackMechanism: >
+    indicators.actionable_feedback.feedback_mechanism_url ||
+    indicators.actionable_feedback.corrections_process_url
+
+---
+# Section 1 — Org-Level Indicators (Best Practices, Diverse Voices, Actionable Feedback)
+
+- id: org_indicators
+  description: Section 1 — Organization-Level Trust Project Indicators
+  title: Organization Standards
+  report_text: >
+    This section evaluates organization-level Trust Project indicators
+    configured in the newsroom's settings.
+
+- id: missing_ethics_policy
+  description: >
+    Checks whether the newsroom has provided an ethics policy URL or
+    editorial standards URL. Both missing triggers the flag.
+  expression: >
+    !indicators.best_practices.ethics_policy_url &&
+    !indicators.best_practices.editorial_standards_url
+  report_text:
+    "true":
+      en: >
+        No ethics or editorial standards policy found.
+        The newsroom has not provided an ethics policy URL or
+        editorial standards URL.
+    "false":
+      en: >
+        Editorial standards information is available.
+        The newsroom has provided ethics or editorial standards
+        policy information.
+
+- id: no_diversity_commitment
+  description: >
+    Checks whether the newsroom has provided a diversity commitment URL.
+  expression: >
+    !indicators.diverse_voices.diversity_commitment_url
+  report_text:
+    "true":
+      en: >
+        No diversity commitment information found.
+        The newsroom has not provided a diversity commitment URL.
+    "false":
+      en: >
+        Diversity commitment information is available.
+        The newsroom has provided a diversity commitment URL.
+
+- id: no_feedback_mechanism
+  description: >
+    Checks whether the newsroom has provided a feedback mechanism URL
+    or corrections process URL. Both missing triggers the flag.
+  expression: >
+    !indicators.actionable_feedback.feedback_mechanism_url &&
+    !indicators.actionable_feedback.corrections_process_url
+  report_text:
+    "true":
+      en: >
+        No reader feedback or corrections process found.
+        The newsroom has not provided a feedback mechanism URL
+        or corrections process URL.
+    "false":
+      en: >
+        Reader feedback information is available.
+        The newsroom has provided feedback or corrections
+        process information.
+
+---
+# Section 2 — Per-Content Indicators (Journalist Expertise, References, Methods)
+
+- id: content_indicators
+  description: Section 2 — Per-Content Trust Project Indicators
+  title: Content Evaluation
+  report_text: >
+    This section evaluates per-content Trust Project indicators
+    extracted from the image and provided by the editor.
+
+- id: missing_creator_name
+  description: >
+    Checks whether a photographer or creator name was found in image
+    metadata or provided by the editor.
+  expression: >
+    !indicators.journalist_expertise.creator_name
+  report_text:
+    "true":
+      en: >
+        Photographer or creator name not found.
+        No creator name was found in the image metadata,
+        and none has been provided by the editor.
+    "false":
+      en: >
+        Creator name is available.
+        A photographer or creator name was found or provided.
+
+- id: no_source_attribution
+  description: >
+    Checks whether source attribution or a provenance chain exists.
+    Both missing source attribution and zero provenance chain depth
+    triggers the flag.
+  expression: >
+    !indicators.references.source_attribution &&
+    indicators.references.provenance_chain_depth == 0
+  report_text:
+    "true":
+      en: >
+        No source attribution or provenance chain found.
+        No source attribution has been provided, and the image
+        has no recorded provenance chain.
+    "false":
+      en: >
+        Source information is available.
+        Source attribution or a provenance chain is present.
+
+- id: unknown_capture_method
+  description: >
+    Checks whether the capture method is unknown and no editing
+    history is available. Both conditions must be true to trigger.
+  expression: >
+    indicators.methods.capture_method == "unknown" &&
+    !indicators.methods.editing_history
+  report_text:
+    "true":
+      en: >
+        Capture method could not be determined.
+        No information about how this image was captured
+        or edited is available.
+    "false":
+      en: >
+        Capture or editing information is available.
+        The image has capture method or editing history data.
+
+---
+# Section 3 — C2PA Provenance
+
+- id: provenance_indicators
+  description: Section 3 — C2PA Provenance Evaluation
+  title: Provenance Chain
+  report_text: >
+    This section evaluates the presence and integrity of the
+    image's provenance record.
+
+- id: no_c2pa_manifest
+  description: >
+    Checks whether the image contains a C2PA provenance record.
+    Absence is informational — most images in 2026 have no manifest.
+  expression: >
+    !c2pa_manifest_present
+  report_text:
+    "true":
+      en: >
+        No provenance chain found in this image.
+        This image does not contain a provenance record.
+        This is the normal state for most images.
+    "false":
+      en: >
+        Provenance record present.
+        This image contains a provenance record.
+
+- id: invalid_c2pa_manifest
+  description: >
+    Checks whether a present C2PA manifest did not meet validation
+    requirements. Only fires when a manifest exists but is invalid.
+  expression: >
+    c2pa_manifest_present && c2pa_manifest_valid == false
+  report_text:
+    "true":
+      en: >
+        Provenance record found but did not meet integrity requirements.
+        The image contains a provenance record, but its integrity
+        could not be confirmed.
+    "false":
+      en: >
+        Provenance record integrity confirmed.
+        The provenance record met the integrity check requirements,
+        or no provenance record is present.
+
+---
+# Section 4 — Compliance Roll-Up
+
+- id: compliance_info
+  description: Section 4 — Profile Compliance
+  title: Evaluation Summary
+  report_text: >
+    This section summarizes the overall evaluation outcome
+    against the OVE Default Trust Project Profile.
+
+- id: jpt:profile_compliance
+  description: >
+    Profile compliance requires all review-required indicators to be
+    satisfied: creator name present, C2PA manifest valid (if present),
+    and capture method determinable. Informational flags do not affect
+    compliance.
+  expression: >
+    !@.profile.missing_creator_name &&
+    !@.profile.invalid_c2pa_manifest &&
+    !@.profile.unknown_capture_method
+  report_text:
+    "true":
+      en: >
+        All review-required indicators are satisfied.
+        This content meets the requirements of the
+        OVE Default Trust Project Profile.
+    "false":
+      en: >
+        One or more review-required indicators need attention.
+        This content has findings that the newsroom's
+        editorial standards require review before publishing
+        with a trust mark.

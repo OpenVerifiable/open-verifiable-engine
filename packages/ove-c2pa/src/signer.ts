@@ -221,8 +221,9 @@ export class C2paSigner {
         throw new Error(`Key "${privKeyName}" not found in Vault`);
       }
       
+      // Certificates are stored under KV public path (secret=false in VaultConfigManager)
       const certPem = await Promise.resolve(
-        config.vaultManager.get(certName, undefined, true)
+        config.vaultManager.get(certName, undefined, false)
       );
       if (!certPem) {
         throw new Error(`Certificate "${certName}" not found in Vault`);
@@ -232,7 +233,7 @@ export class C2paSigner {
       let chainPem: string | undefined;
       try {
         chainPem = await Promise.resolve(
-          config.vaultManager.get(chainName, undefined, true)
+          config.vaultManager.get(chainName, undefined, false)
         );
       } catch {
         // Chain is optional, ignore errors

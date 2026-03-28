@@ -43,6 +43,14 @@ describe('VaultConfigManager', () => {
   describe('initialize', () => {
     it('should initialize successfully when Vault is available', async () => {
       mockVaultClient.status.mockResolvedValue({ initialized: true });
+      mockVaultClient.read.mockResolvedValue({
+        data: {
+          'kv/': {
+            type: 'kv',
+            options: { version: '2' },
+          },
+        },
+      });
 
       const result = await manager.initialize();
 
@@ -53,6 +61,32 @@ describe('VaultConfigManager', () => {
         endpoint: 'http://localhost:8200',
         token: 'test-token',
       });
+      expect(mockVaultClient.read).toHaveBeenCalledWith('sys/mounts');
+    });
+
+    it('should auto-enable kv v2 mount when missing', async () => {
+      mockVaultClient.status.mockResolvedValue({ initialized: true });
+      mockVaultClient.read.mockResolvedValue({ data: {} });
+      mockVaultClient.write.mockResolvedValue({});
+
+      const result = await manager.initialize();
+
+      expect(result).toBe(true);
+      expect(mockVaultClient.write).toHaveBeenCalledWith('sys/mounts/kv', {
+        type: 'kv',
+        options: { version: '2' },
+      });
+    });
+
+    it('should fail with clear error when kv mount cannot be enabled', async () => {
+      mockVaultClient.status.mockResolvedValue({ initialized: true });
+      mockVaultClient.read.mockResolvedValue({ data: {} });
+      mockVaultClient.write.mockRejectedValue(new Error('permission denied'));
+
+      const result = await manager.initialize();
+
+      expect(result).toBe(false);
+      expect(manager.isVaultAvailable()).toBe(false);
     });
 
     it('should fail gracefully when Vault is unavailable', async () => {
@@ -79,7 +113,17 @@ describe('VaultConfigManager', () => {
   describe('get', () => {
     beforeEach(async () => {
       mockVaultClient.status.mockResolvedValue({ initialized: true });
+      mockVaultClient.read.mockResolvedValue({
+        data: {
+          'kv/': {
+            type: 'kv',
+            options: { version: '2' },
+          },
+        },
+      });
       await manager.initialize();
+      mockVaultClient.read.mockClear();
+      mockVaultClient.write.mockClear();
     });
 
     it('should get value from Vault when available', async () => {
@@ -180,7 +224,17 @@ describe('VaultConfigManager', () => {
   describe('getMany', () => {
     beforeEach(async () => {
       mockVaultClient.status.mockResolvedValue({ initialized: true });
+      mockVaultClient.read.mockResolvedValue({
+        data: {
+          'kv/': {
+            type: 'kv',
+            options: { version: '2' },
+          },
+        },
+      });
       await manager.initialize();
+      mockVaultClient.read.mockClear();
+      mockVaultClient.write.mockClear();
     });
 
     it('should get multiple values from Vault', async () => {
@@ -214,7 +268,17 @@ describe('VaultConfigManager', () => {
   describe('set', () => {
     beforeEach(async () => {
       mockVaultClient.status.mockResolvedValue({ initialized: true });
+      mockVaultClient.read.mockResolvedValue({
+        data: {
+          'kv/': {
+            type: 'kv',
+            options: { version: '2' },
+          },
+        },
+      });
       await manager.initialize();
+      mockVaultClient.read.mockClear();
+      mockVaultClient.write.mockClear();
     });
 
     it('should set value in Vault', async () => {
@@ -304,7 +368,16 @@ describe('VaultConfigManager', () => {
       });
 
       mockVaultClient.status.mockResolvedValue({ initialized: true });
+      mockVaultClient.read.mockResolvedValue({
+        data: {
+          'custom-kv/': {
+            type: 'kv',
+            options: { version: '2' },
+          },
+        },
+      });
       await customManager.initialize();
+      mockVaultClient.read.mockClear();
 
       mockVaultClient.read.mockResolvedValue({
         data: { data: { value: 'value' } },
@@ -325,7 +398,16 @@ describe('VaultConfigManager', () => {
       });
 
       mockVaultClient.status.mockResolvedValue({ initialized: true });
+      mockVaultClient.read.mockResolvedValue({
+        data: {
+          'kv/': {
+            type: 'kv',
+            options: { version: '2' },
+          },
+        },
+      });
       await customManager.initialize();
+      mockVaultClient.read.mockClear();
 
       mockVaultClient.read.mockResolvedValue({
         data: { data: { value: 'value' } },

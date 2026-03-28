@@ -1,0 +1,44 @@
+# Weekly smoke check: C2PA *signing* certificate expiry (SSL.com), file-based dry-run.
+# Does not call SSL.com or mutate Vault. For production Vault renewal, run on a host
+# that can reach your Vault (cron/systemd) — see docs/DEPLOYMENT.md § C2PA signing certificate renewal.
+
+name: C2PA signing cert renewal (dry-run)
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 6 * * 1' # Monday 06:00 UTC
+
+jobs:
+  dry-run:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/ove-cli
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v2
+        with:
+          version: 10.23.0
+
+      - name: Install dependencies
+        working-directory: .
+        run: pnpm install --frozen-lockfile
+
+      - name: Build packages
+        working-directory: .
+        run: |
+          pnpm --filter @ove/hashicorp-vault build
+          pnpm --filter @ove/c2pa build
+
+      - name: Check signing cert expiry (dry-run)
+        run: pnpm exec tsx bin/ove.ts renew-cert --file --dry-run --days 30

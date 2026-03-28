@@ -612,8 +612,8 @@ elif [ "$METHOD" = "file" ]; then
     echo "🎉 Rotation Complete!"
     echo ""
     echo "📝 Next Steps:"
-    echo "   1. Push new Docker image: docker build -t originvault/open-verifiable-engine:latest ."
-    echo "   2. Push to Docker Hub: docker push originvault/open-verifiable-engine:latest"
+    echo "   1. Push new Docker image: docker build -t ${DOCKER_IMAGE:-originvault/open-verifiable-engine:latest} ."
+    echo "   2. Push to Docker Hub: docker push ${DOCKER_IMAGE:-originvault/open-verifiable-engine:latest}"
     echo "   3. Keep old keys for 30 days in: $BACKUP_DIR"
     echo ""
     

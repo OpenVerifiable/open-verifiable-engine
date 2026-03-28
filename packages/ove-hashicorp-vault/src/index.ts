@@ -104,6 +104,7 @@ export class VaultConfigManager {
       if (!status) {
         throw new Error('Vault status check failed');
       }
+      await this.ensureKvMount();
       this.vaultAvailable = true;
       console.log(`✅ Vault config manager initialized (${this.options.vaultAddr})`);
       console.log(`🔐 Vault available: ${this.vaultAvailable}`);
@@ -310,6 +311,55 @@ export class VaultConfigManager {
     }
 
     return undefined;
+  }
+
+  /**
+   * Ensure KV v2 mount exists at configured mount path.
+   *
+   * This fixes first-start scenarios where Vault is reachable but the `kv` mount
+   * has not been created yet (common with fresh dev containers).
+   */
+  private async ensureKvMount(): Promise<void> {
+    if (!this.client) {
+      return;
+    }
+
+    const mountPath = `${this.options.kvMount}/`;
+
+    try {
+      const mountsResponse = await this.client.read('sys/mounts');
+      const mounts = mountsResponse?.data as Record<string, { type?: string; options?: Record<string, string> }> | undefined;
+      const existing = mounts?.[mountPath];
+
+      if (existing?.type === 'kv' && (existing?.options?.version || '1') === '2') {
+        return;
+      }
+    } catch {
+      // If listing mounts fails, attempt enable anyway and rely on Vault response.
+    }
+
+    try {
+      await this.client.write(`sys/mounts/${this.options.kvMount}`, {
+        type: 'kv',
+        options: { version: '2' },
+      });
+      console.log(`✅ Enabled Vault KV v2 mount at "${this.options.kvMount}/"`);
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : String(error);
+      // Treat "already in use" as success (race-safe / idempotent).
+      if (
+        errorMessage.includes('path is already in use') ||
+        errorMessage.includes('existing mount at') ||
+        errorMessage.includes('already mounted')
+      ) {
+        return;
+      }
+      throw new Error(
+        `Vault is reachable but KV mount "${this.options.kvMount}/" is unavailable and could not be auto-enabled. ` +
+        `Configure Vault with KV v2 at that path or use a token with sys/mounts write permissions. ` +
+        `Original error: ${errorMessage}`
+      );
+    }
   }
 }
 

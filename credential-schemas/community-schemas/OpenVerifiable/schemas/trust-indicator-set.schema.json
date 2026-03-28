@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.openverifiable.org/v1/TrustIndicatorSet",
+  "title": "Trust Indicator Set",
+  "description": "Structured indicator data extracted from an image per ISO 21617-1 (JPEG Trust). Produced by the indicator-extractor service. This is a permissive stub schema for Phase 1A; tighten when the indicator-extractor output shape is formalized against the JPEG Trust Part 2 spec.",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "type": "string"
+    },
+    "extraction_timestamp": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "extraction_source": {
+      "type": "string",
+      "description": "Source of extraction: c2pa, exif, mixed."
+    },
+    "asset_ref": {
+      "type": "object",
+      "properties": {
+        "attachment_id": {
+          "oneOf": [
+            { "type": "integer" },
+            { "type": "null" }
+          ]
+        },
+        "file_hash": { "type": "string" },
+        "file_type": { "type": "string" }
+      },
+      "required": ["file_hash", "file_type"]
+    },
+    "c2pa_manifest_present": { "type": "boolean" },
+    "c2pa_manifest_valid": {
+      "type": ["boolean", "null"]
+    },
+    "indicators": {
+      "type": "object",
+      "description": "Per-indicator branch data. Keys are indicator IDs (best_practices, journalist_expertise, etc.).",
+      "properties": {
+        "best_practices": { "type": "object" },
+        "journalist_expertise": { "type": "object" },
+        "type_of_work": { "type": "object" },
+        "references": { "type": "object" },
+        "methods": { "type": "object" },
+        "locally_sourced": { "type": "object" },
+        "diverse_voices": { "type": "object" },
+        "actionable_feedback": { "type": "object" }
+      }
+    }
+  },
+  "required": ["schema_version"]
+}

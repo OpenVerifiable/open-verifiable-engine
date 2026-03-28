@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.openverifiable.org/v1/FlagInstance",
+  "title": "Flag Instance",
+  "description": "A single flag instance produced by the evaluation pipeline. Represents one deviation from the Trust Profile with severity, disposition, and remediation metadata.",
+  "type": "object",
+  "properties": {
+    "flag_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Deterministic identifier for this flag instance."
+    },
+    "flag_type_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Identifier referencing a flag type in the flag registry."
+    },
+    "indicator_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Trust Project indicator this flag relates to."
+    },
+    "severity": {
+      "type": "string",
+      "enum": ["informational", "review-required", "blocker"],
+      "description": "Phase 1A severity levels per D-20."
+    },
+    "message": {
+      "type": "string",
+      "description": "Editorial-language description of what the newsroom's policy requires and what is missing or unexpected."
+    },
+    "remediation_guidance": {
+      "type": "string",
+      "description": "Actionable remediation hint in editorial language."
+    },
+    "remediation_url": {
+      "type": "string",
+      "description": "Optional URL for further remediation information."
+    },
+    "status": {
+      "type": "string",
+      "enum": ["open", "resolved", "acknowledged"],
+      "description": "Current disposition of this flag (D-9 three disposition states)."
+    },
+    "resolved_by": {
+      "type": ["integer", "string", "null"],
+      "description": "Identifier of the editor who resolved. Display name in receipt per R14."
+    },
+    "resolved_at": {
+      "type": ["string", "null"],
+      "format": "date-time"
+    },
+    "resolved_via": {
+      "type": ["string", "null"],
+      "enum": ["sidebar_input", "re_evaluation", "automated", null],
+      "description": "Resolution mechanism."
+    },
+    "acknowledged": {
+      "type": "boolean"
+    },
+    "acknowledged_by": {
+      "type": ["integer", "string", "null"],
+      "description": "Identifier of the editor who acknowledged."
+    },
+    "acknowledged_at": {
+      "type": ["string", "null"],
+      "format": "date-time"
+    }
+  },
+  "required": ["flag_id", "flag_type_id", "indicator_id", "severity", "message", "status"]
+}

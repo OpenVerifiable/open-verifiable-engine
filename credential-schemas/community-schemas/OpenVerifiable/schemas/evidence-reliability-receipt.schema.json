@@ -1,0 +1,268 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.openverifiable.org/v1/EvidenceReliabilityReceipt",
+  "title": "Evidence Reliability Receipt",
+  "description": "Article-level verifiable credential recording all flag dispositions at publish time. Per D-22: Trust Reports live in individual image manifests; the receipt is a single article-level VC anchored via the article DID.",
+  "type": "object",
+  "properties": {
+    "@context": {
+      "type": "array",
+      "items": { "type": "string", "format": "uri" },
+      "default": [
+        "https://www.w3.org/ns/credentials/v2",
+        "https://schemas.originvault.box/contexts/v1/receipt"
+      ]
+    },
+    "type": {
+      "type": "array",
+      "items": { "type": "string" },
+      "minItems": 2,
+      "allOf": [
+        { "contains": { "const": "VerifiableCredential" } },
+        { "contains": { "const": "EvidenceReliabilityReceipt" } }
+      ]
+    },
+    "issuer": {
+      "oneOf": [
+        { "$ref": "#/$defs/nonEmptyUri" },
+        {
+          "type": "object",
+          "properties": {
+            "id": { "$ref": "#/$defs/nonEmptyUri" },
+            "name": { "$ref": "#/$defs/nonEmptyString" }
+          },
+          "required": ["id"]
+        }
+      ]
+    },
+    "validFrom": { "$ref": "#/$defs/dateTimeString" },
+    "validUntil": { "$ref": "#/$defs/dateTimeString" },
+    "issuanceDate": { "$ref": "#/$defs/dateTimeString" },
+    "credentialSubject": {
+      "type": "object",
+      "properties": {
+        "article": {
+          "type": "object",
+          "description": "The published article this receipt attests to.",
+          "properties": {
+            "post_id": {
+              "oneOf": [
+                { "type": "string" },
+                { "type": "integer" }
+              ]
+            },
+            "title": { "type": "string" },
+            "url": { "type": "string", "format": "uri" },
+            "did": {
+              "type": "string",
+              "format": "uri",
+              "description": "Article DID when anchored on the decentralized network."
+            }
+          },
+          "required": ["post_id"]
+        },
+        "publisher": {
+          "type": "object",
+          "description": "The newsroom that performed the evaluation and published.",
+          "properties": {
+            "name": { "$ref": "#/$defs/nonEmptyString" },
+            "org_did": {
+              "type": ["string", "null"],
+              "format": "uri",
+              "description": "Newsroom organizational DID."
+            },
+            "trust_framework": {
+              "type": ["string", "null"],
+              "format": "uri",
+              "description": "DID of the trust framework the newsroom operates under."
+            }
+          },
+          "required": ["name"]
+        },
+        "evaluation_summary": {
+          "type": "object",
+          "description": "Aggregate evaluation outcome across all components.",
+          "properties": {
+            "evaluated_at": { "$ref": "#/$defs/dateTimeString" },
+            "profile_ref": {
+              "type": "object",
+              "description": "Reference to the Trust Profile version active at evaluation time.",
+              "properties": {
+                "profile_id": { "$ref": "#/$defs/nonEmptyString" },
+                "profile_hash": { "$ref": "#/$defs/nonEmptyString" },
+                "discovered_layer_version": { "type": "string" },
+                "configured_layer_version": { "type": "string" }
+              },
+              "required": ["profile_id", "profile_hash"]
+            },
+            "overall_status": {
+              "type": "string",
+              "enum": ["clean", "flagged", "error"]
+            },
+            "total_flags": { "type": "integer", "minimum": 0 },
+            "total_resolved": { "type": "integer", "minimum": 0 },
+            "total_acknowledged": { "type": "integer", "minimum": 0 },
+            "total_open": { "type": "integer", "minimum": 0 }
+          },
+          "required": ["evaluated_at", "profile_ref", "overall_status", "total_flags"]
+        },
+        "components": {
+          "type": "array",
+          "description": "Per-image evaluation components. One entry per evaluated image in the article.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "attachment_id": {
+                "oneOf": [
+                  { "type": "string" },
+                  { "type": "integer" }
+                ]
+              },
+              "file_hash": { "$ref": "#/$defs/nonEmptyString" },
+              "file_type": { "$ref": "#/$defs/nonEmptyString" },
+              "c2pa_manifest_present": { "type": "boolean" },
+              "c2pa_manifest_hash": { "type": ["string", "null"] },
+              "trust_report_ref": {
+                "type": ["string", "null"],
+                "description": "Manifest assertion label for the embedded Trust Report (e.g. jpt.report)."
+              }
+            },
+            "required": ["attachment_id", "file_hash", "file_type", "c2pa_manifest_present"]
+          }
+        },
+        "flag_dispositions": {
+          "type": "array",
+          "description": "All flag dispositions at publish time, across all components.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "flag_type_id": { "$ref": "#/$defs/nonEmptyString" },
+              "indicator_id": { "$ref": "#/$defs/nonEmptyString" },
+              "severity": { "$ref": "#/$defs/severityLevel" },
+              "disposition": {
+                "type": "string",
+                "enum": ["resolved", "acknowledged", "open"]
+              },
+              "resolution_source": {
+                "type": "string",
+                "enum": ["automated", "editor-provided", "editor-corrected"],
+                "description": "How the flag was resolved. Present only when disposition is resolved."
+              },
+              "resolved_by": {
+                "type": ["string", "null"],
+                "description": "Display name of the editor who resolved. Redactable per R14."
+              },
+              "resolved_at": { "$ref": "#/$defs/nullableDateTimeString" },
+              "resolved_via": {
+                "type": ["string", "null"],
+                "description": "Mechanism used (e.g. sidebar_input, re_evaluation)."
+              },
+              "acknowledged_by": {
+                "type": ["string", "null"],
+                "description": "Display name of the editor who acknowledged. Redactable per R14."
+              },
+              "acknowledged_at": { "$ref": "#/$defs/nullableDateTimeString" },
+              "acknowledged_reason": {
+                "type": ["string", "null"],
+                "description": "Structured reason from picker, required for blocker-level acknowledgments."
+              },
+              "acknowledged_note": {
+                "type": ["string", "null"],
+                "description": "Optional free-text note from the editor."
+              },
+              "component_ref": {
+                "oneOf": [
+                  { "type": "string" },
+                  { "type": "integer" },
+                  { "type": "null" }
+                ],
+                "description": "attachment_id of the component this flag relates to."
+              }
+            },
+            "required": ["flag_type_id", "indicator_id", "severity", "disposition"]
+          }
+        },
+        "asset_ref": {
+          "type": "object",
+          "description": "Legacy single-asset reference. Retained for backward compatibility during migration.",
+          "properties": {
+            "file_hash": { "type": "string" },
+            "file_type": { "type": "string" },
+            "c2pa_manifest_hash": { "type": ["string", "null"] },
+            "attachment_id": {
+              "oneOf": [
+                { "type": "string" },
+                { "type": "integer" }
+              ]
+            }
+          }
+        },
+        "evaluation": {
+          "type": "object",
+          "description": "Legacy nested evaluation block. Retained for backward compatibility during migration."
+        },
+        "organization": {
+          "type": "object",
+          "description": "Legacy organization block. Superseded by publisher.",
+          "properties": {
+            "name": { "type": "string" },
+            "org_did": { "type": ["string", "null"] }
+          }
+        },
+        "disposition": {
+          "type": "object",
+          "description": "Legacy offline disposition block."
+        },
+        "flags": {
+          "type": "array",
+          "description": "Legacy top-level flags array from offline receipt."
+        },
+        "post_id": {
+          "description": "Legacy post_id at credentialSubject root from offline receipt.",
+          "oneOf": [
+            { "type": "string" },
+            { "type": "integer" }
+          ]
+        }
+      }
+    },
+    "proof": {
+      "type": "object",
+      "description": "W3C Data Integrity proof or development/mock placeholder.",
+      "properties": {
+        "type": { "type": "string" },
+        "cryptosuite": { "type": "string" },
+        "created": { "$ref": "#/$defs/dateTimeString" },
+        "verificationMethod": { "type": "string" },
+        "proofPurpose": { "type": "string" },
+        "proofValue": { "type": "string" }
+      },
+      "required": ["type", "created", "verificationMethod", "proofPurpose", "proofValue"]
+    }
+  },
+  "required": ["@context", "type", "issuer", "credentialSubject", "proof"],
+  "$defs": {
+    "nonEmptyUri": {
+      "type": "string",
+      "format": "uri",
+      "minLength": 1
+    },
+    "nonEmptyString": {
+      "type": "string",
+      "minLength": 1
+    },
+    "dateTimeString": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "nullableDateTimeString": {
+      "type": ["string", "null"],
+      "format": "date-time"
+    },
+    "severityLevel": {
+      "type": "string",
+      "enum": ["informational", "review-required", "blocker"],
+      "description": "Phase 1A severity levels per D-20."
+    }
+  }
+}

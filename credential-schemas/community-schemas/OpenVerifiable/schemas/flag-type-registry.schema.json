@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.openverifiable.org/v1/FlagTypeRegistry",
+  "title": "Flag Type Registry",
+  "description": "Registry of flag type definitions used by the OriginVault evaluation pipeline. Each entry maps a Trust Project indicator to a typed flag with severity, editorial-language messaging, and remediation guidance. Per D-20: three severity levels (informational, review-required, blocker). Suppression is a Phase 1B Policy Console feature.",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "description": "Semantic version of this registry format."
+    },
+    "registry_id": {
+      "type": "string",
+      "description": "Unique identifier for this registry instance."
+    },
+    "description": {
+      "type": "string"
+    },
+    "flag_types": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/flagTypeEntry" },
+      "minItems": 1
+    }
+  },
+  "required": ["schema_version", "registry_id", "flag_types"],
+  "$defs": {
+    "flagTypeEntry": {
+      "type": "object",
+      "description": "A single flag type definition.",
+      "properties": {
+        "flag_type_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Unique identifier for this flag type within the registry."
+        },
+        "indicator_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Trust Project indicator this flag relates to (e.g. best_practices, journalist_expertise)."
+        },
+        "severity": {
+          "$ref": "#/$defs/severityLevel"
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Editorial-language message shown to the editor. Must not use prohibited terms (DC-4)."
+        },
+        "remediation_guidance": {
+          "type": "string",
+          "description": "Actionable remediation hint in editorial language."
+        },
+        "remediation_url": {
+          "type": "string",
+          "description": "Optional URL pointing to further remediation documentation."
+        },
+        "reason_picker_options": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "description": "Structured reason options for blocker-level acknowledgment (Section 3.5.2). Only meaningful when severity is blocker."
+        },
+        "suppressed": {
+          "type": "boolean",
+          "default": false,
+          "description": "Reserved for Phase 1B. When true, flag does not appear in evaluation surface but is recorded in the receipt with suppressed state."
+        }
+      },
+      "required": ["flag_type_id", "indicator_id", "severity", "message", "remediation_guidance"]
+    },
+    "severityLevel": {
+      "type": "string",
+      "enum": ["informational", "review-required", "blocker"],
+      "description": "Phase 1A severity levels per D-20."
+    }
+  }
+}

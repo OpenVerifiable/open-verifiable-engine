@@ -9,6 +9,7 @@
 import { writeFile, readFile, mkdir, unlink } from 'fs/promises';
 import { existsSync } from 'fs';
 import { join } from 'path';
+import { X509Certificate } from 'crypto';
 import { encryptKey, saveEncryptedKey } from './key-storage.js';
 import type { VaultConfigManager } from '@ove/hashicorp-vault';
 import { requestCertificateForRotation } from './ssl-cert-request.js';
@@ -318,8 +319,8 @@ export async function rotateFileBasedKeys(
     
     console.log('\n🎉 Key rotation complete!');
     console.log('\n📝 Next steps:');
-    console.log('   1. Rebuild Docker image: docker build -t openverifiable/open-verifiable-engine:latest .');
-    console.log('   2. Push to Docker Hub: docker push openverifiable/open-verifiable-engine:latest');
+    console.log('   1. Rebuild Docker image: docker build -t originvault/open-verifiable-engine:latest .');
+    console.log('   2. Push to Docker Hub: docker push originvault/open-verifiable-engine:latest');
     console.log('   3. Deploy to production: docker compose pull && docker compose up -d');
     console.log(`   4. Old keys backed up to: ${backupDir}`);
     
@@ -351,87 +352,72 @@ function generateNextKeyId(currentKeyId: string): string {
 }
 
 /**
- * Validates that rotation is needed
+ * Evaluate expiry from a certificate's "not after" date (shared by file and PEM paths).
+ */
+function evaluateExpiryDate(
+  expiry: Date,
+  daysBeforeExpiry: number
+): { needed: boolean; daysRemaining: number; reason: string } {
+  const now = new Date();
+  const msRemaining = expiry.getTime() - now.getTime();
+  const daysRemaining = Math.floor(msRemaining / (1000 * 60 * 60 * 24));
+
+  if (daysRemaining <= 0) {
+    return {
+      needed: true,
+      daysRemaining,
+      reason: 'Certificate has expired'
+    };
+  }
+
+  if (daysRemaining <= daysBeforeExpiry) {
+    return {
+      needed: true,
+      daysRemaining,
+      reason: `Certificate expires in ${daysRemaining} days`
+    };
+  }
+
+  return {
+    needed: false,
+    daysRemaining,
+    reason: `Certificate valid for ${daysRemaining} more days`
+  };
+}
+
+/**
+ * Check rotation need from PEM text (e.g. certificate read from Vault).
+ * Prefer this over {@link checkRotationNeeded} when the cert is not on disk.
+ */
+export function checkRotationNeededFromPem(
+  certificatePem: string,
+  daysBeforeExpiry: number = 30
+): { needed: boolean; daysRemaining: number; reason: string } {
+  try {
+    const cert = new X509Certificate(certificatePem.trim());
+    const expiry = new Date(cert.validTo);
+    return evaluateExpiryDate(expiry, daysBeforeExpiry);
+  } catch (error) {
+    throw new Error(
+      `Failed to parse certificate PEM: ${error instanceof Error ? error.message : 'Unknown error'}`
+    );
+  }
+}
+
+/**
+ * Validates that rotation is needed (reads PEM from disk; uses Node X509Certificate).
  */
 export async function checkRotationNeeded(
   certificatePath: string,
   daysBeforeExpiry: number = 30
 ): Promise<RotationCheckResult> {
   try {
-    const { spawn } = await import('child_process');
-    
-    // Get certificate expiry date using openssl
-    const expiryDate = await new Promise<string>((resolve, reject) => {
-      const proc = spawn('openssl', ['x509', '-in', certificatePath, '-noout', '-enddate']);
-      let output = '';
-      
-      proc.stdout?.on('data', (data) => {
-        output += data.toString();
-      });
-      
-      proc.on('close', (code) => {
-        if (code === 0) {
-          const match = output.match(/notAfter=(.+)/);
-          if (match) resolve(match[1]);
-          else reject(new Error('Could not parse expiry date'));
-        } else {
-          reject(new Error('Failed to read certificate'));
-        }
-      });
-      
-      proc.on('error', reject);
-    });
-    
-    const expiry = new Date(expiryDate);
-    const now = new Date();
-    const msRemaining = expiry.getTime() - now.getTime();
-    const daysRemaining = Math.floor(msRemaining / (1000 * 60 * 60 * 24));
-    
-    if (daysRemaining <= 0) {
-      return {
-        needed: true,
-        daysRemaining,
-        reason: 'Certificate has expired'
-      };
-    }
-    
-    if (daysRemaining <= daysBeforeExpiry) {
-      return {
-        needed: true,
-        daysRemaining,
-        reason: `Certificate expires in ${daysRemaining} days`
-      };
-    }
-    
-    return {
-      needed: false,
-      daysRemaining,
-      reason: `Certificate valid for ${daysRemaining} more days`
-    };
-    
+    const pem = await readFile(certificatePath, 'utf-8');
+    return checkRotationNeededFromPem(pem, daysBeforeExpiry);
   } catch (error) {
-    throw new Error(`Failed to check certificate expiry: ${error instanceof Error ? error.message : 'Unknown error'}`);
-  }
-}
-
-/**
- * Check expiry using PEM bytes (e.g. cert read from Vault) without a persistent file.
- */
-export async function checkRotationNeededFromPem(
-  certificatePem: string,
-  daysBeforeExpiry: number = 30
-): Promise<RotationCheckResult> {
-  const { tmpdir } = await import('os');
-  const tmpPath = join(tmpdir(), `c2pa-rotation-check-${Date.now()}.pem`);
-  await writeFile(tmpPath, certificatePem, 'utf-8');
-  try {
-    return await checkRotationNeeded(tmpPath, daysBeforeExpiry);
-  } finally {
-    try {
-      await unlink(tmpPath);
-    } catch {
-      // ignore
-    }
+    throw new Error(
+      `Failed to check certificate expiry: ${error instanceof Error ? error.message : 'Unknown error'}`
+    );
   }
 }
 

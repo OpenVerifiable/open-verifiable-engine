@@ -49,6 +49,9 @@ COPY package.json pnpm-workspace.yaml ./
 COPY server.ts ./
 COPY src/ ./src/
 
+# DIF OpenVerifiable community schemas (Trust Profile, flag registry, JSON schemas)
+COPY credential-schemas/ ./credential-schemas/
+
 # Public cert + encrypted private key only (no plaintext PEM in the image — C2PA Level 1 alignment).
 # Plaintext examples/private_key.pk8.pem is for local dev only (mount ./examples in docker-compose.yml).
 COPY examples/certificate.pem ./examples/certificate.pem

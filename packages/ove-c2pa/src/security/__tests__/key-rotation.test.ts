@@ -24,6 +24,10 @@ import { tmpdir } from 'os';
 import type { KeyRotationResult } from '../key-rotation.js';
 
 let checkRotationNeeded: (certificatePath: string, daysBeforeExpiry?: number) => Promise<{ needed: boolean; daysRemaining: number; reason: string }>;
+let checkRotationNeededFromPem: (
+  pem: string,
+  daysBeforeExpiry?: number
+) => { needed: boolean; daysRemaining: number; reason: string };
 let logRotation: (result: KeyRotationResult, method: 'vault' | 'file') => Promise<void>;
 
 // Import test helpers
@@ -50,6 +54,7 @@ describe('Key Rotation (O.2 Conformance)', () => {
     // Import rotation functions after test setup
     const rotationModule = await import('../key-rotation.js');
     checkRotationNeeded = rotationModule.checkRotationNeeded;
+    checkRotationNeededFromPem = rotationModule.checkRotationNeededFromPem;
     logRotation = rotationModule.logRotation;
   });
   
@@ -124,6 +129,25 @@ describe('Key Rotation (O.2 Conformance)', () => {
       } catch (error) {
         expect(error).toBeDefined();
       }
+    });
+  });
+
+  describe('checkRotationNeededFromPem', () => {
+    it('should match checkRotationNeeded for the same PEM file', async () => {
+      const repoCert = join(__dirname, '../../../../../examples/certificate.pem');
+      if (!existsSync(repoCert)) {
+        return;
+      }
+      const pem = await readFile(repoCert, 'utf-8');
+      const fromPem = checkRotationNeededFromPem(pem, 30);
+      const fromFile = await checkRotationNeeded(repoCert, 30);
+      expect(fromPem.needed).toBe(fromFile.needed);
+      expect(fromPem.daysRemaining).toBe(fromFile.daysRemaining);
+      expect(fromPem.reason).toBe(fromFile.reason);
+    });
+
+    it('should throw on invalid PEM', () => {
+      expect(() => checkRotationNeededFromPem('not a cert', 30)).toThrow();
     });
   });
 
